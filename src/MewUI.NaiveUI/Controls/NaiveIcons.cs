@@ -144,6 +144,16 @@ public enum NaiveIconKind
     /// Document file icon used in upload lists.
     /// </summary>
     File,
+
+    /// <summary>
+    /// Open eye icon used by <c>NaiveInput</c> password visibility toggle.
+    /// </summary>
+    Eye,
+
+    /// <summary>
+    /// Slashed eye icon used by <c>NaiveInput</c> when password characters are masked.
+    /// </summary>
+    EyeOff,
 }
 
 /// <summary>
@@ -316,6 +326,16 @@ public static class NaiveIcons
             ),
             NaiveIconKind.File => new NaiveIconDefinition(
                 "M 6 3 L 14 3 L 19 8 L 19 20 C 19 20.6 18.6 21 18 21 L 6 21 C 5.4 21 5 20.6 5 20 L 5 4 C 5 3.4 5.4 3 6 3 Z M 14 3 L 14 8 L 19 8",
+                IsFilled: false,
+                DefaultStrokeWidth: 1.8
+            ),
+            NaiveIconKind.Eye => new NaiveIconDefinition(
+                "M 2 12 C 4.5 7 8 5 12 5 C 16 5 19.5 7 22 12 C 19.5 17 16 19 12 19 C 8 19 4.5 17 2 12 Z M 15 12 A 3 3 0 1 1 9 12 A 3 3 0 1 1 15 12 Z",
+                IsFilled: false,
+                DefaultStrokeWidth: 1.8
+            ),
+            NaiveIconKind.EyeOff => new NaiveIconDefinition(
+                "M 3 3 L 21 21 M 10.5 5.2 C 11 5.07 11.5 5 12 5 C 16 5 19.5 7 22 12 C 21.1 13.8 19.9 15.2 18.5 16.3 M 14.1 14.1 A 3 3 0 0 1 9.9 9.9 M 6.6 6.6 C 4.7 7.9 3.2 9.7 2 12 C 4.5 17 8 19 12 19 C 13.8 19 15.4 18.5 16.9 17.6",
                 IsFilled: false,
                 DefaultStrokeWidth: 1.8
             ),

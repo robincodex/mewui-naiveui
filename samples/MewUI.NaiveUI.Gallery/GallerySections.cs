@@ -774,6 +774,165 @@ internal static class GallerySections
             ).SetDepth(NaiveTypographyDepth.Depth3)
         );
 
+        // NaiveInput & NaiveInputGroup complete showcase matching n-input.
+        StackPanel naiveInputStack = new() { Orientation = Orientation.Vertical, Spacing = 10.0 };
+
+        naiveInputStack.Add(
+            new NaiveInput("Search keywords...")
+                .Clearable()
+                .SetPrefix(NaiveIconKind.Search)
+                .SetValue("MewUI.NaiveUI")
+                .SetSize(NaiveSize.Medium)
+        );
+        naiveInputStack.Add(
+            new NaiveInput("Amount").Clearable().SetPrefix("$").SetSuffix("USD").SetValue("128.00")
+        );
+        naiveInputStack.Add(
+            new NaiveInput("Password (click eye to toggle)")
+                .AsPassword(NaivePasswordRevealMode.Click)
+                .Clearable()
+                .SetValue("NaiveUI-2026")
+        );
+        naiveInputStack.Add(
+            new NaiveInput("Password (hold eye to reveal)")
+                .AsPassword(NaivePasswordRevealMode.MouseDown)
+                .SetValue("HoldToPeek!")
+        );
+        naiveInputStack.Add(
+            new NaiveInput("Max 30 characters with live counter")
+                .Clearable()
+                .SetMaxLength(30)
+                .ShowCounter()
+                .SetValue("NativeAOT ready")
+        );
+        naiveInputStack.Add(
+            new NaiveInput("Digits only (allow-input)")
+                .SetAllowInput(s => s.All(char.IsDigit))
+                .SetValue("20261210")
+        );
+        naiveInputStack.Add(
+            new NaiveInput("Loading state...").Loading().SetValue("Checking availability")
+        );
+        naiveInputStack.Add(new NaiveInput().AsPair("→", "Start host", "End host").Clearable());
+
+        WrapPanel inputSizesRow = CreateWrapRow();
+        inputSizesRow.Add(
+            new NaiveInput("Small (28px)") { Width = 180.0 }
+                .SetSize(NaiveSize.Small)
+                .Round()
+        );
+        inputSizesRow.Add(
+            new NaiveInput("Medium (34px)") { Width = 180.0 }
+                .SetSize(NaiveSize.Medium)
+                .Round()
+        );
+        inputSizesRow.Add(
+            new NaiveInput("Large (40px)") { Width = 180.0 }
+                .SetSize(NaiveSize.Large)
+                .Round()
+        );
+        naiveInputStack.Add(inputSizesRow);
+
+        WrapPanel inputStatesRow = CreateWrapRow();
+        inputStatesRow.Add(
+            new NaiveInput("Warning status") { Width = 180.0 }.SetStatus(NaiveStatus.Warning)
+        );
+        inputStatesRow.Add(
+            new NaiveInput("Error status") { Width = 180.0 }.SetStatus(NaiveStatus.Error)
+        );
+        inputStatesRow.Add(
+            new NaiveInput { Width = 180.0 }
+                .SetValue("Disabled")
+                .Disabled()
+        );
+        naiveInputStack.Add(inputStatesRow);
+
+        naiveInputStack.Add(
+            new NaiveInput("Write a multi-line note...")
+                .AsTextarea(rows: 3)
+                .SetMaxLength(120)
+                .ShowCounter()
+                .SetValue("NaiveInput supports multi-line textareas with live character count.")
+        );
+
+        // InputGroup examples matching n-input-group + n-input-group-label.
+        NaiveInputGroup urlGroup = new NaiveInputGroup()
+            .Add(new NaiveInputGroupLabel("https://"))
+            .Add(new NaiveInput("naiveui") { Width = 180.0 }.SetValue("www.naiveui"))
+            .Add(new NaiveInputGroupLabel(".com"));
+
+        NaiveInputGroup searchGroup = new NaiveInputGroup()
+            .Add(new NaiveInput("Search docs...") { Width = 220.0 }.Clearable())
+            .Add(new NaiveButton("Search").Type(NaiveButtonType.Primary));
+
+        WrapPanel groupRow = CreateWrapRow();
+        groupRow.Add(urlGroup);
+        groupRow.Add(searchGroup);
+        naiveInputStack.Add(new NaiveDivider("NaiveInputGroup & NaiveInputGroupLabel"));
+        naiveInputStack.Add(groupRow);
+
+        page.Add(new NaiveCard("NaiveInput & NaiveInputGroup (n-input)").Body(naiveInputStack));
+
+        // NaiveInputNumber complete showcase matching n-input-number.
+        StackPanel numShowcase = new() { Orientation = Orientation.Vertical, Spacing = 12.0 };
+        NaiveText numReadout = new NaiveText("Price: $ 1,250.50").SetDepth(
+            NaiveTypographyDepth.Depth3
+        );
+
+        WrapPanel numRow1 = CreateWrapRow();
+        numRow1.Add(new NaiveInputNumber(42).SetRange(0, 100).SetStep(1).Clearable());
+        numRow1.Add(
+            new NaiveInputNumber(12.50m)
+                .SetRange(0, 100)
+                .SetStep(0.25m)
+                .SetPrecision(2)
+                .SetButtonPlacement(NaiveInputNumberButtonPlacement.Both)
+        );
+        numRow1.Add(new NaiveInputNumber(100).ShowButtons(false).SetSuffix("kg").Clearable());
+        numShowcase.Add(numRow1);
+
+        NaiveInputNumber currencyNum = new NaiveInputNumber(1250.50m) { Width = 220.0 }
+            .SetRange(0, 1000000)
+            .SetStep(50)
+            .SetPrecision(2)
+            .SetPrefix("$")
+            .SetFormatAndParse(
+                v =>
+                    v.HasValue
+                        ? v.Value.ToString("N2", System.Globalization.CultureInfo.InvariantCulture)
+                        : string.Empty,
+                raw =>
+                {
+                    string cleaned = raw.Replace(",", "").Replace("$", "").Trim();
+                    return decimal.TryParse(
+                        cleaned,
+                        System.Globalization.NumberStyles.Number,
+                        System.Globalization.CultureInfo.InvariantCulture,
+                        out decimal d
+                    )
+                        ? d
+                        : null;
+                }
+            );
+        currencyNum.ValueChanged += v =>
+            numReadout.Text = v.HasValue ? $"Price: $ {v.Value:N2}" : "Price: (empty)";
+
+        WrapPanel numRow2 = CreateWrapRow();
+        numRow2.Add(currencyNum);
+        numRow2.Add(
+            new NaiveInputNumber(4).SetStep(2).SetValidator(v => v % 2 == 0).SetSuffix("even")
+        );
+        numRow2.Add(
+            new NaiveInputNumber(10).SetSize(NaiveSize.Small).SetStatus(NaiveStatus.Warning)
+        );
+        numRow2.Add(new NaiveInputNumber(99).SetSize(NaiveSize.Large).SetStatus(NaiveStatus.Error));
+        numRow2.Add(new NaiveInputNumber(7).Disabled());
+        numShowcase.Add(numRow2);
+        numShowcase.Add(numReadout);
+
+        page.Add(new NaiveCard("NaiveInputNumber (n-input-number)").Body(numShowcase));
+
+        // Native built-in MewUI inputs themed automatically by NaiveTheme.
         StackPanel textStack = new() { Orientation = Orientation.Vertical, Spacing = 10.0 };
         textStack.Add(
             new TextBox { Placeholder = "Small Input (28px)", Width = 340.0 }.NaiveSize(
@@ -972,9 +1131,9 @@ internal static class GallerySections
         numAndSelect.Add(
             new NumericUpDown
             {
-                Value = 42,
                 Minimum = 0,
                 Maximum = 100,
+                Value = 42,
                 Step = 1,
                 Width = 160.0,
             }

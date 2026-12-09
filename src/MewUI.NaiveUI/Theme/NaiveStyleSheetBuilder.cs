@@ -703,10 +703,11 @@ internal static class NaiveStyleSheetBuilder
     /// for composite controls that render their own outer NaiveUI input frame.
     /// </summary>
     /// <returns>
-    /// A <see cref="Style"/> targeting <see cref="TextBox"/>.
+    /// A <see cref="Style"/> targeting <see cref="Control"/> (applicable to <see cref="TextBox"/>,
+    /// <see cref="PasswordBox"/>, and <see cref="MultiLineTextBox"/>).
     /// </returns>
     private static Style CreateBareInputStyle() =>
-        Style.DeriveFromDefault<TextBox>(
+        Style.DeriveFromDefault<Control>(
             setters:
             [
                 Setter.Create(Control.BackgroundProperty, _ => Color.Transparent),

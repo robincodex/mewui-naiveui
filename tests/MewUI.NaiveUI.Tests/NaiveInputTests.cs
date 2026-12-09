@@ -1,0 +1,157 @@
+using System.Globalization;
+using MewUI.NaiveUI.Controls;
+using Xunit;
+
+namespace MewUI.NaiveUI.Tests;
+
+/// <summary>
+/// Verifies <see cref="NaiveInput"/>, <see cref="NaiveInputGroup"/>, and <see cref="NaiveInputNumber"/>
+/// behaviors, constraints, formatting/parsing, and <see cref="NaiveForm"/> integration.
+/// </summary>
+public sealed class NaiveInputTests
+{
+    /// <summary>
+    /// Ensures <see cref="NaiveInput"/> enforces <see cref="NaiveInput.MaxLength"/>, handles <see cref="NaiveInput.Clear"/>,
+    /// supports Password/Textarea/Pair modes, joins inside <see cref="NaiveInputGroup"/>, and integrates with <see cref="NaiveForm"/>.
+    /// </summary>
+    [Fact]
+    public void NaiveInput_ModesConstraintsClearGroupAndFormValidation()
+    {
+        string? observed = null;
+        bool clearedFired = false;
+
+        NaiveInput input = new NaiveInput("Username")
+            .Clearable()
+            .SetMaxLength(5)
+            .ShowCounter()
+            .SetPrefix(NaiveIconKind.User)
+            .SetSuffix("@dev")
+            .SetAllowInput(s => !s.Contains(' '));
+
+        input.ValueChanged += v => observed = v;
+        input.Cleared += () => clearedFired = true;
+
+        // MaxLength truncates programmatic assignment cleanly.
+        input.Value = "abcdefgh";
+        Assert.Equal("abcde", input.Value);
+        Assert.Equal("abcde", observed);
+
+        input.Clear();
+        Assert.Equal(string.Empty, input.Value);
+        Assert.True(clearedFired);
+
+        // Password and Textarea mode switching.
+        NaiveInput pwd = new NaiveInput().AsPassword(NaivePasswordRevealMode.Click).SetValue("sec");
+        Assert.Equal(NaiveInputType.Password, pwd.InputType);
+        Assert.Equal(NaivePasswordRevealMode.Click, pwd.ShowPasswordOn);
+        Assert.Equal("sec", pwd.Value);
+
+        NaiveInput area = new NaiveInput().AsTextarea(rows: 4).SetMaxLength(100).ShowCounter();
+        Assert.Equal(NaiveInputType.Textarea, area.InputType);
+        Assert.Equal(4, area.Rows);
+
+        // Pair mode stores both halves and clears both.
+        NaiveInput pair = new NaiveInput().AsPair("→", "Min", "Max").Clearable();
+        pair.PairValue = ("10", "20");
+        Assert.Equal(("10", "20"), pair.PairValue);
+        pair.Clear();
+        Assert.Equal((string.Empty, string.Empty), pair.PairValue);
+
+        // InputGroup joins label, input, and button seamlessly.
+        NaiveInputGroup group = new NaiveInputGroup()
+            .Size(NaiveSize.Small)
+            .Add(new NaiveInputGroupLabel("https://"))
+            .Add(new NaiveInput("domain"))
+            .Add(new NaiveButton("Go").Type(NaiveButtonType.Primary));
+        Assert.Equal(NaiveSize.Small, group.GroupSize);
+
+        // NaiveFormItem wires validation status onto NaiveInput.
+        NaiveInput formInput = new("Email");
+        NaiveFormItem item = new("Email", formInput, required: true, validator: () =>
+            formInput.Value.Contains('@') ? null : "Invalid email"
+        );
+        NaiveForm form = new NaiveForm().AddItem(item);
+
+        Assert.False(form.Validate());
+        Assert.Equal(NaiveStatus.Error, formInput.Status);
+
+        formInput.Value = "a@b.com";
+        Assert.True(form.Validate());
+        Assert.Equal(NaiveStatus.Default, formInput.Status);
+    }
+
+    /// <summary>
+    /// Ensures <see cref="NaiveInputNumber"/> enforces Min/Max clamping, Step, Precision, custom Format/Parse,
+    /// Validator checks, nullable Clear, and <see cref="NaiveForm"/> validation.
+    /// </summary>
+    [Fact]
+    public void NaiveInputNumber_SteppingBoundsPrecisionFormatParseValidatorAndFormValidation()
+    {
+        decimal? observed = null;
+        NaiveInputNumber num = new NaiveInputNumber(10m)
+            .SetRange(0m, 20m)
+            .SetStep(2.5m)
+            .SetPrecision(2)
+            .SetButtonPlacement(NaiveInputNumberButtonPlacement.Both)
+            .Clearable();
+        num.ValueChanged += v => observed = v;
+
+        Assert.Equal("10.00", num.GetFormattedText());
+
+        num.Increment();
+        Assert.Equal(12.50m, num.Value);
+        Assert.Equal(12.50m, observed);
+
+        num.Decrement();
+        Assert.Equal(10.00m, num.Value);
+
+        // Clamping to Max and Min.
+        num.Value = 999m;
+        Assert.Equal(20.00m, num.Value);
+        num.Value = -50m;
+        Assert.Equal(0.00m, num.Value);
+
+        // Clearable resets to null.
+        num.Clear();
+        Assert.Null(num.Value);
+        Assert.Equal(string.Empty, num.GetFormattedText());
+
+        // Custom Format & Parse.
+        NaiveInputNumber currency = new NaiveInputNumber(1234.5m).SetFormatAndParse(
+            v => v.HasValue ? $"$ {v.Value.ToString("N2", CultureInfo.InvariantCulture)}" : "",
+            raw =>
+                decimal.TryParse(
+                    raw.Replace("$", "").Replace(",", "").Trim(),
+                    NumberStyles.Number,
+                    CultureInfo.InvariantCulture,
+                    out decimal d
+                )
+                    ? d
+                    : null
+        );
+        Assert.Equal("$ 1,234.50", currency.GetFormattedText());
+
+        // Custom Validator blocks invalid steps.
+        NaiveInputNumber evenOnly = new NaiveInputNumber(4m)
+            .SetStep(1m)
+            .SetValidator(v => v % 2m == 0m);
+        evenOnly.Increment(); // 5 fails validator -> value stays 4
+        Assert.Equal(4m, evenOnly.Value);
+        evenOnly.SetStep(2m).Increment(); // 6 passes validator
+        Assert.Equal(6m, evenOnly.Value);
+
+        // NaiveFormItem wires validation status onto NaiveInputNumber.
+        NaiveInputNumber qty = new NaiveInputNumber().SetRange(1m, 10m);
+        NaiveFormItem formItem = new("Quantity", qty, required: true, validator: () =>
+            qty.Value.HasValue ? null : "Required"
+        );
+        NaiveForm form = new NaiveForm().AddItem(formItem);
+
+        Assert.False(form.Validate());
+        Assert.Equal(NaiveStatus.Error, qty.Status);
+
+        qty.Value = 3m;
+        Assert.True(form.Validate());
+        Assert.Equal(NaiveStatus.Default, qty.Status);
+    }
+}

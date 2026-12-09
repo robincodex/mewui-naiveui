@@ -269,6 +269,12 @@ public class NaiveFormItem : UserControl
             case NaiveDynamicTags dynamicTags:
                 dynamicTags.Status = targetStatus;
                 break;
+            case NaiveInput naiveInput:
+                naiveInput.Status = targetStatus;
+                break;
+            case NaiveInputNumber naiveInputNumber:
+                naiveInputNumber.Status = targetStatus;
+                break;
         }
     }
 

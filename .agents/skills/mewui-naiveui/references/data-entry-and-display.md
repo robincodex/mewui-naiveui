@@ -4,6 +4,49 @@ All controls live in `MewUI.NaiveUI.Controls`.
 
 ## Data Entry & Form Controls
 
+### `NaiveInput`, `NaiveInputGroup` & `NaiveInputGroupLabel`
+
+Full NaiveUI `<n-input>` and `<n-input-group>` parity with `Text`, `Password` (`ShowPasswordOn`: `Click` / `MouseDown` eye toggle), `Textarea` (`Rows`, bottom-right character counter), and `Pair` (`From – To`) modes, `Prefix` / `Suffix` slots, `Clearable`, VSync `Loading` spinner, `MaxLength` & `ShowCount`, live `AllowInput` validation, pill `Round`, sizes (`Tiny`/`Small`/`Medium`/`Large`), validation `Status`, `ReadOnly`, `Disabled`, and seamless horizontal joining via `NaiveInputGroup` + `NaiveInputGroupLabel`.
+
+```csharp
+var search = new NaiveInput("Search...")
+    .Clearable()
+    .SetPrefix(NaiveIconKind.Search)
+    .SetMaxLength(40)
+    .ShowCounter();
+
+var password = new NaiveInput("Password")
+    .AsPassword(NaivePasswordRevealMode.Click)
+    .Clearable();
+
+var note = new NaiveInput("Write note...")
+    .AsTextarea(rows: 3)
+    .SetMaxLength(200)
+    .ShowCounter();
+
+var urlGroup = new NaiveInputGroup()
+    .Add(new NaiveInputGroupLabel("https://"))
+    .Add(new NaiveInput("domain") { Width = 180 })
+    .Add(new NaiveInputGroupLabel(".com"))
+    .Add(new NaiveButton("Open").Type(NaiveButtonType.Primary));
+```
+
+### `NaiveInputNumber`
+
+Full NaiveUI `<n-input-number>` parity supporting nullable `decimal? Value`, `Min` / `Max` / `Step` / `Precision`, `ButtonPlacement` (`Right` or `Both`), `ShowButton`, `Clearable`, `Prefix` / `Suffix` slots, custom `Format` & `Parse` hooks, custom `Validator`, keyboard Up/Down stepping, sizes, validation `Status`, `ReadOnly`, `Disabled`, and `NaiveInputGroup` / `NaiveFormItem` integration.
+
+```csharp
+var price = new NaiveInputNumber(1250.50m)
+    .SetRange(0, 100000)
+    .SetStep(50)
+    .SetPrecision(2)
+    .SetPrefix("$")
+    .SetButtonPlacement(NaiveInputNumberButtonPlacement.Both)
+    .Clearable();
+
+price.ValueChanged += val => { /* decimal? */ };
+```
+
 ### `NaiveAutoComplete`
 
 NaiveUI autocomplete input matching `<n-auto-complete>` with static or dynamic (`SetOptionsProvider` / `SetGroupedOptionsProvider`) suggestions, grouped headers (`NaiveAutoCompleteGroupOption`), custom label/row renderers (`SetRenderLabel` / `SetRenderOption`), `Prefix`/`Suffix` slots, `Clearable`, inline `Loading` spinner, `GetShow`, `WithBlurAfterSelect`, `WithClearAfterSelect`, `Placement`, `Status`, `InputSize`, `Round`, `Disabled`, and Up/Down/Enter/Escape keyboard navigation.
