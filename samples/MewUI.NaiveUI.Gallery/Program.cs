@@ -66,6 +66,8 @@ internal static class Program
             ["page-header"] = () =>
                 GalleryPhase3Sections.BuildPageHeaderAndBackTop(window, contentScroll),
             ["advanced-inputs"] = GalleryPhase3Sections.BuildAdvancedInputs,
+            ["pickers"] = () => GalleryPhase4Sections.BuildPickersShowcase(window),
+            ["form-upload"] = () => GalleryPhase4Sections.BuildUploadAndFormShowcase(window),
         };
 
         string activeKey = "overview";
@@ -111,6 +113,8 @@ internal static class Program
                     children:
                     [
                         new NaiveMenuOption("forms", "Form Inputs"),
+                        new NaiveMenuOption("pickers", "Date, Time & Cascader"),
+                        new NaiveMenuOption("form-upload", "Upload & Form Validation"),
                         new NaiveMenuOption("advanced-inputs", "Rate, Transfer & Dynamic"),
                         new NaiveMenuOption("feedback", "Feedback & Modals"),
                         new NaiveMenuOption("overlays", "Drawer, Notify & Popups"),
