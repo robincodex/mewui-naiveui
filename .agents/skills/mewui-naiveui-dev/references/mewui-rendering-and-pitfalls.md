@@ -69,3 +69,35 @@ Distilled root-cause findings verified directly against `Aprillz.MewUI` `0.22.1`
 - **Platform Registration & Sequential Tests**:
   - Always register OS platform + graphics backend (`Win32Platform.Register(); Direct2DBackend.Register();` etc.) before `Application.Run(window)`.
   - Keep `[assembly: CollectionBehavior(DisableTestParallelization = true)]` in test assemblies because MewUI's `VisualTree` uses non-thread-safe scratch lists.
+
+## 7. Structural Hairline Dividers & Fractional-DPI Flush Alignment
+
+- **Symptom**: `NaiveCard` showed an ~8px dark gap between its horizontal Action divider and the tinted `#252529`/`#FAFAFC` bottom Action bar; structural dividers in `NaiveDrawer`, `NaiveTransfer`, and Gallery chrome consumed extra vertical/horizontal space.
+- **Root Cause**:
+  - Standalone `NaiveDivider.MeasureContent` returns `16×16` (horizontal) or `9×16` (vertical) to provide document-flow breathing room and centers its 1px stroke at `Bounds.Y + 8`.
+  - Additionally, drawing a 1px divider with `Math.Round(Bounds.Y + Bounds.Height * 0.5) + 0.5` overflows a `Height = 1.0` divider by 1px, while `Math.Floor(Bounds.Y) + 0.5` drifts upward and leaves a 1px physical gap on fractional 125%/150% Windows DPI scaling.
+- **Proven Fix**:
+  - Set `Height = 1.0` (horizontal) or `Width = 1.0` (vertical) with `Margin = new Thickness(0)` on all structural container dividers (`NaiveCard`, `NaiveDrawer`, `NaiveTransfer`, `NaiveCascader`, Gallery shell).
+  - In `NaiveDivider.OnRender`, when `Bounds.Height <= 2.0` (or `Bounds.Width <= 2.0`), draw at `Bounds.Y + Bounds.Height * 0.5` (or `Bounds.X + Bounds.Width * 0.5`) so 1px hairlines sit flush against adjacent surfaces at every DPI scale.
+
+## 8. Composite Input Popups (`NaiveAutoComplete`) & `ScrollViewer` Clipping
+
+- **Symptom 1 (Double Border & Focus Race)**: Embedding a default `TextBox` inside a custom input container draws a second inner border on hover/focus; wrapping an autocomplete popup in `NaiveAnchoredOverlayBackdrop` blocks typing/caret clicks, while naive `LostFocus => Close()` destroys the popup before an option's `MouseDown` fires.
+- **Proven Fix 1**:
+  - Apply `StyleName = NaiveStyleNames.InputBare` (transparent background, 0 border, 0 min-height, no hover/focus border triggers) to inner `TextBox` controls (`NaiveAutoComplete`, `NaiveCascader` search box).
+  - Mount input-attached popups directly in `Window.OverlayLayer` without a full-window backdrop, set `Focusable = false` on popup items and inline clear buttons, guard option clicks with a transient `_selectingFromPopup` flag, and defer `LostFocus` close via `Dispatcher.BeginInvoke` checking `!_selectingFromPopup && !_isInputFocused && _activePopup?.IsMouseOver != true` (allowing scrollbar dragging without closing).
+- **Symptom 2 (Missing Scrollbar & Clipped Bottom Options)**: Estimating dropdown height from `count * 34` underestimated custom `RenderOption` stacks (`~255px` actual vs `226px` estimated), causing `ScrollViewer` to lock `Height = 226` with `VerticalScroll = ScrollMode.Disabled` and slice the last option in half.
+- **Proven Fix 2**:
+  - Always set `VerticalScroll = ScrollMode.Auto` and `MaxHeight = effectiveMaxHeight` (never disable scroll or hardcode `Height` from an estimate).
+  - Measure real content via `content.Measure(new Size(innerWidth, double.PositiveInfinity))` (wrapped in `try/catch (InvalidOperationException)` for headless tests), clamp `effectiveMaxHeight` to the remaining window space above/below the anchor (flipping direction when the opposite side has more room), and set `HorizontalAlignment = HorizontalAlignment.Stretch` on the inner list so scrollbars never overlap trailing tags.
+
+## 9. Vector Icon Proportions, Avatar Contrast & Text Trimming Pitfalls
+
+- **24×24 ViewBox Inset**: `NaiveIcons` filled circles span `[2, 22]` (`83.3%` of box) and `Close` spans `[6, 18]` (`50%` of box). Give tag leading icons `15/18/20px` and close icons `12/13/15px` (`Tiny/Small`, `Medium`, `Large`) so their visual weight matches typography.
+- **Dark Mode Avatar Foreground Contrast**: `NaivePalette.Dark.PrimaryText` is `#000000` (for bright mint `#63E2B7`), which becomes unreadable on saturated `#18A058`, `#2080F0`, or `#722ED1` circular avatars. Compute luminance (`0.299*R + 0.587*G + 0.114*B > 165 ? #101014 : #FFFFFF`) whenever custom foreground is omitted, and scale two-letter initials to `0.38 × diameter` (single letter `0.48 × diameter`).
+- **Ellipsis Breathing Room**: Always reserve `+4 DIP` horizontal slack in `MeasureContent` when rendering with `TextTrimming.CharacterEllipsis`, preventing Direct2D sub-pixel hinting from spuriously truncating unconstrained tags or menu labels.
+- **Minor MewUI API Gotchas**:
+  - `TextBlock` has `Margin` (not `Padding`).
+  - `TextChanged` is declared on `TextBase` (use `<see cref="TextBase.TextChanged"/>` in XML docs to avoid `CS1574`).
+  - Always wire new form-entry controls (`NaiveAutoComplete`, `NaiveCascader`) into `NaiveFormItem.SetValidationError` so `NaiveForm.Validate()` automatically toggles error borders.
+  - Marshal async remote callbacks (`NaiveCascader.OnLoad`) back to `Application.Current.Dispatcher.BeginInvoke` when `Application.IsRunning`, falling back synchronously in headless unit tests.

@@ -54,6 +54,8 @@ When reviewing captured PNGs (both Light and Dark modes):
 - [ ] All top-right close (`×`) buttons and icon-only buttons render as crisp 1:1 squares.
 - [ ] Size tiers (`Tiny`/`Small`/`Medium`/`Large`) render at distinct heights without vertical stretching.
 - [ ] Inputs (especially pill-rounded `.NaiveRound()`) have generous horizontal padding clearing curved corners.
-- [ ] Floating popups (`ComboBox`, `ContextMenu`, `Popover`, `DatePicker`, `Cascader`) are 100% opaque in Dark Mode.
+- [ ] Floating popups (`ComboBox`, `ContextMenu`, `Popover`, `AutoComplete`, `DatePicker`, `Cascader`) are 100% opaque in Dark Mode, show vertical scrollbars without clipping bottom items when overflowing, and never overlap trailing tags/badges.
+- [ ] Structural 1px dividers (`NaiveCard` header/footer/action, `NaiveDrawer`, `NaiveCascader` columns) sit flush with zero unintended gaps against tinted surfaces.
+- [ ] Inline icons and nested circular avatars (`NaiveTag`, `NaiveCascader`) have balanced visual proportion relative to text cap height and high-contrast foregrounds in both Light and Dark modes.
 - [ ] Loading buttons remain vivid (not dimmed like disabled buttons) with smooth breathing-arc animation.
 - [ ] Idle CPU stays near zero (no `OnRender` property mutation loops) and active animations run smoothly at VSync (~60/120 FPS).
