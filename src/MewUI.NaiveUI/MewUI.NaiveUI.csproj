@@ -7,8 +7,17 @@
     <IsAotCompatible>true</IsAotCompatible>
     <IsTrimmable>true</IsTrimmable>
     <PackageId>MewUI.NaiveUI</PackageId>
+    <Version>0.1.0</Version>
+    <Authors>MewUI.NaiveUI Contributors</Authors>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageTags>mewui;naiveui;ui;theme;controls;dotnet;aot;cross-platform</PackageTags>
     <Description>NaiveUI design system theme pack and extended controls for Aprillz.MewUI.</Description>
   </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="..\..\README.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="Aprillz.MewUI.Core" />

@@ -1,0 +1,101 @@
+# MewUI.NaiveUI
+
+A **NaiveUI** design system theme pack and extended component library for [**Aprillz.MewUI**](https://github.com/aprillz/MewUI), extracted directly from `NaiveUI-Design-Library-zh-CN.sketch`.
+
+## Highlights
+
+- **Authentic Light & Dark Design Tokens** — Light (`#18A058`) and Dark (`#63E2B7`) palettes, typography scales, borders, shadows, and control heights extracted into a reproducible JSON snapshot (`design/naive-tokens.json`).
+- **Runtime Theme Switching & Overrides** — Switch Light/Dark dynamically with `NaiveTheme.ToggleDarkMode()` and customize brand accents, corner radius, or font family via `NaiveThemeOverrides`.
+- **Two-Layer Architecture** — Skins built-in MewUI controls (`Button`, `TextBox`, `MultiLineTextBox`, `PasswordBox`, `NumericUpDown`, `ComboBox`, `CheckBox`, `RadioButton`, `ToggleSwitch`, `ProgressBar`) via `StyleSheet` and fluent extensions, plus 30+ extended `Naive*` controls.
+- **NativeAOT & Cross-Platform** — Multi-targets `net8.0;net10.0`, depends exclusively on `Aprillz.MewUI.Core`, enables `IsAotCompatible` and `IsTrimmable`, and renders all 24 built-in vector icons purely via `PathGeometry` with zero external font/image assets.
+
+## Quick Start
+
+```csharp
+using Aprillz.MewUI;
+using Aprillz.MewUI.Controls;
+using MewUI.NaiveUI;
+using MewUI.NaiveUI.Controls;
+
+// 1. Register host platform and rendering backend required by Aprillz.MewUI 0.22+
+Win32Platform.Register();
+Direct2DBackend.Register();
+
+// 2. Apply NaiveUI theme defaults before starting the application loop
+NaiveTheme.Apply(ThemeVariant.Light);
+
+Window window = new Window
+{
+    Title = "Hello NaiveUI for MewUI",
+    StartupLocation = WindowStartupLocation.CenterScreen,
+}.Resizable(840, 560);
+
+window.UseNaiveTheme();
+
+NaiveButton toggleBtn = new NaiveButton("Toggle Dark Mode")
+    .Type(NaiveButtonType.Primary)
+    .SetIcon(NaiveIconKind.Moon);
+
+toggleBtn.Click += () =>
+{
+    NaiveTheme.ToggleDarkMode();
+    NaiveMessage.Success(window, NaiveTheme.IsDark ? "Dark Mode enabled" : "Light Mode enabled");
+};
+
+window.Content = new StackPanel
+{
+    Spacing = 14,
+    Padding = new Thickness(24),
+}.Children(
+    new NaiveGradientText("MewUI.NaiveUI", NaiveStatus.Success),
+    new NaiveAlert("Ready", "Built-in MewUI controls and Naive* components share one live theme.", NaiveStatus.Info),
+    toggleBtn
+);
+
+Application.Run(window);
+```
+
+## Component Catalog
+
+| Category | Components & Extensions |
+| --- | --- |
+| **Theme & Built-in Skins** | `NaiveTheme`, `NaivePalette`, `NaiveThemeMetrics`, `NaiveThemeOverrides`, `NaiveStyleNames`, fluent extensions for `Button`, `TextBox`, `PasswordBox`, `MultiLineTextBox`, `NumericUpDown`, `ComboBox`, `CheckBox`, `RadioButton`, `ToggleSwitch` |
+| **General & Icons** | `NaiveIcon` / `NaiveIcons` (24 built-in vector icons + custom SVG Path), `NaiveButton` (Dashed, Secondary, Ghost, Quaternary, Round, Circle, Loading), `NaiveTag`, `NaiveCard`, `NaiveDivider`, `NaiveAvatar`, `NaiveBadge`, `NaiveCollapse`, `NaiveDropdown`, `NaivePageHeader`, `NaiveText`, `NaiveHeading`, `NaiveGradientText` |
+| **Navigation** | `NaiveMenu` (collapsible rail + submenus), `NaiveTabs` (Line / Segment / Card + Closable), `NaiveBreadcrumb`, `NaiveSteps`, `NaivePagination`, `NaiveBackTop` |
+| **Data Entry & Forms** | `NaiveForm` & `NaiveFormItem`, `NaiveDatePicker`, `NaiveTimePicker`, `NaiveCascader`, `NaiveUpload` (Button & Dragger modes), `NaiveRate` (whole & half stars), `NaiveTransfer` (filterable dual-pane), `NaiveDynamicInput` |
+| **Data Display** | `NaiveDataTable<TItem>` (AOT-safe typed columns, sorting, striping), `NaiveTree` (expand/collapse + cascading checkboxes), `NaiveStatistic`, `NaiveTimeline` |
+| **Feedback & Overlays** | `NaiveAlert`, `NaiveProgress` (Line & Circle), `NaiveMessage`, `NaiveNotification` (4 corners), `NaiveModal` (`OverlayLayer` + native `ShowDialogAsync`), `NaiveDrawer` (4 edges), `NaivePopover` (Popover & Tooltip), `NaivePopconfirm`, `NaiveResult` |
+
+## Interactive Gallery Demo
+
+Run the interactive Gallery sample (`samples/MewUI.NaiveUI.Gallery`) to explore every component, live Light/Dark mode switching, and primary accent overrides:
+
+```powershell
+dotnet run --project samples/MewUI.NaiveUI.Gallery
+```
+
+## Design Token Extraction
+
+Re-extract tokens and vector icon geometries from a NaiveUI Sketch library file into `design/naive-tokens.json`:
+
+```powershell
+python tools/extract_sketch_tokens.py --sketch path/to/NaiveUI-Design-Library-zh-CN.sketch --output design/naive-tokens.json
+```
+
+## Development Commands
+
+```powershell
+# Format and check with CSharpier
+csharpier format .
+csharpier check .
+
+# Build solution (Debug & Release with AOT/Trim analyzers)
+dotnet build MewUI.NaiveUI.slnx
+dotnet build src/MewUI.NaiveUI/MewUI.NaiveUI.csproj -c Release
+
+# Run unit tests
+dotnet test MewUI.NaiveUI.slnx
+
+# Pack NuGet package
+dotnet pack src/MewUI.NaiveUI/MewUI.NaiveUI.csproj -c Release -o artifacts/nupkg
+```
