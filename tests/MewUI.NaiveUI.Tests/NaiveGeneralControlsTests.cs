@@ -278,4 +278,21 @@ public sealed class NaiveGeneralControlsTests
         Assert.Equal(-1.0, b2.Margin.Top);
         Assert.Equal(HorizontalAlignment.Stretch, b2.HorizontalAlignment);
     }
+
+    /// <summary>
+    /// Ensures structural hairline <see cref="NaiveDivider"/> instances with explicit 1px dimensions
+    /// measure to 1 DIP without injecting standalone vertical/horizontal breathing gaps.
+    /// </summary>
+    [Fact]
+    public void NaiveDivider_ExplicitHairlineHeightMeasuresFlush()
+    {
+        NaiveDivider horizontalHairline = new() { Height = 1.0, Margin = new Thickness(0) };
+        horizontalHairline.Measure(new Size(400.0, 200.0));
+        Assert.Equal(1.0, horizontalHairline.DesiredSize.Height);
+
+        NaiveDivider verticalHairline = new NaiveDivider().Vertical();
+        verticalHairline.Width = 1.0;
+        verticalHairline.Measure(new Size(200.0, 400.0));
+        Assert.Equal(1.0, verticalHairline.DesiredSize.Width);
+    }
 }

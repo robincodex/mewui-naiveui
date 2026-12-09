@@ -242,15 +242,30 @@ public class NaiveCard : UserControl
         _headerPanel.Add(_headerRightStack);
         _headerPanel.Add(headerLeftStack);
 
-        _contentDivider = new NaiveDivider { IsVisible = false, Margin = new Thickness(0) };
+        _contentDivider = new NaiveDivider
+        {
+            IsVisible = false,
+            Height = 1.0,
+            Margin = new Thickness(0),
+        };
 
         _bodyHost = new ContentControl { IsVisible = false };
 
-        _footerDivider = new NaiveDivider { IsVisible = false, Margin = new Thickness(0) };
+        _footerDivider = new NaiveDivider
+        {
+            IsVisible = false,
+            Height = 1.0,
+            Margin = new Thickness(0),
+        };
 
         _footerHost = new ContentControl { IsVisible = false };
 
-        _actionDivider = new NaiveDivider { IsVisible = false, Margin = new Thickness(0) };
+        _actionDivider = new NaiveDivider
+        {
+            IsVisible = false,
+            Height = 1.0,
+            Margin = new Thickness(0),
+        };
 
         _actionSurface = new NaiveCardActionSurface { IsVisible = false };
 
@@ -898,7 +913,7 @@ public class NaiveCard : UserControl
                 : new Thickness(0);
 
         _footerHost.IsVisible = hasFooter;
-        double footerTop = showFooterDivider ? Math.Round(padY * 0.8) : 0.0;
+        double footerTop = showFooterDivider ? padY : 0.0;
         _footerHost.Padding = new Thickness(padX, footerTop, padX, padY);
 
         bool showActionDivider =

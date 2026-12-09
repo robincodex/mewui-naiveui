@@ -274,8 +274,9 @@ internal static class Program
         headerBar.Add(themeControls);
         headerBar.Add(brandGroup);
 
-        NaiveDivider headerDivider = new() { Margin = new Thickness(0) };
+        NaiveDivider headerDivider = new() { Height = 1.0, Margin = new Thickness(0) };
         NaiveDivider sidebarDivider = new NaiveDivider().Vertical();
+        sidebarDivider.Width = 1.0;
 
         DockPanel bodyShell = new() { LastChildFill = true };
         DockPanel.SetDock(sidebarScroll, Dock.Left);

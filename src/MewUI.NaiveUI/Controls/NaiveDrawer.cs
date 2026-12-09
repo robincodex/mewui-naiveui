@@ -178,7 +178,7 @@ internal sealed class NaiveDrawerPanelSurface : UserControl
         }
 
         headerBar.Add(_titleBlock);
-        NaiveDivider headerDivider = new() { Margin = new Thickness(0) };
+        NaiveDivider headerDivider = new() { Height = 1.0, Margin = new Thickness(0) };
 
         DockPanel.SetDock(headerBar, Dock.Top);
         DockPanel.SetDock(headerDivider, Dock.Top);
@@ -192,7 +192,7 @@ internal sealed class NaiveDrawerPanelSurface : UserControl
                 Content = options.Footer,
                 Padding = new Thickness(20, 14, 20, 14),
             };
-            NaiveDivider footerDivider = new() { Margin = new Thickness(0) };
+            NaiveDivider footerDivider = new() { Height = 1.0, Margin = new Thickness(0) };
             DockPanel.SetDock(footerHost, Dock.Bottom);
             DockPanel.SetDock(footerDivider, Dock.Bottom);
             root.Add(footerHost);

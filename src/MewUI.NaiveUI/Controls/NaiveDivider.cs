@@ -218,7 +218,10 @@ public class NaiveDivider : Control
 
         if (Orientation == Orientation.Vertical)
         {
-            double x = Math.Round(Bounds.X + Bounds.Width * 0.5) + 0.5;
+            double x =
+                Bounds.Width <= 2.0
+                    ? Bounds.X + Bounds.Width * 0.5
+                    : Math.Round(Bounds.X + Bounds.Width * 0.5) + 0.5;
             DrawSegment(
                 context,
                 new Point(x, Bounds.Y),
@@ -229,7 +232,10 @@ public class NaiveDivider : Control
             return;
         }
 
-        double y = Math.Round(Bounds.Y + Bounds.Height * 0.5) + 0.5;
+        double y =
+            Bounds.Height <= 2.0
+                ? Bounds.Y + Bounds.Height * 0.5
+                : Math.Round(Bounds.Y + Bounds.Height * 0.5) + 0.5;
         if (string.IsNullOrWhiteSpace(Title))
         {
             DrawSegment(

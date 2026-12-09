@@ -467,7 +467,7 @@ public class NaiveTransfer : UserControl
         headerBar.Add(headerRight);
         headerBar.Add(titleBlock);
 
-        NaiveDivider divider = new() { Margin = new Thickness(0) };
+        NaiveDivider divider = new() { Height = 1.0, Margin = new Thickness(0) };
 
         ScrollViewer scroll = new()
         {
