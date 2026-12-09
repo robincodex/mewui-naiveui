@@ -208,3 +208,91 @@ public enum NaiveModalMode
     /// </summary>
     DialogWindow,
 }
+
+/// <summary>
+/// Defines visual presentation styles for <c>NaiveTabs</c>.
+/// </summary>
+public enum NaiveTabType
+{
+    /// <summary>
+    /// Underline active indicator bar over a hairline divider.
+    /// </summary>
+    Line,
+
+    /// <summary>
+    /// Rounded pill segment track inspired by NaiveUI segment tabs.
+    /// </summary>
+    Segment,
+
+    /// <summary>
+    /// Bordered card-like tab headers.
+    /// </summary>
+    Card,
+}
+
+/// <summary>
+/// Defines the visual completion state of an individual step in <c>NaiveSteps</c>.
+/// </summary>
+public enum NaiveStepStatus
+{
+    /// <summary>
+    /// Step has not yet started.
+    /// </summary>
+    Wait,
+
+    /// <summary>
+    /// Step is currently active and in progress.
+    /// </summary>
+    Process,
+
+    /// <summary>
+    /// Step has completed successfully.
+    /// </summary>
+    Finish,
+
+    /// <summary>
+    /// Step encountered an error.
+    /// </summary>
+    Error,
+}
+
+/// <summary>
+/// Defines semantic and HTTP preset statuses for <c>NaiveResult</c>.
+/// </summary>
+public enum NaiveResultStatus
+{
+    /// <summary>
+    /// Informational result state.
+    /// </summary>
+    Info,
+
+    /// <summary>
+    /// Success result state.
+    /// </summary>
+    Success,
+
+    /// <summary>
+    /// Warning result state.
+    /// </summary>
+    Warning,
+
+    /// <summary>
+    /// Error result state.
+    /// </summary>
+    Error,
+
+    /// <summary>
+    /// HTTP 403 Forbidden preset.
+    /// </summary>
+    Http403,
+
+    /// <summary>
+    /// HTTP 404 Not Found preset.
+    /// </summary>
+    Http404,
+
+    /// <summary>
+    /// HTTP 500 Server Error preset.
+    /// </summary>
+    Http500,
+}
