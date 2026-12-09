@@ -432,3 +432,40 @@ public enum NaiveAutoCompletePlacement
     /// </summary>
     TopEnd,
 }
+
+/// <summary>
+/// Defines pointer interaction modes that expand child columns in <c>NaiveCascader</c>.
+/// </summary>
+public enum NaiveCascaderExpandTrigger
+{
+    /// <summary>
+    /// Expands child columns when clicking a parent option (default).
+    /// </summary>
+    Click,
+
+    /// <summary>
+    /// Expands child columns immediately when hovering over a parent option.
+    /// </summary>
+    Hover,
+}
+
+/// <summary>
+/// Defines how selected nodes are collected and displayed in <c>NaiveCascader</c>.
+/// </summary>
+public enum NaiveCascaderCheckStrategy
+{
+    /// <summary>
+    /// Includes all checked parent and child nodes (and allows selecting any intermediate parent in single mode).
+    /// </summary>
+    All,
+
+    /// <summary>
+    /// Collapses fully checked subtrees to their highest checked parent node.
+    /// </summary>
+    Parent,
+
+    /// <summary>
+    /// Selects and reports only leaf child nodes (default for single mode).
+    /// </summary>
+    Child,
+}

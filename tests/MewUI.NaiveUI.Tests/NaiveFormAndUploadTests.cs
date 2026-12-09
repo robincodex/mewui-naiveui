@@ -45,6 +45,88 @@ public sealed class NaiveFormAndUploadTests
     }
 
     /// <summary>
+    /// Ensures <see cref="NaiveCascader"/> supports multiple selection with cascading tri-state check strategies
+    /// (<c>Child</c>, <c>Parent</c>, <c>All</c>), non-cascading independent checks, <c>ShowPath</c>, filtering,
+    /// remote lazy loading, and <see cref="NaiveForm"/> validation.
+    /// </summary>
+    [Fact]
+    public async Task NaiveCascader_MultipleStrategiesFilteringRemoteAndFormValidation()
+    {
+        NaiveCascaderOption hz = new("hz", "Hangzhou");
+        NaiveCascaderOption nb = new("nb", "Ningbo");
+        NaiveCascaderOption zj = new("zj", "Zhejiang", [hz, nb]);
+        NaiveCascaderOption cn = new("cn", "China", [zj]);
+
+        // ShowPath and Separator formatting in single mode.
+        NaiveCascader single = new NaiveCascader().SetSeparator(" > ").SetOptions([cn]);
+        Assert.True(single.SelectByValue("hz"));
+        Assert.Equal("China > Zhejiang > Hangzhou", single.GetDisplayText());
+        single.SetShowPath(false);
+        Assert.Equal("Hangzhou", single.GetDisplayText());
+
+        // Path filtering matches leaf paths by default and includes parents under CheckStrategy.All.
+        Assert.Single(single.FilterOptionPaths("hang"));
+        single.SetCheckStrategy(NaiveCascaderCheckStrategy.All);
+        Assert.Equal(3, single.FilterOptionPaths("zhe").Count);
+
+        // Multiple mode with Cascade = true and CheckStrategy switching.
+        NaiveCascader multi = new NaiveCascader()
+            .Multiple()
+            .SetCascade(true)
+            .SetCheckStrategy(NaiveCascaderCheckStrategy.Child)
+            .SetMaxTagCount(2)
+            .SetOptions([cn])
+            .SelectValues(["hz"]);
+
+        Assert.Equal(["hz"], multi.SelectedValues);
+
+        // Checking both leaves checks Zhejiang and China; Parent collapses to "cn", Child keeps ["hz", "nb"].
+        multi.SelectValues(["hz", "nb"]);
+        Assert.Equal(["hz", "nb"], multi.SelectedValues);
+
+        multi.SetCheckStrategy(NaiveCascaderCheckStrategy.Parent);
+        Assert.Equal(["cn"], multi.SelectedValues);
+
+        multi.SetCheckStrategy(NaiveCascaderCheckStrategy.All);
+        Assert.Equal(["cn", "zj", "hz", "nb"], multi.SelectedValues);
+
+        // Non-cascading mode checks parents independently without selecting children.
+        multi.SetCascade(false).SelectValues(["zj"]);
+        Assert.Equal(["zj"], multi.SelectedValues);
+
+        // Remote lazy-loadable node expands and populates children via OnLoad.
+        NaiveCascaderOption lazyRoot = new("asia", "Asia", isLeaf: false);
+        Assert.True(lazyRoot.CanExpand);
+        Assert.False(lazyRoot.HasChildren);
+
+        NaiveCascader remote = new NaiveCascader()
+            .SetOptions([lazyRoot])
+            .Remote(async node =>
+            {
+                await Task.Yield();
+                node.SetChildren([new NaiveCascaderOption("tokyo", "Tokyo", isLeaf: true)]);
+            });
+        await remote.LoadNodeAsync(lazyRoot);
+        Assert.True(lazyRoot.HasChildren);
+        Assert.Single(lazyRoot.Children);
+        Assert.Equal("tokyo", lazyRoot.Children[0].Value);
+
+        // NaiveFormItem applies and clears NaiveCascader.Status automatically.
+        NaiveCascader validated = new NaiveCascader().SetOptions([cn]);
+        NaiveFormItem formItem = new("Region", validated, required: true, validator: () =>
+            string.IsNullOrEmpty(validated.SelectedValue) ? "Region is required" : null
+        );
+        NaiveForm form = new NaiveForm().AddItem(formItem);
+
+        Assert.False(form.Validate());
+        Assert.Equal(NaiveStatus.Error, validated.Status);
+
+        validated.SelectByValue("hz");
+        Assert.True(form.Validate());
+        Assert.Equal(NaiveStatus.Default, validated.Status);
+    }
+
+    /// <summary>
     /// Ensures <see cref="NaiveUpload"/> enforces MaxFiles limits and supports file removal.
     /// </summary>
     [Fact]

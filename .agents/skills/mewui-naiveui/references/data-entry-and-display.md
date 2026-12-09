@@ -133,27 +133,50 @@ timePicker.SelectedTimeChanged += time => { /* TimeOnly? */ };
 
 ### `NaiveCascader`
 
-Multi-column hierarchical selector displaying the selected path joined by `Separator` (`" / "`).
+Full NaiveUI `<n-cascader>` multi-column selector supporting single and multiple modes, cascading tri-state checkboxes (`Cascade` + `CheckStrategy`: `All` / `Parent` / `Child`), click or hover expansion (`ExpandTrigger`), inline path search (`Filterable`), remote async lazy loading (`Remote` + `IsLeaf = false`), custom `#action` footer (`SetAction`), `ShowPath`, `Separator`, `MaxTagCount`, sizes, and validation statuses (auto-wired with `NaiveFormItem`).
 
 ```csharp
-var cascader = new NaiveCascader().SetOptions([
-    new NaiveCascaderOption(
-        "cn", "China",
-        [
-            new NaiveCascaderOption("zj", "Zhejiang", [
-                new NaiveCascaderOption("hz", "Hangzhou"),
-                new NaiveCascaderOption("nb", "Ningbo"),
-            ]),
-        ]
-    ),
-]);
+var cascader = new NaiveCascader()
+    .SetExpandTrigger(NaiveCascaderExpandTrigger.Hover)
+    .Filterable()
+    .SetOptions([
+        new NaiveCascaderOption(
+            "cn", "China",
+            [
+                new NaiveCascaderOption("zj", "Zhejiang", [
+                    new NaiveCascaderOption("hz", "Hangzhou"),
+                    new NaiveCascaderOption("nb", "Ningbo"),
+                ]),
+            ]
+        ),
+    ]);
 
-cascader.SelectByValue("hz"); // Programmatic leaf selection
+cascader.SelectByValue("hz"); // Programmatic selection
 cascader.SelectionChanged += path =>
 {
     string? leaf = cascader.SelectedValue;
     string label = cascader.GetDisplayText();
 };
+
+// Multiple mode with cascading checkboxes, MaxTagCount, and CheckStrategy
+var multi = new NaiveCascader()
+    .Multiple()
+    .SetCascade(true)
+    .SetCheckStrategy(NaiveCascaderCheckStrategy.Parent)
+    .SetMaxTagCount(2)
+    .SetShowPath(false)
+    .SetOptions(options)
+    .SelectValues(["hz", "nb"]);
+multi.MultipleSelectionChanged += values => { /* IReadOnlyList<string> */ };
+
+// Remote async lazy loading
+var remote = new NaiveCascader()
+    .SetOptions([new NaiveCascaderOption("asia", "Asia", isLeaf: false)])
+    .Remote(async node =>
+    {
+        await Task.Delay(300);
+        node.SetChildren([new NaiveCascaderOption("tokyo", "Tokyo", isLeaf: true)]);
+    });
 ```
 
 ### `NaiveUpload`

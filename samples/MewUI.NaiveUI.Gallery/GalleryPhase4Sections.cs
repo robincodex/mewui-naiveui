@@ -50,26 +50,155 @@ internal static class GalleryPhase4Sections
         dtStack.Add(timeReadout);
         page.Add(new NaiveCard("NaiveDatePicker & NaiveTimePicker").Body(dtStack));
 
-        // Cascader.
-        NaiveText cascaderReadout = new NaiveText("Selected Path: (none)").SetDepth(
+        // Cascader complete showcase matching n-cascader.
+        NaiveText cascaderReadout = new NaiveText("Selected: (none)").SetDepth(
             NaiveTypographyDepth.Depth3
         );
-        NaiveCascader cascader = new NaiveCascader().SetOptions(BuildRegionOptions());
-        cascader.SelectionChanged += path =>
+
+        WrapPanel cascaderPrimaryRow = new()
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 12.0,
+        };
+
+        NaiveCascader hoverCascader = new NaiveCascader()
+            .SetPlaceholder("Hover Expand + Filterable...")
+            .SetExpandTrigger(NaiveCascaderExpandTrigger.Hover)
+            .Filterable()
+            .SetOptions(BuildRegionOptions());
+        hoverCascader.Width = 280.0;
+        hoverCascader.SelectionChanged += path =>
         {
             string summary =
                 path.Count > 0 ? string.Join(" / ", path.Select(p => p.Label)) : "(none)";
-            cascaderReadout.Text = $"Selected Path: {summary}";
+            cascaderReadout.Text = $"Single Selected: {summary}";
+        };
+
+        NaiveCascader multiCascader = new NaiveCascader()
+            .SetPlaceholder("Multiple + Cascade + MaxTagCount...")
+            .Multiple()
+            .Filterable()
+            .SetCheckStrategy(NaiveCascaderCheckStrategy.Child)
+            .SetMaxTagCount(2)
+            .SetShowPath(false)
+            .SetOptions(BuildRegionOptions())
+            .SelectValues(["hz", "nb", "sf"]);
+        multiCascader.Width = 300.0;
+        multiCascader.MultipleSelectionChanged += vals =>
+        {
+            cascaderReadout.Text =
+                vals.Count > 0
+                    ? $"Multiple Selected ({vals.Count}): {string.Join(", ", vals)}"
+                    : "Multiple Selected: (none)";
+        };
+
+        cascaderPrimaryRow.Add(hoverCascader);
+        cascaderPrimaryRow.Add(multiCascader);
+
+        WrapPanel cascaderAdvancedRow = new()
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 12.0,
+        };
+
+        NaiveCascader checkAllCascader = new NaiveCascader()
+            .SetPlaceholder("CheckStrategy.All + Action Footer...")
+            .SetCheckStrategy(NaiveCascaderCheckStrategy.All)
+            .SetSeparator(" > ")
+            .SetOptions(BuildRegionOptions());
+        checkAllCascader.Width = 280.0;
+        checkAllCascader.SetAction(
+            new NaiveText("Tip: Click any parent or leaf node to select.").SetDepth(
+                NaiveTypographyDepth.Depth3
+            )
+        );
+        checkAllCascader.SelectionChanged += path =>
+        {
+            string summary =
+                path.Count > 0 ? string.Join(" > ", path.Select(p => p.Label)) : "(none)";
+            cascaderReadout.Text = $"Any-Level Selected: {summary}";
+        };
+
+        NaiveCascader remoteCascader = new NaiveCascader()
+            .SetPlaceholder("Remote Async Lazy Load...")
+            .SetOptions([
+                new NaiveCascaderOption("region-asia", "Asia (Lazy)", isLeaf: false),
+                new NaiveCascaderOption("region-eu", "Europe (Lazy)", isLeaf: false),
+            ])
+            .Remote(async node =>
+            {
+                await Task.Delay(450);
+                if (node.Value == "region-asia")
+                {
+                    node.SetChildren([
+                        new NaiveCascaderOption("tokyo", "Tokyo", isLeaf: true),
+                        new NaiveCascaderOption("singapore", "Singapore", isLeaf: true),
+                        new NaiveCascaderOption("seoul", "Seoul", isLeaf: true),
+                    ]);
+                }
+                else
+                {
+                    node.SetChildren([
+                        new NaiveCascaderOption("berlin", "Berlin", isLeaf: true),
+                        new NaiveCascaderOption("zurich", "Zurich", isLeaf: true),
+                    ]);
+                }
+            });
+        remoteCascader.Width = 280.0;
+        remoteCascader.SelectionChanged += path =>
+        {
             if (path.Count > 0)
             {
-                NaiveMessage.Info(owner, $"Cascader selected: {summary}");
+                NaiveMessage.Success(
+                    owner,
+                    $"Remote loaded & selected: {string.Join(" / ", path.Select(p => p.Label))}"
+                );
             }
         };
 
-        StackPanel cascaderStack = new() { Orientation = Orientation.Vertical, Spacing = 10.0 };
-        cascaderStack.Add(cascader);
+        cascaderAdvancedRow.Add(checkAllCascader);
+        cascaderAdvancedRow.Add(remoteCascader);
+
+        WrapPanel cascaderStatesRow = new()
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 12.0,
+        };
+        NaiveCascader smallCascader = new NaiveCascader()
+            .SetSize(NaiveSize.Small)
+            .SetPlaceholder("Small 28px")
+            .SetOptions(BuildRegionOptions());
+        smallCascader.Width = 175.0;
+
+        NaiveCascader warnCascader = new NaiveCascader()
+            .SetStatus(NaiveStatus.Warning)
+            .SetPlaceholder("Warning status")
+            .SetOptions(BuildRegionOptions());
+        warnCascader.Width = 175.0;
+
+        NaiveCascader errCascader = new NaiveCascader()
+            .SetStatus(NaiveStatus.Error)
+            .SetPlaceholder("Error status")
+            .SetOptions(BuildRegionOptions());
+        errCascader.Width = 175.0;
+
+        NaiveCascader disabledCascader = new NaiveCascader()
+            .SetOptions(BuildRegionOptions())
+            .Disabled();
+        disabledCascader.SelectByValue("hz");
+        disabledCascader.Width = 175.0;
+
+        cascaderStatesRow.Add(smallCascader);
+        cascaderStatesRow.Add(warnCascader);
+        cascaderStatesRow.Add(errCascader);
+        cascaderStatesRow.Add(disabledCascader);
+
+        StackPanel cascaderStack = new() { Orientation = Orientation.Vertical, Spacing = 12.0 };
+        cascaderStack.Add(cascaderPrimaryRow);
+        cascaderStack.Add(cascaderAdvancedRow);
+        cascaderStack.Add(cascaderStatesRow);
         cascaderStack.Add(cascaderReadout);
-        page.Add(new NaiveCard("NaiveCascader (Multi-Level Selector)").Body(cascaderStack));
+        page.Add(new NaiveCard("NaiveCascader Complete Variants (n-cascader)").Body(cascaderStack));
 
         return page;
     }
