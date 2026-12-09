@@ -685,7 +685,6 @@ public class NaiveButton : Button
         bool hasIcon = activeIcon != NaiveIconKind.None;
         bool hasText = !string.IsNullOrEmpty(Text);
         double iconSize = Math.Max(12.0, FontSize);
-        double rotation = IsLoading ? NaiveSpinClock.GetAngleRadians() : 0.0;
 
         if (hasIcon && !hasText)
         {
@@ -695,7 +694,15 @@ public class NaiveButton : Button
                 iconSize,
                 iconSize
             );
-            NaiveIcons.Draw(context, activeIcon, iconRect, foreground, rotation);
+            if (IsLoading)
+            {
+                NaiveSpinClock.DrawNaiveSpinner(context, iconRect, foreground);
+            }
+            else
+            {
+                NaiveIcons.Draw(context, activeIcon, iconRect, foreground);
+            }
+
             return;
         }
 
@@ -734,7 +741,14 @@ public class NaiveButton : Button
                 iconSize,
                 iconSize
             );
-            NaiveIcons.Draw(context, activeIcon, iconRect, foreground, rotation);
+            if (IsLoading)
+            {
+                NaiveSpinClock.DrawNaiveSpinner(context, iconRect, foreground);
+            }
+            else
+            {
+                NaiveIcons.Draw(context, activeIcon, iconRect, foreground);
+            }
 
             Rect textRect = new(startX + iconSize + gap, rect.Y, textSize.Width + 2.0, rect.Height);
             DrawEngineText(

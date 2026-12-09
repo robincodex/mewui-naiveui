@@ -1,22 +1,45 @@
 using System.Diagnostics;
 using Aprillz.MewUI;
 using Aprillz.MewUI.Controls;
+using Aprillz.MewUI.Rendering;
 
 namespace MewUI.NaiveUI.Controls;
 
 /// <summary>
-/// Shared on-demand animation clock driving smooth 60fps rotation for spinning icons and loading buttons.
+/// Shared on-demand 60fps animation clock and NaiveUI Material-style breathing arc spinner renderer.
 /// </summary>
 /// <remarks>
-/// Uses a single <see cref="DispatcherTimer"/> started lazily only while at least one control is subscribed and
-/// <see cref="Application.IsRunning"/> is <c>true</c>, stopping immediately when the last subscriber unsubscribes.
+/// Replicates NaiveUI's <c>BaseLoading</c> dual-phase animation: a 1568.235ms linear outer rotation combined
+/// with a 1333ms cubic-bezier (0.4, 0, 0.2, 1) arc expand/contract cycle between 10° and 270° with rounded caps.
+/// A single shared <see cref="DispatcherTimer"/> runs only while at least one control is subscribed and
+/// <see cref="Application.IsRunning"/> is <c>true</c>.
 /// </remarks>
 internal static class NaiveSpinClock
 {
     /// <summary>
-    /// Full rotation angular speed in radians per second (1.0 revolution per second, matching NaiveUI CSS spin).
+    /// NaiveUI outer container linear rotation period in seconds (<c>1568.2353ms</c>).
     /// </summary>
-    private const double RadiansPerSecond = Math.PI * 2.0;
+    private const double OuterRotationPeriodSeconds = 1.5682352941176;
+
+    /// <summary>
+    /// NaiveUI arc breathing expand/contract cycle period in seconds (<c>1333ms</c>).
+    /// </summary>
+    private const double BreathingCycleSeconds = 1.333;
+
+    /// <summary>
+    /// Minimum arc sweep angle in radians (<c>10°</c>).
+    /// </summary>
+    private const double MinSweepRadians = 10.0 * Math.PI / 180.0;
+
+    /// <summary>
+    /// Maximum arc sweep angle in radians (<c>270°</c>).
+    /// </summary>
+    private const double MaxSweepRadians = 270.0 * Math.PI / 180.0;
+
+    /// <summary>
+    /// Standard uniform rotation angular speed in radians per second for generic spinning icons.
+    /// </summary>
+    private const double UniformRadiansPerSecond = Math.PI * 2.0;
 
     /// <summary>
     /// Synchronization lock protecting subscriber set and shared timer lifecycle.
@@ -24,12 +47,12 @@ internal static class NaiveSpinClock
     private static readonly object SyncRoot = new();
 
     /// <summary>
-    /// Active UI elements requesting repaint notifications on each spin tick.
+    /// Active UI elements requesting repaint notifications on each frame tick.
     /// </summary>
     private static readonly HashSet<UIElement> Subscribers = [];
 
     /// <summary>
-    /// Shared monotonic stopwatch epoch for continuous frame-rate-independent rotation angles.
+    /// Shared monotonic stopwatch epoch for frame-rate-independent animation sampling.
     /// </summary>
     private static readonly Stopwatch Clock = Stopwatch.StartNew();
 
@@ -53,19 +76,133 @@ internal static class NaiveSpinClock
     }
 
     /// <summary>
-    /// Computes the current rotation angle in radians based on monotonic elapsed time.
+    /// Gets elapsed monotonic seconds from the shared animation clock.
+    /// </summary>
+    internal static double ElapsedSeconds => Clock.Elapsed.TotalSeconds;
+
+    /// <summary>
+    /// Computes the uniform rotation angle in radians for generic spinning icons.
     /// </summary>
     /// <returns>
     /// Angle in radians within <c>[0, 2π)</c>.
     /// </returns>
     internal static double GetAngleRadians() =>
-        (Clock.Elapsed.TotalSeconds * RadiansPerSecond) % (Math.PI * 2.0);
+        (Clock.Elapsed.TotalSeconds * UniformRadiansPerSecond) % (Math.PI * 2.0);
+
+    /// <summary>
+    /// Computes the start angle and sweep angle (in radians) for NaiveUI's breathing arc spinner at <paramref name="elapsedSeconds"/>.
+    /// </summary>
+    /// <param name="elapsedSeconds">
+    /// Monotonic elapsed time in seconds.
+    /// </param>
+    /// <returns>
+    /// Tuple of clockwise start angle and positive sweep angle in radians.
+    /// </returns>
+    internal static (double StartAngleRadians, double SweepAngleRadians) ComputeLoadingArc(
+        double elapsedSeconds
+    )
+    {
+        double t = Math.Max(0.0, elapsedSeconds);
+
+        // Continuous linear outer container rotation (360° per 1568.235ms).
+        double outerAngle = (t / OuterRotationPeriodSeconds) * (Math.PI * 2.0);
+
+        // 1333ms breathing cycle advancing 270° per cycle across 4 phases.
+        double cyclePos = t / BreathingCycleSeconds;
+        long cycleIndex = (long)Math.Floor(cyclePos);
+        double u = cyclePos - cycleIndex;
+
+        double span = MaxSweepRadians - MinSweepRadians;
+        double phaseBase = (cycleIndex % 4) * span;
+
+        double headOffset;
+        double tailOffset;
+        if (u < 0.5)
+        {
+            // Expand half: leading edge stretches ahead while trailing edge stays anchored.
+            double eased = SampleMaterialEase(u * 2.0);
+            tailOffset = 0.0;
+            headOffset = MinSweepRadians + span * eased;
+        }
+        else
+        {
+            // Contract half: trailing edge catches up while leading edge holds at 270°.
+            double eased = SampleMaterialEase((u - 0.5) * 2.0);
+            tailOffset = span * eased;
+            headOffset = MaxSweepRadians;
+        }
+
+        double startAngle = -Math.PI * 0.5 + outerAngle + phaseBase + tailOffset;
+        double sweepAngle = Math.Max(MinSweepRadians, headOffset - tailOffset);
+        return (startAngle, sweepAngle);
+    }
+
+    /// <summary>
+    /// Draws NaiveUI's signature breathing arc loading spinner centered inside <paramref name="destRect"/>.
+    /// </summary>
+    /// <param name="context">
+    /// Target graphics context.
+    /// </param>
+    /// <param name="destRect">
+    /// Destination bounds in DIPs.
+    /// </param>
+    /// <param name="color">
+    /// Arc stroke color.
+    /// </param>
+    /// <param name="strokeWidthDip">
+    /// Optional explicit stroke thickness in DIPs; auto-scaled from diameter when <c>null</c>.
+    /// </param>
+    /// <param name="animate">
+    /// <c>true</c> to sample live animated angles; <c>false</c> to render a crisp static 240° arc.
+    /// </param>
+    internal static void DrawNaiveSpinner(
+        IGraphicsContext context,
+        Rect destRect,
+        Color color,
+        double? strokeWidthDip = null,
+        bool animate = true
+    )
+    {
+        double side = Math.Min(destRect.Width, destRect.Height);
+        if (side <= 2.0)
+        {
+            return;
+        }
+
+        // Default NaiveUI stroke ratio matches BaseLoading (~10-12% of icon diameter, clamped cleanly).
+        double stroke = strokeWidthDip ?? Math.Clamp(side * 0.115, 1.8, 4.2);
+        double radius = Math.Max(1.0, (side - stroke) * 0.5);
+        double cx = destRect.X + destRect.Width * 0.5;
+        double cy = destRect.Y + destRect.Height * 0.5;
+
+        (double startAngle, double sweepAngle) = animate
+            ? ComputeLoadingArc(ElapsedSeconds)
+            : (-Math.PI * 0.5, Math.PI * 1.35);
+
+        PathGeometry arc = new();
+        arc.Arc(
+            cx,
+            cy,
+            radius,
+            radius,
+            startAngle,
+            startAngle + sweepAngle,
+            counterClockwise: false
+        );
+
+        StrokeStyle capStyle = new()
+        {
+            LineCap = StrokeLineCap.Round,
+            LineJoin = StrokeLineJoin.Round,
+        };
+        context.DrawPath(arc, new Pen(color, stroke, capStyle));
+    }
 
     /// <summary>
     /// Registers <paramref name="element"/> for periodic invalidation and starts the shared timer if needed.
     /// </summary>
     /// <param name="element">
-    /// Spinning control to repaint.
+    /// Animated control to repaint.
     /// </param>
     internal static void Subscribe(UIElement element)
     {
@@ -82,7 +219,7 @@ internal static class NaiveSpinClock
     /// Unregisters <paramref name="element"/> and stops the shared timer when no subscribers remain.
     /// </summary>
     /// <param name="element">
-    /// Control no longer spinning.
+    /// Control no longer animating.
     /// </param>
     internal static void Unsubscribe(UIElement element)
     {
@@ -105,6 +242,38 @@ internal static class NaiveSpinClock
     }
 
     /// <summary>
+    /// Evaluates CSS <c>cubic-bezier(0.4, 0, 0.2, 1)</c> (Material / NaiveUI standard curve) at normalized time <paramref name="x"/>.
+    /// </summary>
+    /// <param name="x">
+    /// Normalized progress in <c>[0, 1]</c>.
+    /// </param>
+    /// <returns>
+    /// Eased output value in <c>[0, 1]</c>.
+    /// </returns>
+    private static double SampleMaterialEase(double x)
+    {
+        double clamped = Math.Clamp(x, 0.0, 1.0);
+        // Solve X(t) = clamped for cubic-bezier(0.4, 0.0, 0.2, 1.0) using 5 Newton-Raphson iterations.
+        double t = clamped;
+        for (int i = 0; i < 5; i++)
+        {
+            double inv = 1.0 - t;
+            double bx = 3.0 * inv * inv * t * 0.4 + 3.0 * inv * t * t * 0.2 + t * t * t;
+            double dbx =
+                3.0 * inv * inv * 0.4 + 6.0 * inv * t * (0.2 - 0.4) + 3.0 * t * t * (1.0 - 0.2);
+            if (Math.Abs(dbx) < 1e-6)
+            {
+                break;
+            }
+
+            t = Math.Clamp(t - (bx - clamped) / dbx, 0.0, 1.0);
+        }
+
+        double u = 1.0 - t;
+        return 3.0 * u * t * t * 1.0 + t * t * t;
+    }
+
+    /// <summary>
     /// Starts the shared 16ms <see cref="DispatcherTimer"/> when an application loop is running.
     /// </summary>
     private static void EnsureTimerRunningLocked()
@@ -120,7 +289,7 @@ internal static class NaiveSpinClock
     }
 
     /// <summary>
-    /// Invalidates all subscribed spinning controls on every animation tick.
+    /// Invalidates all subscribed controls on every animation tick.
     /// </summary>
     private static void HandleTick()
     {

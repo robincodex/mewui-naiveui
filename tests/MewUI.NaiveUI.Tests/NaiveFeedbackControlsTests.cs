@@ -88,4 +88,34 @@ public sealed class NaiveFeedbackControlsTests
         Assert.False(task.IsCompleted);
         Assert.Equal(1, window.OverlayLayer.Count);
     }
+
+    /// <summary>
+    /// Ensures <see cref="NaiveSpin"/> configures preset/custom diameters, descriptions, stroke overrides, and wrapped content.
+    /// </summary>
+    [Fact]
+    public void NaiveSpin_ConfiguresStandaloneAndWrapperModes()
+    {
+        NaiveSpin standalone = new NaiveSpin()
+            .SetSize(NaiveSize.Large)
+            .SetDescription("Loading...")
+            .SetStroke(Color.FromHex("#2080F0"))
+            .SetStrokeWidth(4.0);
+
+        Assert.True(standalone.Show);
+        Assert.Equal(40.0, standalone.GetEffectiveDiameter());
+        Assert.Equal("Loading...", standalone.Description);
+        Assert.Equal(Color.FromHex("#2080F0"), standalone.StrokeColor);
+        Assert.Equal(4.0, standalone.StrokeWidth);
+
+        standalone.SetSize(56.0);
+        Assert.Equal(56.0, standalone.GetEffectiveDiameter());
+
+        NaiveCard card = new("Wrapped");
+        NaiveSpin wrapper = new(card, show: false, description: "Syncing");
+        Assert.Same(card, wrapper.SpinContent);
+        Assert.False(wrapper.Show);
+
+        standalone.Dispose();
+        wrapper.Dispose();
+    }
 }

@@ -378,6 +378,12 @@ public class NaiveIcon : Control
             return;
         }
 
+        if (Kind == NaiveIconKind.Loading)
+        {
+            NaiveSpinClock.DrawNaiveSpinner(context, dest, color, animate: EffectiveIsSpinning);
+            return;
+        }
+
         NaiveIcons.Draw(context, Kind, dest, color, rotation);
     }
 
