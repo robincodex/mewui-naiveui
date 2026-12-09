@@ -1,0 +1,911 @@
+using Aprillz.MewUI;
+using Aprillz.MewUI.Controls;
+using MewUI.NaiveUI.Controls;
+
+namespace MewUI.NaiveUI.Gallery;
+
+/// <summary>
+/// Builds interactive NaiveUI showcase pages for the Gallery demo window.
+/// </summary>
+internal static class GallerySections
+{
+    /// <summary>
+    /// Custom star SVG path used to demonstrate custom vector path rendering in <see cref="NaiveIcon"/>.
+    /// </summary>
+    private const string StarIconPath =
+        "M 12 2 L 15.09 8.26 L 22 9.27 L 17 14.14 L 18.18 21.02 L 12 17.77 L 5.82 21.02 L 7 14.14 L 2 9.27 L 8.91 8.26 Z";
+
+    /// <summary>
+    /// Builds the Overview landing page summarizing the NaiveUI theme tokens and live showcase highlights.
+    /// </summary>
+    /// <param name="owner">
+    /// Host gallery window for toast and modal triggers.
+    /// </param>
+    /// <returns>
+    /// Root section element.
+    /// </returns>
+    internal static Element BuildOverview(Window owner)
+    {
+        StackPanel page = CreatePageStack();
+
+        page.Add(new NaiveGradientText("MewUI.NaiveUI", NaiveStatus.Success) { FontSize = 30.0 });
+        page.Add(
+            new NaiveText(
+                "A NaiveUI design system theme pack and extended component library for Aprillz.MewUI — extracted directly from NaiveUI-Design-Library-zh-CN.sketch with full Light/Dark runtime switching and NativeAOT support."
+            ).SetDepth(NaiveTypographyDepth.Depth2)
+        );
+
+        WrapPanel quickBadges = CreateWrapRow();
+        quickBadges.Add(new NaiveTag("Light & Dark Tokens", NaiveStatus.Success).Round());
+        quickBadges.Add(new NaiveTag("ThemeOverrides", NaiveStatus.Info).Round());
+        quickBadges.Add(new NaiveTag("Vector NaiveIcon", NaiveStatus.Warning).Round());
+        quickBadges.Add(new NaiveTag("net8.0 + net10.0 AOT", NaiveStatus.Default).Round());
+        page.Add(quickBadges);
+
+        // Quick interactive action card.
+        WrapPanel quickActions = CreateWrapRow();
+
+        NaiveButton toastBtn = new NaiveButton("Trigger Success Message")
+            .Type(NaiveButtonType.Primary)
+            .SetIcon(NaiveIconKind.Success);
+        toastBtn.Click += () =>
+            NaiveMessage.Success(
+                owner,
+                "NaiveUI theme and OverlayLayer toast are live!",
+                closable: true
+            );
+
+        NaiveButton modalBtn = new NaiveButton("Open Confirm Modal")
+            .Type(NaiveButtonType.Info)
+            .Secondary();
+        modalBtn.Click += async () =>
+        {
+            bool accepted = await NaiveModal.ConfirmAsync(
+                owner,
+                "Switch Experience",
+                "Try toggling Light/Dark mode or changing the primary accent color in the top bar!",
+                NaiveStatus.Info,
+                "Got it",
+                "Dismiss"
+            );
+            NaiveMessage.Info(owner, accepted ? "Confirmed modal." : "Dismissed modal.");
+        };
+
+        quickActions.Add(toastBtn);
+        quickActions.Add(modalBtn);
+
+        page.Add(
+            new NaiveCard("Quick Interactive Check")
+                .Hoverable()
+                .Body(quickActions)
+                .SetFooter(
+                    new NaiveText(
+                        "Use the left navigation to inspect every Phase 1 component across Light/Dark themes and custom accents."
+                    ).SetDepth(NaiveTypographyDepth.Depth3)
+                )
+        );
+
+        // Palette swatch preview.
+        WrapPanel swatches = CreateWrapRow();
+        swatches.Add(CreateSwatchTag("Primary / Success", NaiveStatus.Success));
+        swatches.Add(CreateSwatchTag("Info", NaiveStatus.Info));
+        swatches.Add(CreateSwatchTag("Warning", NaiveStatus.Warning));
+        swatches.Add(CreateSwatchTag("Error", NaiveStatus.Error));
+        swatches.Add(CreateSwatchTag("Neutral", NaiveStatus.Default));
+
+        page.Add(new NaiveCard("Semantic Tokens").Body(swatches));
+
+        return page;
+    }
+
+    /// <summary>
+    /// Builds the Buttons showcase demonstrating both styled MewUI <see cref="Button"/> and <see cref="NaiveButton"/> variants.
+    /// </summary>
+    /// <param name="owner">
+    /// Host gallery window for click feedback toasts.
+    /// </param>
+    /// <returns>
+    /// Root section element.
+    /// </returns>
+    internal static Element BuildButtons(Window owner)
+    {
+        StackPanel page = CreatePageStack();
+        page.Add(new NaiveHeading("Buttons", 2).PrefixBar());
+        page.Add(
+            new NaiveText(
+                "Both native MewUI Button (via NaiveTheme StyleSheet & fluent extensions) and NaiveButton (with dashed, secondary, icon, and loading states)."
+            ).SetDepth(NaiveTypographyDepth.Depth3)
+        );
+
+        // Built-in MewUI Button skinned by NaiveTheme.
+        WrapPanel nativeRow = CreateWrapRow();
+        nativeRow.Add(new Button().Content("Default"));
+        nativeRow.Add(new Button().Content("Tertiary").NaiveTertiary());
+        nativeRow.Add(new Button().Content("Primary").NaivePrimary());
+        nativeRow.Add(new Button().Content("Info").NaiveInfo());
+        nativeRow.Add(new Button().Content("Success").NaiveSuccess());
+        nativeRow.Add(new Button().Content("Warning").NaiveWarning());
+        nativeRow.Add(new Button().Content("Error").NaiveError());
+        nativeRow.Add(new Button().Content("Ghost").NaiveGhost(NaiveButtonType.Primary));
+        nativeRow.Add(new Button().Content("Quaternary").NaiveQuaternary());
+        nativeRow.Add(new Button().Content("Text Link").NaiveText());
+        page.Add(new NaiveCard("Built-in MewUI Button + NaiveStyleSheet").Body(nativeRow));
+
+        // NaiveButton solid, secondary, dashed, and ghost rows.
+        StackPanel variantStack = new() { Orientation = Orientation.Vertical, Spacing = 12.0 };
+
+        WrapPanel secondaryRow = CreateWrapRow();
+        secondaryRow.Add(new NaiveButton("Secondary").Secondary());
+        secondaryRow.Add(new NaiveButton("Primary").Type(NaiveButtonType.Primary).Secondary());
+        secondaryRow.Add(new NaiveButton("Info").Type(NaiveButtonType.Info).Secondary());
+        secondaryRow.Add(new NaiveButton("Success").Type(NaiveButtonType.Success).Secondary());
+        secondaryRow.Add(new NaiveButton("Warning").Type(NaiveButtonType.Warning).Secondary());
+        secondaryRow.Add(new NaiveButton("Error").Type(NaiveButtonType.Error).Secondary());
+
+        WrapPanel dashedRow = CreateWrapRow();
+        dashedRow.Add(new NaiveButton("Dashed").Dashed());
+        dashedRow.Add(new NaiveButton("Primary").Type(NaiveButtonType.Primary).Dashed());
+        dashedRow.Add(new NaiveButton("Info").Type(NaiveButtonType.Info).Dashed());
+        dashedRow.Add(new NaiveButton("Warning").Type(NaiveButtonType.Warning).Dashed());
+        dashedRow.Add(new NaiveButton("Error").Type(NaiveButtonType.Error).Dashed());
+
+        WrapPanel sizesRow = CreateWrapRow();
+        sizesRow.Add(
+            new NaiveButton("Tiny 22px").Type(NaiveButtonType.Primary).Size(NaiveSize.Tiny)
+        );
+        sizesRow.Add(
+            new NaiveButton("Small 28px").Type(NaiveButtonType.Primary).Size(NaiveSize.Small)
+        );
+        sizesRow.Add(
+            new NaiveButton("Medium 34px").Type(NaiveButtonType.Primary).Size(NaiveSize.Medium)
+        );
+        sizesRow.Add(
+            new NaiveButton("Large 40px").Type(NaiveButtonType.Primary).Size(NaiveSize.Large)
+        );
+
+        WrapPanel shapesRow = CreateWrapRow();
+        shapesRow.Add(new NaiveButton("Round Pill").Type(NaiveButtonType.Primary).Round());
+        shapesRow.Add(
+            new NaiveButton("Search").Type(NaiveButtonType.Info).SetIcon(NaiveIconKind.Search)
+        );
+        shapesRow.Add(
+            new NaiveButton().Type(NaiveButtonType.Success).SetIcon(NaiveIconKind.Plus).Circle()
+        );
+        shapesRow.Add(
+            new NaiveButton("Disabled").Type(NaiveButtonType.Primary).Also(b => b.IsEnabled = false)
+        );
+
+        NaiveButton loadingBtn = new NaiveButton("Click to Toggle Loading")
+            .Type(NaiveButtonType.Primary)
+            .SetIcon(NaiveIconKind.Check);
+        loadingBtn.Click += () =>
+        {
+            loadingBtn.IsLoading = !loadingBtn.IsLoading;
+            NaiveMessage.Info(
+                owner,
+                loadingBtn.IsLoading
+                    ? "Button entered loading state."
+                    : "Button returned to idle state."
+            );
+        };
+        shapesRow.Add(loadingBtn);
+
+        variantStack.Add(secondaryRow);
+        variantStack.Add(dashedRow);
+        variantStack.Add(sizesRow);
+        variantStack.Add(shapesRow);
+
+        page.Add(new NaiveCard("NaiveButton Extended Variants").Body(variantStack));
+        return page;
+    }
+
+    /// <summary>
+    /// Builds the Tags and Avatars showcase section.
+    /// </summary>
+    /// <param name="owner">
+    /// Host gallery window for closable tag notifications.
+    /// </param>
+    /// <returns>
+    /// Root section element.
+    /// </returns>
+    internal static Element BuildTagsAndAvatars(Window owner)
+    {
+        StackPanel page = CreatePageStack();
+        page.Add(new NaiveHeading("Tags & Avatars", 2).PrefixBar());
+
+        WrapPanel semanticTags = CreateWrapRow();
+        semanticTags.Add(new NaiveTag("Default"));
+        semanticTags.Add(new NaiveTag("Success", NaiveStatus.Success));
+        semanticTags.Add(new NaiveTag("Info", NaiveStatus.Info));
+        semanticTags.Add(new NaiveTag("Warning", NaiveStatus.Warning));
+        semanticTags.Add(new NaiveTag("Error", NaiveStatus.Error));
+        semanticTags.Add(new NaiveTag("Round Pill", NaiveStatus.Success).Round().Strong());
+        semanticTags.Add(new NaiveTag("Borderless", NaiveStatus.Info).Bordered(false));
+
+        WrapPanel sizeTags = CreateWrapRow();
+        sizeTags.Add(new NaiveTag("Small 22px", NaiveStatus.Success).SetSize(NaiveSize.Small));
+        sizeTags.Add(new NaiveTag("Medium 28px", NaiveStatus.Info).SetSize(NaiveSize.Medium));
+        sizeTags.Add(new NaiveTag("Large 34px", NaiveStatus.Warning).SetSize(NaiveSize.Large));
+
+        WrapPanel interactiveTags = CreateWrapRow();
+        NaiveTag checkTag1 = new NaiveTag("Checkable A").Checkable(true);
+        NaiveTag checkTag2 = new NaiveTag("Checkable B").Checkable(false);
+        NaiveTag closableTag = new NaiveTag("Closable Tag", NaiveStatus.Error).Closable();
+        closableTag.Closed += () =>
+        {
+            closableTag.IsVisible = false;
+            NaiveMessage.Warning(owner, "Tag closed!");
+        };
+        NaiveButton restoreBtn = new NaiveButton("Restore Tag").Size(NaiveSize.Tiny).Secondary();
+        restoreBtn.Click += () => closableTag.IsVisible = true;
+
+        interactiveTags.Add(checkTag1);
+        interactiveTags.Add(checkTag2);
+        interactiveTags.Add(closableTag);
+        interactiveTags.Add(restoreBtn);
+
+        StackPanel tagContent = new() { Orientation = Orientation.Vertical, Spacing = 12.0 };
+        tagContent.Add(semanticTags);
+        tagContent.Add(sizeTags);
+        tagContent.Add(interactiveTags);
+        page.Add(new NaiveCard("NaiveTag").Body(tagContent));
+
+        // Avatars.
+        WrapPanel avatarRow = CreateWrapRow();
+        avatarRow.Add(new NaiveAvatar().SetSize(NaiveSize.Small));
+        avatarRow.Add(
+            new NaiveAvatar("NU").SetSize(NaiveSize.Medium).Colors(Color.FromHex("#18A058"))
+        );
+        avatarRow.Add(
+            new NaiveAvatar("MW").SetSize(NaiveSize.Large).Round().Colors(Color.FromHex("#2080F0"))
+        );
+        avatarRow.Add(
+            new NaiveAvatar("UI").SetDiameter(48.0).Round().Colors(Color.FromHex("#F0A020"))
+        );
+        avatarRow.Add(
+            new NaiveAvatar()
+                .SetIcon(NaiveIconKind.Moon)
+                .SetSize(NaiveSize.Large)
+                .Round()
+                .Colors(Color.FromHex("#722ED1"))
+        );
+
+        page.Add(new NaiveCard("NaiveAvatar").Body(avatarRow));
+        return page;
+    }
+
+    /// <summary>
+    /// Builds the Cards and Dividers showcase section.
+    /// </summary>
+    /// <param name="owner">
+    /// Host gallery window for closable card toast feedback.
+    /// </param>
+    /// <returns>
+    /// Root section element.
+    /// </returns>
+    internal static Element BuildCardsAndDividers(Window owner)
+    {
+        StackPanel page = CreatePageStack();
+        page.Add(new NaiveHeading("Cards & Dividers", 2).PrefixBar());
+
+        NaiveCard hoverCard = new NaiveCard("Hoverable Closable Card")
+            .Hoverable()
+            .Closable()
+            .SetHeaderExtra(new NaiveTag("Extra", NaiveStatus.Info).SetSize(NaiveSize.Small))
+            .Body(
+                new NaiveText(
+                    "Hover over this card to preview NaiveUI elevation shadow, or click the close icon in the header."
+                )
+            )
+            .SetFooter(new NaiveText("Card Footer Slot").SetDepth(NaiveTypographyDepth.Depth3));
+        hoverCard.Closed += () => NaiveMessage.Info(owner, "Card close button clicked.");
+        page.Add(hoverCard);
+
+        StackPanel dividerStack = new() { Orientation = Orientation.Vertical, Spacing = 6.0 };
+        dividerStack.Add(new NaiveText("Standard Hairline Divider"));
+        dividerStack.Add(new NaiveDivider());
+        dividerStack.Add(new NaiveDivider("Left Title", NaiveTitlePlacement.Left));
+        dividerStack.Add(new NaiveDivider("Centered Dashed", NaiveTitlePlacement.Center).Dashed());
+        dividerStack.Add(new NaiveDivider("Right Title", NaiveTitlePlacement.Right));
+
+        StackPanel verticalRow = new()
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 8.0,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        verticalRow.Add(new NaiveText("Item A"));
+        verticalRow.Add(new NaiveDivider().Vertical());
+        verticalRow.Add(new NaiveText("Item B"));
+        verticalRow.Add(new NaiveDivider().Vertical().Dashed());
+        verticalRow.Add(new NaiveText("Item C"));
+        dividerStack.Add(verticalRow);
+
+        page.Add(new NaiveCard("NaiveDivider").Body(dividerStack));
+        return page;
+    }
+
+    /// <summary>
+    /// Builds the Typography, Gradient Text, and Vector Icon showcase section.
+    /// </summary>
+    /// <returns>
+    /// Root section element.
+    /// </returns>
+    internal static Element BuildTypographyAndIcons()
+    {
+        StackPanel page = CreatePageStack();
+        page.Add(new NaiveHeading("Typography & Vector Icons", 2).PrefixBar());
+
+        StackPanel typoStack = new() { Orientation = Orientation.Vertical, Spacing = 8.0 };
+        typoStack.Add(new NaiveHeading("Heading H1 (30px)", 1));
+        typoStack.Add(new NaiveHeading("Heading H2 (22px)", 2).PrefixBar());
+        typoStack.Add(new NaiveHeading("Heading H3 (18px)", 3));
+        typoStack.Add(
+            new NaiveText("Depth 1 — Primary contrast copy").SetDepth(NaiveTypographyDepth.Depth1)
+        );
+        typoStack.Add(
+            new NaiveText("Depth 2 — Standard NaiveUI body text").SetDepth(
+                NaiveTypographyDepth.Depth2
+            )
+        );
+        typoStack.Add(
+            new NaiveText("Depth 3 — Muted caption and metadata").SetDepth(
+                NaiveTypographyDepth.Depth3
+            )
+        );
+
+        WrapPanel inlineRow = CreateWrapRow();
+        inlineRow.Add(new NaiveText("Success").SetStatus(NaiveStatus.Success).Strong());
+        inlineRow.Add(new NaiveText("Info").SetStatus(NaiveStatus.Info).Strong());
+        inlineRow.Add(new NaiveText("Warning").SetStatus(NaiveStatus.Warning).Strong());
+        inlineRow.Add(new NaiveText("Error").SetStatus(NaiveStatus.Error).Strong());
+        inlineRow.Add(new NaiveText("NaiveTheme.Apply()").Code());
+        typoStack.Add(inlineRow);
+
+        WrapPanel gradientRow = CreateWrapRow();
+        gradientRow.Add(
+            new NaiveGradientText("Success Gradient", NaiveStatus.Success) { FontSize = 20.0 }
+        );
+        gradientRow.Add(
+            new NaiveGradientText("Info Gradient", NaiveStatus.Info) { FontSize = 20.0 }
+        );
+        gradientRow.Add(
+            new NaiveGradientText("Warning Gradient", NaiveStatus.Warning) { FontSize = 20.0 }
+        );
+        gradientRow.Add(
+            new NaiveGradientText("Error Gradient", NaiveStatus.Error) { FontSize = 20.0 }
+        );
+        typoStack.Add(gradientRow);
+
+        page.Add(new NaiveCard("NaiveHeading, NaiveText & NaiveGradientText").Body(typoStack));
+
+        // Vector icons showcase.
+        WrapPanel iconsGrid = CreateWrapRow();
+        foreach (NaiveIconKind kind in Enum.GetValues<NaiveIconKind>())
+        {
+            if (kind == NaiveIconKind.None)
+            {
+                continue;
+            }
+
+            StackPanel tile = new()
+            {
+                Orientation = Orientation.Vertical,
+                Spacing = 6.0,
+                Width = 96.0,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                Margin = new Thickness(0, 4, 0, 4),
+            };
+            tile.Add(new NaiveIcon(kind, 22.0));
+            tile.Add(
+                new NaiveText(kind.ToString())
+                    .SetDepth(NaiveTypographyDepth.Depth3)
+                    .Also(t =>
+                    {
+                        t.FontSize = 12.0;
+                        t.HorizontalAlignment = HorizontalAlignment.Center;
+                    })
+            );
+            iconsGrid.Add(tile);
+        }
+
+        // Custom SVG path icon example.
+        StackPanel customTile = new()
+        {
+            Orientation = Orientation.Vertical,
+            Spacing = 6.0,
+            Width = 96.0,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            Margin = new Thickness(0, 4, 0, 4),
+        };
+        customTile.Add(
+            new NaiveIcon()
+                .SetPathData(StarIconPath, isFilled: true)
+                .SetSize(22.0)
+                .SetColor(Color.FromHex("#F0A020"))
+        );
+        customTile.Add(
+            new NaiveText("Custom SVG")
+                .SetDepth(NaiveTypographyDepth.Depth3)
+                .Also(t =>
+                {
+                    t.FontSize = 12.0;
+                    t.HorizontalAlignment = HorizontalAlignment.Center;
+                })
+        );
+        iconsGrid.Add(customTile);
+
+        page.Add(new NaiveCard("Built-in & Custom SVG Path Icons (NaiveIcon)").Body(iconsGrid));
+        return page;
+    }
+
+    /// <summary>
+    /// Builds the Form Inputs showcase demonstrating NaiveUI-skinned MewUI entry controls.
+    /// </summary>
+    /// <returns>
+    /// Root section element.
+    /// </returns>
+    internal static Element BuildFormInputs()
+    {
+        StackPanel page = CreatePageStack();
+        page.Add(new NaiveHeading("Form Inputs", 2).PrefixBar());
+        page.Add(
+            new NaiveText(
+                "Native MewUI inputs automatically receive NaiveUI borders, hover/focus emerald rings, dark translucent fills, and validation statuses."
+            ).SetDepth(NaiveTypographyDepth.Depth3)
+        );
+
+        StackPanel textStack = new() { Orientation = Orientation.Vertical, Spacing = 10.0 };
+        textStack.Add(
+            new TextBox { Placeholder = "Small Input (28px)", Width = 340.0 }.NaiveSize(
+                NaiveSize.Small
+            )
+        );
+        textStack.Add(
+            new TextBox { Placeholder = "Default Medium Input (34px)", Width = 340.0 }.NaiveSize(
+                NaiveSize.Medium
+            )
+        );
+        textStack.Add(
+            new TextBox { Placeholder = "Large Round Input (40px)", Width = 340.0 }
+                .NaiveSize(NaiveSize.Large)
+                .NaiveRound(NaiveSize.Large)
+        );
+        textStack.Add(
+            new TextBox { Placeholder = "Warning validation state", Width = 340.0 }.NaiveStatus(
+                NaiveStatus.Warning
+            )
+        );
+        textStack.Add(
+            new TextBox { Placeholder = "Error validation state", Width = 340.0 }.NaiveStatus(
+                NaiveStatus.Error
+            )
+        );
+        textStack.Add(
+            new TextBox
+            {
+                Text = "Disabled input",
+                IsEnabled = false,
+                Width = 340.0,
+            }
+        );
+        textStack.Add(new PasswordBox { Placeholder = "Password input", Width = 340.0 });
+        textStack.Add(
+            new MultiLineTextBox
+            {
+                Placeholder = "Multi-line textarea...",
+                Width = 340.0,
+                Height = 80.0,
+            }
+        );
+
+        page.Add(new NaiveCard("TextBox, PasswordBox & MultiLineTextBox").Body(textStack));
+
+        // Numeric, Select, CheckBox, Radio, Switch.
+        StackPanel choiceStack = new() { Orientation = Orientation.Vertical, Spacing = 14.0 };
+
+        WrapPanel numAndSelect = CreateWrapRow();
+        numAndSelect.Add(
+            new NumericUpDown
+            {
+                Value = 42,
+                Minimum = 0,
+                Maximum = 100,
+                Step = 1,
+                Width = 160.0,
+            }
+        );
+        numAndSelect.Add(
+            new ComboBox
+            {
+                Width = 220.0,
+                Placeholder = "Select a song...",
+                ItemsSource = ItemsView.Create(
+                    new[]
+                    {
+                        "Drive My Car",
+                        "Norwegian Wood",
+                        "You Won't See Me",
+                        "Nowhere Man",
+                        "Michelle",
+                    }
+                ),
+                SelectedIndex = 0,
+            }
+        );
+        choiceStack.Add(numAndSelect);
+
+        WrapPanel checksRow = CreateWrapRow();
+        checksRow.Add(
+            new CheckBox
+            {
+                Content = new TextBlock { Text = "Checked" },
+                IsChecked = true,
+            }
+        );
+        checksRow.Add(
+            new CheckBox
+            {
+                Content = new TextBlock { Text = "Unchecked" },
+                IsChecked = false,
+            }
+        );
+        checksRow.Add(
+            new CheckBox
+            {
+                Content = new TextBlock { Text = "Indeterminate" },
+                IsThreeState = true,
+                IsChecked = null,
+            }
+        );
+        checksRow.Add(
+            new CheckBox
+            {
+                Content = new TextBlock { Text = "Disabled" },
+                IsChecked = true,
+                IsEnabled = false,
+            }
+        );
+        choiceStack.Add(checksRow);
+
+        WrapPanel radiosRow = CreateWrapRow();
+        radiosRow.Add(
+            new RadioButton
+            {
+                GroupName = "NaiveGalleryRadio",
+                Content = new TextBlock { Text = "Option A" },
+                IsChecked = true,
+            }
+        );
+        radiosRow.Add(
+            new RadioButton
+            {
+                GroupName = "NaiveGalleryRadio",
+                Content = new TextBlock { Text = "Option B" },
+            }
+        );
+        radiosRow.Add(
+            new RadioButton
+            {
+                GroupName = "NaiveGalleryRadio",
+                Content = new TextBlock { Text = "Disabled" },
+                IsEnabled = false,
+            }
+        );
+        choiceStack.Add(radiosRow);
+
+        WrapPanel switchesRow = CreateWrapRow();
+        switchesRow.Add(
+            new ToggleSwitch
+            {
+                IsChecked = true,
+                Content = new TextBlock { Text = "Enabled" },
+            }
+        );
+        switchesRow.Add(
+            new ToggleSwitch
+            {
+                IsChecked = false,
+                Content = new TextBlock { Text = "Off" },
+            }
+        );
+        switchesRow.Add(
+            new ToggleSwitch
+            {
+                IsChecked = true,
+                IsEnabled = false,
+                Content = new TextBlock { Text = "Disabled" },
+            }
+        );
+        choiceStack.Add(switchesRow);
+
+        page.Add(
+            new NaiveCard("NumericUpDown, ComboBox, CheckBox, RadioButton & ToggleSwitch").Body(
+                choiceStack
+            )
+        );
+        return page;
+    }
+
+    /// <summary>
+    /// Builds the Feedback and Overlays showcase (Alert, Progress, Message, and Modal).
+    /// </summary>
+    /// <param name="owner">
+    /// Host gallery window for spawning live messages and modals.
+    /// </param>
+    /// <returns>
+    /// Root section element.
+    /// </returns>
+    internal static Element BuildFeedbackAndOverlays(Window owner)
+    {
+        StackPanel page = CreatePageStack();
+        page.Add(new NaiveHeading("Feedback & Overlays", 2).PrefixBar());
+
+        // Alerts.
+        StackPanel alertStack = new() { Orientation = Orientation.Vertical, Spacing = 10.0 };
+        alertStack.Add(
+            new NaiveAlert(
+                "Default Alert",
+                "Neutral container surface for general notices.",
+                NaiveStatus.Default
+            )
+        );
+        alertStack.Add(
+            new NaiveAlert(
+                "Info Alert",
+                "Informational banner styled from Sketch light/dark tokens.",
+                NaiveStatus.Info
+            )
+        );
+        alertStack.Add(
+            new NaiveAlert(
+                "Success Alert",
+                "Your changes have been synchronized.",
+                NaiveStatus.Success
+            ).Closable()
+        );
+        alertStack.Add(
+            new NaiveAlert(
+                "Warning Alert",
+                "Review pending breaking changes before publishing.",
+                NaiveStatus.Warning
+            )
+        );
+        alertStack.Add(
+            new NaiveAlert(
+                "Error Alert",
+                "Connection timed out. Please retry shortly.",
+                NaiveStatus.Error
+            ).Closable()
+        );
+        page.Add(new NaiveCard("NaiveAlert").Body(alertStack));
+
+        // Interactive Progress (Line + Circle).
+        NaiveProgress liveLine = new NaiveProgress(64.0, NaiveStatus.Default);
+        NaiveProgress insideLine = new NaiveProgress(
+            78.0,
+            NaiveStatus.Success
+        ).SetIndicatorPlacement(NaiveProgressIndicatorPlacement.Inside);
+        NaiveProgress warnLine = new NaiveProgress(50.0, NaiveStatus.Warning);
+        NaiveProgress errLine = new NaiveProgress(35.0, NaiveStatus.Error);
+
+        NaiveProgress liveCircle = new NaiveProgress(64.0, NaiveStatus.Default).SetType(
+            NaiveProgressType.Circle
+        );
+        NaiveProgress successCircle = new NaiveProgress(100.0, NaiveStatus.Success).SetType(
+            NaiveProgressType.Circle
+        );
+        NaiveProgress warningCircle = new NaiveProgress(72.0, NaiveStatus.Warning).SetType(
+            NaiveProgressType.Circle
+        );
+        NaiveProgress errorCircle = new NaiveProgress(40.0, NaiveStatus.Error).SetType(
+            NaiveProgressType.Circle
+        );
+
+        NaiveButton decBtn = new NaiveButton("-10%").Size(NaiveSize.Small);
+        decBtn.Click += () =>
+        {
+            double next = Math.Max(0.0, liveLine.Percentage - 10.0);
+            liveLine.Percentage = next;
+            liveCircle.Percentage = next;
+        };
+        NaiveButton incBtn = new NaiveButton("+10%")
+            .Type(NaiveButtonType.Primary)
+            .Size(NaiveSize.Small);
+        incBtn.Click += () =>
+        {
+            double next = Math.Min(100.0, liveLine.Percentage + 10.0);
+            liveLine.Percentage = next;
+            liveCircle.Percentage = next;
+        };
+
+        StackPanel progressStack = new() { Orientation = Orientation.Vertical, Spacing = 12.0 };
+        WrapPanel progressControls = CreateWrapRow();
+        progressControls.Add(decBtn);
+        progressControls.Add(incBtn);
+        progressStack.Add(progressControls);
+        progressStack.Add(liveLine);
+        progressStack.Add(insideLine);
+        progressStack.Add(warnLine);
+        progressStack.Add(errLine);
+
+        WrapPanel circlesRow = CreateWrapRow();
+        circlesRow.Add(liveCircle);
+        circlesRow.Add(successCircle);
+        circlesRow.Add(warningCircle);
+        circlesRow.Add(errorCircle);
+        progressStack.Add(circlesRow);
+
+        page.Add(new NaiveCard("NaiveProgress (Line & Circle)").Body(progressStack));
+
+        // Message triggers.
+        WrapPanel msgRow = CreateWrapRow();
+        msgRow.Add(
+            new NaiveButton("Info")
+                .Type(NaiveButtonType.Info)
+                .Secondary()
+                .Also(b =>
+                    b.Click += () => NaiveMessage.Info(owner, "This is a NaiveUI info message.")
+                )
+        );
+        msgRow.Add(
+            new NaiveButton("Success")
+                .Type(NaiveButtonType.Success)
+                .Secondary()
+                .Also(b =>
+                    b.Click += () =>
+                        NaiveMessage.Success(
+                            owner,
+                            "Operation completed successfully!",
+                            closable: true
+                        )
+                )
+        );
+        msgRow.Add(
+            new NaiveButton("Warning")
+                .Type(NaiveButtonType.Warning)
+                .Secondary()
+                .Also(b =>
+                    b.Click += () => NaiveMessage.Warning(owner, "Disk quota is almost full.")
+                )
+        );
+        msgRow.Add(
+            new NaiveButton("Error")
+                .Type(NaiveButtonType.Error)
+                .Secondary()
+                .Also(b => b.Click += () => NaiveMessage.Error(owner, "Failed to reach server."))
+        );
+        msgRow.Add(
+            new NaiveButton("Loading")
+                .Dashed()
+                .Also(b => b.Click += () => NaiveMessage.Loading(owner, "Syncing design tokens..."))
+        );
+        page.Add(new NaiveCard("NaiveMessage (OverlayLayer Top Stack)").Body(msgRow));
+
+        // Modal triggers.
+        WrapPanel modalRow = CreateWrapRow();
+
+        NaiveButton overlayModalBtn = new NaiveButton("Overlay Modal").Type(
+            NaiveButtonType.Primary
+        );
+        overlayModalBtn.Click += async () =>
+        {
+            bool ok = await NaiveModal.ShowAsync(
+                owner,
+                new NaiveModalOptions
+                {
+                    Title = "NaiveUI Overlay Modal",
+                    Message =
+                        "Mounted directly into Window.OverlayLayer with a translucent mask scrim, click-outside dismissal, and Escape key handling.",
+                    PositiveText = "Accept",
+                    NegativeText = "Cancel",
+                }
+            );
+            NaiveMessage.Info(owner, ok ? "Overlay modal accepted." : "Overlay modal cancelled.");
+        };
+
+        NaiveButton dangerDialogBtn = new NaiveButton("Danger Confirm")
+            .Type(NaiveButtonType.Error)
+            .Secondary();
+        dangerDialogBtn.Click += async () =>
+        {
+            bool ok = await NaiveModal.ConfirmAsync(
+                owner,
+                "Delete Workspace?",
+                "This action cannot be undone. All local snapshots will be cleared.",
+                NaiveStatus.Error,
+                "Delete",
+                "Keep"
+            );
+            if (ok)
+            {
+                NaiveMessage.Error(owner, "Confirmed destructive action.");
+            }
+            else
+            {
+                NaiveMessage.Success(owner, "Action safely cancelled.");
+            }
+        };
+
+        NaiveButton nativeDialogBtn = new NaiveButton("Native OS Dialog Window").Dashed();
+        nativeDialogBtn.Click += async () =>
+        {
+            bool ok = await NaiveModal.ConfirmAsync(
+                owner,
+                "Native ShowDialogAsync Mode",
+                "This modal uses MewUI's native OS Window.ShowDialogAsync with NaiveUI styling applied.",
+                NaiveStatus.Info,
+                "OK",
+                "Cancel",
+                NaiveModalMode.DialogWindow
+            );
+            NaiveMessage.Info(owner, ok ? "Native dialog confirmed." : "Native dialog cancelled.");
+        };
+
+        modalRow.Add(overlayModalBtn);
+        modalRow.Add(dangerDialogBtn);
+        modalRow.Add(nativeDialogBtn);
+
+        page.Add(new NaiveCard("NaiveModal (Overlay & Native Dialog Modes)").Body(modalRow));
+        return page;
+    }
+
+    /// <summary>
+    /// Creates a standard vertical stack container for a Gallery page.
+    /// </summary>
+    /// <returns>
+    /// Configured <see cref="StackPanel"/>.
+    /// </returns>
+    private static StackPanel CreatePageStack() =>
+        new()
+        {
+            Orientation = Orientation.Vertical,
+            Spacing = 18.0,
+            Padding = new Thickness(28, 24, 28, 32),
+        };
+
+    /// <summary>
+    /// Creates a standard wrapping horizontal showcase row.
+    /// </summary>
+    /// <returns>
+    /// Configured <see cref="WrapPanel"/>.
+    /// </returns>
+    private static WrapPanel CreateWrapRow() =>
+        new() { Orientation = Orientation.Horizontal, Spacing = 10.0 };
+
+    /// <summary>
+    /// Creates a labeled semantic tag swatch for the overview page.
+    /// </summary>
+    /// <param name="label">
+    /// Swatch label.
+    /// </param>
+    /// <param name="status">
+    /// Semantic status.
+    /// </param>
+    /// <returns>
+    /// Configured <see cref="NaiveTag"/>.
+    /// </returns>
+    private static NaiveTag CreateSwatchTag(string label, NaiveStatus status) =>
+        new NaiveTag(label, status).SetSize(NaiveSize.Large).Strong();
+
+    /// <summary>
+    /// Helper extension applying an inline configuration action to a control fluently.
+    /// </summary>
+    /// <typeparam name="T">
+    /// Control type.
+    /// </typeparam>
+    /// <param name="target">
+    /// Target instance.
+    /// </param>
+    /// <param name="configure">
+    /// Inline configuration delegate.
+    /// </param>
+    /// <returns>
+    /// The configured <paramref name="target"/> instance.
+    /// </returns>
+    private static T Also<T>(this T target, Action<T> configure)
+    {
+        configure(target);
+        return target;
+    }
+}
