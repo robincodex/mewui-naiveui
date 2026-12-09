@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using Aprillz.MewUI;
 using Aprillz.MewUI.Controls;
 using MewUI.NaiveUI.Controls;
@@ -27,6 +28,9 @@ internal static class Program
     [STAThread]
     private static void Main()
     {
+        // Register the host platform and graphics backend required by Aprillz.MewUI 0.22+.
+        RegisterPlatformAndBackend();
+
         // Configure NaiveUI Light theme defaults before starting the MewUI application loop.
         NaiveTheme.Apply(ThemeVariant.Light);
 
@@ -178,5 +182,30 @@ internal static class Program
         window.Content = rootLayout;
 
         Application.Run(window);
+    }
+
+    /// <summary>
+    /// Registers the active operating system's MewUI platform host and default hardware-accelerated graphics backend.
+    /// </summary>
+    /// <remarks>
+    /// Aprillz.MewUI 0.22+ requires explicit platform and backend registration for NativeAOT trimming compatibility.
+    /// </remarks>
+    private static void RegisterPlatformAndBackend()
+    {
+        if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
+        {
+            Win32Platform.Register();
+            Direct2DBackend.Register();
+        }
+        else if (RuntimeInformation.IsOSPlatform(OSPlatform.OSX))
+        {
+            MacOSPlatform.Register();
+            MewVGMacOSBackend.Register();
+        }
+        else if (RuntimeInformation.IsOSPlatform(OSPlatform.Linux))
+        {
+            X11Platform.Register();
+            MewVGX11Backend.Register();
+        }
     }
 }
