@@ -1071,26 +1071,24 @@ public class NaiveAutoComplete : UserControl
         Close();
 
         double popupWidth = ComputePopupWidth();
-        double contentHeight = ComputeEntriesHeight();
-        double viewportHeight = Math.Min(_maxDropdownHeight, contentHeight);
+        double innerWidth = popupWidth - 8.0;
+        Element listContent = CreateMenuContent();
+        double measuredHeight = MeasureMenuContentHeight(listContent, innerWidth);
+        (Thickness finalMargin, double effectiveMaxHeight, bool opensUpward) = ComputePopupLayout(
+            window,
+            popupWidth,
+            measuredHeight
+        );
 
-        Element listContent = CreateMenuContent(popupWidth - 8.0);
         ScrollViewer scrollViewer = new()
         {
-            Width = popupWidth - 8.0,
-            Height = viewportHeight,
-            VerticalScroll =
-                contentHeight > _maxDropdownHeight ? ScrollMode.Auto : ScrollMode.Disabled,
+            Width = innerWidth,
+            MaxHeight = effectiveMaxHeight,
+            VerticalScroll = ScrollMode.Auto,
             HorizontalScroll = ScrollMode.Disabled,
             Focusable = false,
             Content = listContent,
         };
-
-        (Thickness finalMargin, bool opensUpward) = ComputePopupMargin(
-            window,
-            popupWidth,
-            viewportHeight + 10.0
-        );
 
         NaiveAutoCompletePopupSurface surface = new(scrollViewer)
         {
@@ -1725,17 +1723,21 @@ public class NaiveAutoComplete : UserControl
         }
 
         double popupWidth = ComputePopupWidth();
-        double contentHeight = ComputeEntriesHeight();
-        double viewportHeight = Math.Min(_maxDropdownHeight, contentHeight);
+        double innerWidth = popupWidth - 8.0;
+        Element listContent = CreateMenuContent();
+        double measuredHeight = MeasureMenuContentHeight(listContent, innerWidth);
+        (Thickness margin, double effectiveMaxHeight, _) = ComputePopupLayout(
+            window,
+            popupWidth,
+            measuredHeight
+        );
 
         _activePopup.Width = popupWidth;
-        _activeScrollViewer.Width = popupWidth - 8.0;
-        _activeScrollViewer.Height = viewportHeight;
-        _activeScrollViewer.VerticalScroll =
-            contentHeight > _maxDropdownHeight ? ScrollMode.Auto : ScrollMode.Disabled;
-        _activeScrollViewer.Content = CreateMenuContent(popupWidth - 8.0);
+        _activeScrollViewer.Width = innerWidth;
+        _activeScrollViewer.MaxHeight = effectiveMaxHeight;
+        _activeScrollViewer.VerticalScroll = ScrollMode.Auto;
+        _activeScrollViewer.Content = listContent;
 
-        (Thickness margin, _) = ComputePopupMargin(window, popupWidth, viewportHeight + 10.0);
         _activePopup.Margin = margin;
         _activePopup.InvalidateMeasure();
         _activePopup.InvalidateVisual();
@@ -1744,13 +1746,10 @@ public class NaiveAutoComplete : UserControl
     /// <summary>
     /// Creates either the custom-element option stack or the fast stateless <see cref="NaiveAutoCompleteMenuList"/>.
     /// </summary>
-    /// <param name="innerWidth">
-    /// Inner popup width in DIPs.
-    /// </param>
     /// <returns>
     /// Content element placed inside the popup scroll viewer.
     /// </returns>
-    private Element CreateMenuContent(double innerWidth)
+    private Element CreateMenuContent()
     {
         if (_resolvedEntries.Count == 0 && !string.IsNullOrWhiteSpace(_emptyText))
         {
@@ -1769,7 +1768,7 @@ public class NaiveAutoComplete : UserControl
         if (_renderOption is not null)
         {
             _activeMenuList = null;
-            return BuildCustomOptionStack(innerWidth);
+            return BuildCustomOptionStack();
         }
 
         NaiveAutoCompleteMenuList list = new(
@@ -1780,7 +1779,7 @@ public class NaiveAutoComplete : UserControl
             idx => _highlightedIndex = idx
         )
         {
-            Width = innerWidth,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
             Focusable = false,
         };
         _activeMenuList = list;
@@ -1790,20 +1789,17 @@ public class NaiveAutoComplete : UserControl
     /// <summary>
     /// Builds a custom element row stack when <see cref="RenderOption"/> is provided.
     /// </summary>
-    /// <param name="innerWidth">
-    /// Inner popup width in DIPs.
-    /// </param>
     /// <returns>
     /// Vertical stack containing custom option rows and group headers.
     /// </returns>
-    private StackPanel BuildCustomOptionStack(double innerWidth)
+    private StackPanel BuildCustomOptionStack()
     {
         NaivePalette palette = NaiveTheme.ResolvePalette(Theme);
         StackPanel stack = new()
         {
             Orientation = Orientation.Vertical,
             Spacing = 2.0,
-            Width = innerWidth,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
         };
 
         for (int i = 0; i < _resolvedEntries.Count; i++)
@@ -1861,7 +1857,10 @@ public class NaiveAutoComplete : UserControl
                 (double rowTop, double rowBottom) = _activeMenuList.GetEntryVerticalBounds(
                     _highlightedIndex
                 );
-                double viewportH = _activeScrollViewer.Height;
+                double viewportH =
+                    _activeScrollViewer.Bounds.Height > 0.0
+                        ? _activeScrollViewer.Bounds.Height
+                        : _maxDropdownHeight;
                 double offset = _activeScrollViewer.VerticalOffset;
                 if (rowTop < offset)
                 {
@@ -1922,6 +1921,37 @@ public class NaiveAutoComplete : UserControl
     private double ComputePopupWidth() => Math.Max(160.0, Bounds.Width > 0 ? Bounds.Width : 240.0);
 
     /// <summary>
+    /// Measures the actual desired height of <paramref name="content"/> with a headless fallback to
+    /// <see cref="ComputeEntriesHeight"/> when no graphics factory is registered.
+    /// </summary>
+    /// <param name="content">
+    /// Menu content element to measure.
+    /// </param>
+    /// <param name="innerWidth">
+    /// Available inner popup width in DIPs.
+    /// </param>
+    /// <returns>
+    /// Measured menu content height in DIPs.
+    /// </returns>
+    private double MeasureMenuContentHeight(Element content, double innerWidth)
+    {
+        try
+        {
+            content.Measure(new Size(Math.Max(1.0, innerWidth), double.PositiveInfinity));
+            if (content.DesiredSize.Height > 0.0)
+            {
+                return Math.Ceiling(content.DesiredSize.Height);
+            }
+        }
+        catch (InvalidOperationException)
+        {
+            // Headless unit test without graphics backend: fall back to row-count height estimate.
+        }
+
+        return ComputeEntriesHeight();
+    }
+
+    /// <summary>
     /// Estimates total vertical height of all current popup entries in DIPs.
     /// </summary>
     /// <returns>
@@ -1946,7 +1976,8 @@ public class NaiveAutoComplete : UserControl
     }
 
     /// <summary>
-    /// Computes anchored top-left overlay placement respecting <see cref="Placement"/> and automatic viewport flipping.
+    /// Computes anchored top-left overlay placement and viewport-clamped maximum list height respecting
+    /// <see cref="Placement"/> and automatic upward/downward flipping.
     /// </summary>
     /// <param name="window">
     /// Hosting window.
@@ -1954,16 +1985,16 @@ public class NaiveAutoComplete : UserControl
     /// <param name="popupWidth">
     /// Popup width in DIPs.
     /// </param>
-    /// <param name="popupHeight">
-    /// Popup height in DIPs.
+    /// <param name="contentHeight">
+    /// Measured menu content height in DIPs.
     /// </param>
     /// <returns>
-    /// Tuple of final margin and whether the popup opens upward above the input.
+    /// Tuple of final margin, effective maximum scroll-viewport height, and whether the popup opens upward.
     /// </returns>
-    private (Thickness Margin, bool OpensUpward) ComputePopupMargin(
+    private (Thickness Margin, double EffectiveMaxHeight, bool OpensUpward) ComputePopupLayout(
         Window window,
         double popupWidth,
-        double popupHeight
+        double contentHeight
     )
     {
         Rect a = Bounds;
@@ -1979,39 +2010,28 @@ public class NaiveAutoComplete : UserControl
         double left = Math.Clamp(desiredLeft, 8.0, Math.Max(8.0, maxW - popupWidth - 8.0));
 
         const double gap = 4.0;
-        double belowTop = a.Bottom + gap;
-        double aboveTop = a.Y - popupHeight - gap;
+        const double chromeVertical = 10.0;
+        double desiredTotalHeight = Math.Min(_maxDropdownHeight, contentHeight) + chromeVertical;
+        double spaceBelow = Math.Max(0.0, maxH - (a.Bottom + gap) - 8.0);
+        double spaceAbove = Math.Max(0.0, a.Y - gap - 8.0);
 
-        bool opensUpward;
-        double top;
-        if (preferTop)
-        {
-            if (aboveTop >= 8.0)
-            {
-                top = aboveTop;
-                opensUpward = true;
-            }
-            else
-            {
-                top = Math.Min(belowTop, Math.Max(8.0, maxH - popupHeight - 8.0));
-                opensUpward = false;
-            }
-        }
-        else
-        {
-            if (belowTop + popupHeight <= maxH - 8.0 || aboveTop < 8.0)
-            {
-                top = Math.Min(belowTop, Math.Max(8.0, maxH - popupHeight - 8.0));
-                opensUpward = false;
-            }
-            else
-            {
-                top = aboveTop;
-                opensUpward = true;
-            }
-        }
+        bool opensUpward = preferTop
+            ? (spaceAbove >= desiredTotalHeight || spaceAbove >= spaceBelow)
+            : (spaceBelow < desiredTotalHeight && spaceAbove > spaceBelow);
 
-        return (new Thickness(left, Math.Max(8.0, top), 0, 0), opensUpward);
+        double availableSpace = opensUpward ? spaceAbove : spaceBelow;
+        double effectiveMaxHeight = Math.Clamp(
+            availableSpace - chromeVertical,
+            68.0,
+            _maxDropdownHeight
+        );
+        double actualPopupHeight = Math.Min(effectiveMaxHeight, contentHeight) + chromeVertical;
+
+        double top = opensUpward
+            ? Math.Max(8.0, a.Y - actualPopupHeight - gap)
+            : Math.Min(a.Bottom + gap, Math.Max(8.0, maxH - actualPopupHeight - 8.0));
+
+        return (new Thickness(left, top, 0, 0), effectiveMaxHeight, opensUpward);
     }
 
     /// <summary>
