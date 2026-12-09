@@ -144,7 +144,7 @@ internal static class Program
 
         ScrollViewer sidebarScroll = new()
         {
-            Width = 232.0,
+            Width = 256.0,
             VerticalScroll = ScrollMode.Auto,
             HorizontalScroll = ScrollMode.Disabled,
             Content = sidebarMenu,
@@ -154,6 +154,7 @@ internal static class Program
         {
             Orientation = Orientation.Horizontal,
             Spacing = 10.0,
+            HorizontalAlignment = HorizontalAlignment.Left,
             VerticalAlignment = VerticalAlignment.Center,
         };
 
@@ -161,10 +162,11 @@ internal static class Program
             .SetIcon(NaiveIconKind.ChevronLeft)
             .Size(NaiveSize.Small)
             .Quaternary();
+        collapseMenuBtn.Width = 28.0;
         collapseMenuBtn.Click += () =>
         {
             sidebarMenu.IsCollapsed = !sidebarMenu.IsCollapsed;
-            sidebarScroll.Width = sidebarMenu.IsCollapsed ? 68.0 : 232.0;
+            sidebarScroll.Width = sidebarMenu.IsCollapsed ? 68.0 : 256.0;
             collapseMenuBtn.Icon = sidebarMenu.IsCollapsed
                 ? NaiveIconKind.ChevronRight
                 : NaiveIconKind.ChevronLeft;
@@ -197,7 +199,8 @@ internal static class Program
             }
 
             double fps = framesInWindow / elapsedSec;
-            double frameMs = window.LastFramePerformanceStats.FrameMs;
+            double profiledMs = window.LastFramePerformanceStats.FrameMs;
+            double frameMs = profiledMs > 0.0 ? profiledMs : (1000.0 / Math.Max(fps, 0.1));
             framesInWindow = 0;
             fpsWindow.Restart();
 
@@ -220,8 +223,7 @@ internal static class Program
                     showingIdle = true;
                     framesInWindow = 0;
                     fpsWindow.Restart();
-                    double lastMs = window.LastFramePerformanceStats.FrameMs;
-                    fpsTag.Text = $"Idle · {lastMs:0.0}ms";
+                    fpsTag.Text = "Idle";
                     fpsTag.Status = NaiveStatus.Default;
                 }
             };
@@ -289,12 +291,17 @@ internal static class Program
         rootLayout.Add(headerDivider);
         rootLayout.Add(bodyShell);
 
-        // Keep window surface and current showcase synchronized on runtime theme changes.
-        NaiveTheme.Changed += (_, _) =>
+        // Keep VSync enabled on the render loop so animations pace smoothly to monitor refresh rate.
+        window.Loaded += () =>
         {
-            window.Background = NaiveTheme.CurrentPalette.BodyBackground;
-            SelectPage(activeKey);
+            if (Application.IsRunning)
+            {
+                Application.Current.RenderLoopSettings.VSyncEnabled = true;
+            }
         };
+
+        // Rebuild current showcase on runtime theme changes; Window background updates via ThemeSeed automatically.
+        NaiveTheme.Changed += (_, _) => SelectPage(activeKey);
 
         SelectPage(activeKey);
         window.Content = rootLayout;

@@ -1,4 +1,7 @@
+using System.Runtime.CompilerServices;
 using Aprillz.MewUI;
+using Aprillz.MewUI.Controls;
+using Aprillz.MewUI.Rendering;
 
 namespace MewUI.NaiveUI;
 
@@ -165,8 +168,10 @@ public static class NaiveTheme
     {
         ArgumentNullException.ThrowIfNull(window);
 
+        // Clear any local background override so Window.EffectiveOpaqueBackground tracks Theme.Palette.WindowBackground
+        // atomically during full-window retained repaints when switching Light/Dark modes.
+        window.ClearLocalValue(Control.BackgroundProperty);
         window.StyleSheet = CreateStyleSheet();
-        window.Background = CurrentPalette.BodyBackground;
     }
 
     /// <summary>
@@ -283,6 +288,13 @@ public static class NaiveTheme
         NaivePalette dark
     )
     {
+        // Clear any local Window.Background overrides BEFORE SetTheme so MewUI's retained backing surface
+        // clears the full window client area with the new Theme.Palette.WindowBackground.
+        foreach (Window window in app.AllWindows)
+        {
+            window.ClearLocalValue(Control.BackgroundProperty);
+        }
+
         app.SetTheme(variant);
 
         NaivePalette activePalette = app.Theme.IsDark ? dark : light;
@@ -298,8 +310,114 @@ public static class NaiveTheme
                 window.StyleSheet = refreshedSheet;
             }
 
-            window.Background = activePalette.BodyBackground;
-            window.InvalidateVisual();
+            ForceFullRetainedRepaint(window);
+            window.Invalidate();
+        }
+    }
+
+    /// <summary>
+    /// Per-window weak map holding the reusable repaint sentinel used to force full-surface retained clears.
+    /// </summary>
+    private static readonly ConditionalWeakTable<
+        Window,
+        NaiveThemeRepaintSentinel
+    > RepaintSentinels = new();
+
+    /// <summary>
+    /// Forces a full-surface retained repaint on <paramref name="window"/> so untouched background margins and
+    /// padding are cleared with the new theme's window background color.
+    /// </summary>
+    /// <param name="window">
+    /// Target window whose retained frame surface must be refreshed.
+    /// </param>
+    /// <remarks>
+    /// <c>Aprillz.MewUI</c> 0.22.1 retains persistent window backing surfaces and erases only dirty control bounds
+    /// unless the dirty region exceeds 85% of the client surface. Adding a transient, non-interactive full-bounds
+    /// sentinel to <see cref="Window.OverlayLayer"/> expands the dirty region to 100% for a single frame without
+    /// detaching <see cref="ContentControl.Content"/> or disturbing control focus/lifecycle events.
+    /// </remarks>
+    private static void ForceFullRetainedRepaint(Window window)
+    {
+        OverlayLayer overlayLayer = window.OverlayLayer;
+        NaiveThemeRepaintSentinel sentinel = RepaintSentinels.GetOrCreateValue(window);
+        if (overlayLayer.Contains(sentinel))
+        {
+            sentinel.InvalidateVisual();
+            return;
+        }
+
+        overlayLayer.Add(sentinel);
+
+        void CleanupAfterFrame()
+        {
+            window.FrameRendered -= CleanupAfterFrame;
+            window.Closed -= CleanupAfterFrame;
+
+            // Defer removal to the dispatcher queue so OverlayLayer is never mutated mid-RenderFrameCore.
+            if (Application.IsRunning && Application.Current.Dispatcher is { } dispatcher)
+            {
+                dispatcher.BeginInvoke(() =>
+                {
+                    if (overlayLayer.Contains(sentinel))
+                    {
+                        overlayLayer.Remove(sentinel);
+                    }
+                });
+            }
+            else if (overlayLayer.Contains(sentinel))
+            {
+                overlayLayer.Remove(sentinel);
+            }
+        }
+
+        window.FrameRendered += CleanupAfterFrame;
+        window.Closed += CleanupAfterFrame;
+    }
+
+    /// <summary>
+    /// Non-interactive, zero-alpha full-window overlay element that ensures MewUI clears the full retained
+    /// backing surface on runtime Light/Dark theme switches.
+    /// </summary>
+    private sealed class NaiveThemeRepaintSentinel : FrameworkElement
+    {
+        /// <summary>
+        /// Initializes a new non-interactive full-window repaint sentinel.
+        /// </summary>
+        public NaiveThemeRepaintSentinel()
+        {
+            IsHitTestVisible = false;
+            HorizontalAlignment = HorizontalAlignment.Stretch;
+            VerticalAlignment = VerticalAlignment.Stretch;
+        }
+
+        /// <summary>
+        /// Measures the sentinel to cover the full finite client viewport.
+        /// </summary>
+        /// <param name="availableSize">
+        /// Available overlay bounds from <see cref="Window.OverlayLayer"/>.
+        /// </param>
+        /// <returns>
+        /// The full available client size, or zero when unbounded.
+        /// </returns>
+        protected override Size MeasureContent(Size availableSize)
+        {
+            double width = double.IsFinite(availableSize.Width) ? availableSize.Width : 0.0;
+            double height = double.IsFinite(availableSize.Height) ? availableSize.Height : 0.0;
+            return new Size(width, height);
+        }
+
+        /// <summary>
+        /// Records a transparent full-bounds fill so MewUI's retained dirty region spans 100% of the window.
+        /// </summary>
+        /// <param name="context">
+        /// Graphics context recording retained scene commands.
+        /// </param>
+        protected override void OnRender(IGraphicsContext context)
+        {
+            if (Bounds.Width > 0.0 && Bounds.Height > 0.0)
+            {
+                context.FillRectangle(Bounds, Color.Transparent);
+            }
         }
     }
 }

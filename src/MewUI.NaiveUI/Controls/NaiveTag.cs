@@ -354,12 +354,7 @@ public class NaiveTag : Control
         FontSize = TagSize is NaiveSize.Tiny or NaiveSize.Small ? 12.0 : 14.0;
         FontWeight = IsStrong ? FontWeight.SemiBold : FontWeight.Normal;
 
-        double padX = TagSize switch
-        {
-            NaiveSize.Tiny or NaiveSize.Small => 6.0,
-            NaiveSize.Large => 10.0,
-            _ => 8.0,
-        };
+        double padX = GetHorizontalPadding();
 
         Size textSize = MeasureEngineText(
             Text.AsSpan(),
@@ -369,7 +364,8 @@ public class NaiveTag : Control
         );
 
         double closeExtra = IsClosable ? 18.0 : 0.0;
-        double width = Math.Ceiling(textSize.Width) + padX * 2.0 + closeExtra;
+        // Add 4 DIPs horizontal breathing room so high-DPI Direct2D pixel snapping never clips trailing glyphs.
+        double width = Math.Ceiling(textSize.Width) + 4.0 + padX * 2.0 + closeExtra;
         return new Size(Math.Max(height, width), height);
     }
 
@@ -435,7 +431,7 @@ public class NaiveTag : Control
             );
         }
 
-        double padX = TagSize is NaiveSize.Tiny or NaiveSize.Small ? 6.0 : 8.0;
+        double padX = GetHorizontalPadding();
         double rightReserve = IsClosable ? 18.0 : 0.0;
         Rect textRect = new(
             rect.X + padX,
@@ -449,10 +445,10 @@ public class NaiveTag : Control
             Text.AsSpan(),
             textRect,
             fg,
-            TextAlignment.Left,
+            IsClosable ? TextAlignment.Left : TextAlignment.Center,
             TextAlignment.Center,
             TextWrapping.NoWrap,
-            TextTrimming.CharacterEllipsis,
+            TextTrimming.None,
             owner: this,
             transient: true
         );
@@ -553,4 +549,18 @@ public class NaiveTag : Control
             InvalidateVisual();
         }
     }
+
+    /// <summary>
+    /// Computes consistent horizontal inner padding for the current <see cref="TagSize"/> tier.
+    /// </summary>
+    /// <returns>
+    /// Horizontal padding in DIPs.
+    /// </returns>
+    private double GetHorizontalPadding() =>
+        TagSize switch
+        {
+            NaiveSize.Tiny or NaiveSize.Small => 8.0,
+            NaiveSize.Large => 12.0,
+            _ => 10.0,
+        };
 }
