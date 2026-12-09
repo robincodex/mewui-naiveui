@@ -16,6 +16,8 @@ Visual inspection catches layout bugs that unit tests cannot see (clipped tags, 
    - **Layered/top-level OS popups** (such as `ComboBox` dropdowns, which MewUI hosts in a separate top-level HWND): use `Graphics.CopyFromScreen(rect.Left, rect.Top, 0, 0, size)` over the main window bounds so the composited popup is captured over the background controls.
 5. **Verify mid-animation frames**:
    - For animated controls (`NaiveDrawer`, `NaiveMessage`, `NaiveNotification`, `NaiveSwitch`, `NaiveSpin`), trigger the transition via a short `DispatcherTimer` (e.g., `220ms`), capture a mid-flight frame (`~85–120ms` after trigger), then capture the settled frame (`+350ms` later), and inspect both PNGs with `read_file`.
+6. **Verify live overlay button dismissal (crash regression check)**:
+   - For overlay controls containing `NaiveButton` actions that dismiss their own overlay (`Now` / `OK` / `Cancel` / `×`), send real Win32 `PostMessage(hwnd, WM_LBUTTONDOWN/WM_LBUTTONUP, ...)` at `(Bounds.Center * window.DpiScale)` inside a scratch console harness to confirm zero detached-visual exceptions during `OnMouseUp`.
 
 ## Minimal Capture Snippet (PowerShell)
 
@@ -54,7 +56,8 @@ When reviewing captured PNGs (both Light and Dark modes):
 - [ ] All top-right close (`×`) buttons and icon-only buttons render as crisp 1:1 squares.
 - [ ] Size tiers (`Tiny`/`Small`/`Medium`/`Large`) render at distinct heights without vertical stretching.
 - [ ] Inputs (especially pill-rounded `.NaiveRound()`) have generous horizontal padding clearing curved corners.
-- [ ] Floating popups (`ComboBox`, `ContextMenu`, `Popover`, `AutoComplete`, `DatePicker`, `Cascader`) are 100% opaque in Dark Mode, show vertical scrollbars without clipping bottom items when overflowing, and never overlap trailing tags/badges.
+- [ ] Floating popups (`ComboBox`, `ContextMenu`, `Popover`, `AutoComplete`, `DatePicker`, `TimePicker`, `Cascader`) are 100% opaque in Dark Mode, show vertical scrollbars without clipping bottom items when overflowing, auto-scroll to active selections on open, and never overlap trailing tags/badges.
+- [ ] Picker columns show at most one active highlight per column with zero stale focus/hover pills, date-range inputs center Start/End symmetrically around `ArrowRight` (`→`), and ISO week pickers render each week on one unbroken Monday–Sunday row.
 - [ ] Structural 1px dividers (`NaiveCard` header/footer/action, `NaiveDrawer`, `NaiveCascader` columns) sit flush with zero unintended gaps against tinted surfaces.
 - [ ] Inline icons and nested circular avatars (`NaiveTag`, `NaiveCascader`) have balanced visual proportion relative to text cap height and high-contrast foregrounds in both Light and Dark modes.
 - [ ] Loading buttons remain vivid (not dimmed like disabled buttons) with smooth breathing-arc animation.

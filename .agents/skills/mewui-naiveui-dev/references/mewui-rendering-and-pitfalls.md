@@ -99,7 +99,18 @@ Distilled root-cause findings verified directly against `Aprillz.MewUI` `0.22.1`
 - **Minor MewUI API Gotchas**:
   - `TextBlock` has `Margin` (not `Padding`).
   - `TextChanged` is declared on `TextBase` (use `<see cref="TextBase.TextChanged"/>` in XML docs to avoid `CS1574`).
-  - **Never call `e.GetPosition(this)` after `base.OnMouseUp(e)` in `Button` subclasses (`NaiveButton`)**: `Button.OnMouseUp` invokes `Click` handlers synchronously, which frequently remove the button's overlay/modal/dialog from `Window.OverlayLayer`; calling `e.GetPosition(this)` on a detached control throws `InvalidOperationException: The visual is not connected to a window.` Always capture `e.GetPosition(this)` *before* `base.OnMouseUp(e)` and re-check `_isAttached` afterward.
   - Always wire new form-entry controls (`NaiveAutoComplete`, `NaiveCascader`, `NaiveDatePicker`, `NaiveTimePicker`) into `NaiveFormItem.SetValidationError` so `NaiveForm.Validate()` automatically toggles error borders.
   - Marshal async remote callbacks (`NaiveCascader.OnLoad`) back to `Application.Current.Dispatcher.BeginInvoke` when `Application.IsRunning`, falling back synchronously in headless unit tests.
-  - When scrolling a newly added overlay `ScrollViewer` to a target offset (e.g., `NaiveTimePicker` centering the active time), call `window.PerformLayout()` first so `ExtentHeight` is populated before `SetScrollOffsets`.
+
+## 10. Overlay Button Detach Crashes, Sticky Picker Columns & Initial Scroll Sync
+
+- **Symptom 1 (Crash on Overlay `OK` / `Now` / Close Click)**: Clicking a `NaiveButton` whose `Click` handler closes an overlay (`NaiveTimePicker` `Now`/`OK`, `NaiveModal`, `NaiveDrawer`, `NaivePopconfirm`) crashed with `InvalidOperationException: The visual is not connected to a window` at `MouseEventArgs.GetPosition(this)`.
+  - **Root Cause**: `Button.OnMouseUp(e)` fires `Click` synchronously, which removes the overlay from `Window.OverlayLayer` and detaches the button (`_isAttached = false`); calling `e.GetPosition(this)` *after* `base.OnMouseUp(e)` fails because `this` has no visual root.
+  - **Proven Fix** (`NaiveButton.cs`): Capture `e.GetPosition(this)` *before* `base.OnMouseUp(e)` (only when `_isAttached`), then re-check `_isAttached` after `base.OnMouseUp(e)` before calling `TriggerWave()`.
+- **Symptom 2 (Multiple Stale Highlighted Pills in Time Columns)**: Earlier `NaiveTimePicker` instantiated 144 focusable `NaiveButton`s across 3 columns; clicking different rows left previous buttons stuck in gray focus/hover states alongside the green active item.
+  - **Proven Fix** (`NaiveTimePicker.cs`): Replace button columns with stateless `Focusable = false` `NaiveTimeColumnList : Control` rendered via `NaiveTextDrawing`, tracking a single `_hoveredIndex` (cleared in `OnMouseLeave`) and reading the unique selected value directly from the panel.
+- **Symptom 3 (Overlay `ScrollViewer` Opens at Offset 0 Instead of Active Value)**: Calling `scroll.SetScrollOffsets(0, targetY)` via `Dispatcher.BeginInvoke` immediately after `OverlayLayer.Add(...)` was clamped to `0` because the `ScrollViewer` had not been laid out yet (`ExtentHeight == 0`).
+  - **Proven Fix**: Call `hostWindow?.PerformLayout()` right before `scroll.SetScrollOffsets(0, targetY)` so `ExtentHeight` is populated before centering the selected time.
+- **Date Range & Week Calendar Conventions (`NaiveDatePicker.cs`)**:
+  - Range triggers (`DateRange` / `DateTimeRange`) render `NaiveIconKind.ArrowRight` (`→`) by default with horizontally centered Start/End halves (`TextAlignment.Center`), falling back to custom text only when `Separator` is explicitly overridden.
+  - `Week` pickers use Monday-first column headers (`Mo..Su`, `leadingDays = ((int)DayOfWeek + 6) % 7`) so each ISO-8601 week highlights as a single unbroken horizontal row.

@@ -34,8 +34,9 @@ Use this skill whenever developing, refactoring, styling, animating, or debuggin
      - Enter (Drawer, Message, Notification, Button wave): `(0.0, 0.0, 0.2, 1.0)`
      - Leave (Drawer, Message, Notification): `(0.4, 0.0, 1.0, 1.0)`
    - Always short-circuit animations synchronously when `!Application.IsRunning || !_isAttached` so unit tests stay deterministic, and stop/unsubscribe all clocks in both `OnVisualRootChanged(..., null)` and `OnDispose()`.
-7. **Coordinate & Clipping Discipline**:
+7. **Coordinate, Detach & Clipping Discipline**:
    - `OnRender` draws in window/surface coordinates (`Bounds`), while `e.GetPosition(this)` returns local `(0, 0)`-relative coordinates.
+   - **NEVER call `e.GetPosition(this)` after `base.OnMouseUp(e)` or any `Click`/event callback that may remove the control from `Window.OverlayLayer`** — calling `GetPosition` on a detached control crashes with `InvalidOperationException: The visual is not connected to a window.` Always sample `e.GetPosition(this)` *before* `base.OnMouseUp(e)` and re-check `_isAttached` afterward.
    - MewUI `Control` does not clip to `Bounds` by default — wrap full-bleed decorative graphics in `context.Save(); context.SetClip(Bounds); ... context.Restore();`, and inset bordered containers with full-bleed sub-surfaces (`NaiveCard` Cover/Action) by `1px` so children never paint over the 1px hairline border.
    - Use `PathGeometry` (`MoveTo`/`LineTo`/`Arc`/`Close`) whenever selective per-corner rounding is needed (`NaiveButtonGroup`, `NaiveCard` bottom Action bar).
 8. **Input Padding, Chromeless Inner Inputs & Native OS Dialogs**:
@@ -46,10 +47,11 @@ Use this skill whenever developing, refactoring, styling, animating, or debuggin
    - Standalone `NaiveDivider` defaults to `16px` height (`9px` vertical width); ALWAYS set explicit `Height = 1.0` (or `Width = 1.0`) for structural dividers inside cards, drawers, transfer panes, and cascader columns to eliminate unintended 8px gaps.
    - Built-in `NaiveIcons` use a `24×24` viewBox with `[2, 22]` circles (`83%`) and `[6, 18]` close strokes (`50%`) — size icon boxes generously (`15/18/20px` for tags, `12/13/15px` for close `×`) so glyph weight matches text cap height.
    - Never assume `palette.PrimaryText` (`#000000` in Dark Mode) works on arbitrary saturated badge/avatar backgrounds — compute perceived luminance (`0.299*R + 0.587*G + 0.114*B > 165`) to pick dark vs white foreground automatically.
-10. **Floating Popup `ScrollViewer`s, Non-Blocking Input Overlays & Stateless Menus**:
+10. **Floating Popup `ScrollViewer`s, Non-Blocking Input Overlays & Stateless Picker Columns**:
     - Never hardcode `ScrollViewer.Height` or toggle `VerticalScroll = ScrollMode.Disabled` from an estimated row height; always keep `VerticalScroll = ScrollMode.Auto`, use `MaxHeight` clamped to remaining window space (with upward/downward flip), and set `HorizontalAlignment = HorizontalAlignment.Stretch` on the inner list so scrollbars never clip bottom items or overlap right-edge badges.
+    - When auto-scrolling a newly added overlay `ScrollViewer` (e.g., centering the active `12:30:00` in `NaiveTimePicker`), invoke `window.PerformLayout()` before `SetScrollOffsets(...)` so `ExtentHeight` is computed instead of clamping to `0`.
     - Input-driven popups (`NaiveAutoComplete`) where users continue typing must mount directly in `Window.OverlayLayer` without a click-blocking backdrop, use `Focusable = false` on popup items/clear buttons, and defer `LostFocus` dismissal via `Dispatcher.BeginInvoke` guarded by `_selectingFromPopup` and `_activePopup?.IsMouseOver != true`.
-    - Build multi-column or dropdown option lists as dedicated stateless `Control`s using `NaiveTextDrawing` rather than `NaiveButton` rows, and wire new form-entry controls into `NaiveFormItem.SetValidationError`.
+    - Never build scrollable picker/cascader columns from `NaiveButton` lists (focus/hover state leaks leave multiple stale gray pills); build dedicated stateless `Focusable = false` `Control`s using `NaiveTextDrawing`, use `NaiveIconKind.ArrowRight` with centered pair text for date-range inputs, start ISO `Week` calendars on Monday, and wire every form-entry control into `NaiveFormItem.SetValidationError`.
 
 ## Workflow for Adding or Upgrading Any Component
 
