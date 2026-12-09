@@ -38,52 +38,104 @@ internal static class Program
         {
             Title = "MewUI.NaiveUI Gallery — NaiveUI Design System for Aprillz.MewUI",
             StartupLocation = WindowStartupLocation.CenterScreen,
-        }.Resizable(1140, 760);
+        }.Resizable(1200, 800);
 
         window.UseNaiveTheme();
 
-        // Main scrollable content host switched by the left navigation rail.
+        // Main scrollable content host switched by the NaiveMenu sidebar.
         ScrollViewer contentScroll = new()
         {
             VerticalScroll = ScrollMode.Auto,
             HorizontalScroll = ScrollMode.Disabled,
         };
 
-        (string Title, Func<Element> Builder)[] navItems =
-        [
-            ("Overview", () => GallerySections.BuildOverview(window)),
-            ("Buttons", () => GallerySections.BuildButtons(window)),
-            ("Tags & Avatars", () => GallerySections.BuildTagsAndAvatars(window)),
-            ("Cards & Dividers", () => GallerySections.BuildCardsAndDividers(window)),
-            ("Typography & Icons", GallerySections.BuildTypographyAndIcons),
-            ("Form Inputs", GallerySections.BuildFormInputs),
-            ("Feedback & Overlays", () => GallerySections.BuildFeedbackAndOverlays(window)),
-        ];
-
-        List<NaiveButton> navButtons = [];
-        int activeIndex = 0;
-
-        void SelectSection(int index)
+        Dictionary<string, Func<Element>> pageBuilders = new(StringComparer.Ordinal)
         {
-            activeIndex = index;
-            contentScroll.Content = navItems[index].Builder();
+            ["overview"] = () => GallerySections.BuildOverview(window),
+            ["buttons"] = () => GallerySections.BuildButtons(window),
+            ["tags"] = () => GallerySections.BuildTagsAndAvatars(window),
+            ["cards"] = () => GallerySections.BuildCardsAndDividers(window),
+            ["typography"] = GallerySections.BuildTypographyAndIcons,
+            ["forms"] = GallerySections.BuildFormInputs,
+            ["feedback"] = () => GallerySections.BuildFeedbackAndOverlays(window),
+            ["navigation"] = () => GalleryPhase2Sections.BuildNavigation(window),
+            ["data-display"] = GalleryPhase2Sections.BuildDataDisplay,
+            ["data-table"] = () => GalleryPhase2Sections.BuildDataTableAndTree(window),
+            ["result"] = () => GalleryPhase2Sections.BuildResultShowcase(window),
+        };
 
-            for (int i = 0; i < navButtons.Count; i++)
+        string activeKey = "overview";
+
+        void SelectPage(string key)
+        {
+            if (!pageBuilders.TryGetValue(key, out Func<Element>? builder))
             {
-                bool selected = i == index;
-                navButtons[i].IsSecondary = selected;
-                navButtons[i].IsQuaternary = !selected;
-                navButtons[i].ButtonType = selected
-                    ? NaiveButtonType.Primary
-                    : NaiveButtonType.Default;
+                return;
             }
+
+            activeKey = key;
+            contentScroll.Content = builder();
         }
 
-        // Top header bar with brand mark, accent override chips, and Light/Dark toggle.
+        // Top header bar with brand mark, rail collapse toggle, accent presets, and Light/Dark switch.
         DockPanel headerBar = new()
         {
             LastChildFill = true,
             Padding = new Thickness(20, 12, 20, 12),
+        };
+
+        // Sidebar navigation powered by our own NaiveMenu component.
+        NaiveMenu sidebarMenu = new NaiveMenu()
+            .SetOptions([
+                new NaiveMenuOption("overview", "Overview", NaiveIconKind.Info),
+                new NaiveMenuOption(
+                    "grp-general",
+                    "General",
+                    NaiveIconKind.Check,
+                    children:
+                    [
+                        new NaiveMenuOption("buttons", "Buttons"),
+                        new NaiveMenuOption("tags", "Tags & Avatars"),
+                        new NaiveMenuOption("cards", "Cards & Dividers"),
+                        new NaiveMenuOption("typography", "Typography & Icons"),
+                    ]
+                ),
+                new NaiveMenuOption(
+                    "grp-forms",
+                    "Input & Feedback",
+                    NaiveIconKind.Warning,
+                    children:
+                    [
+                        new NaiveMenuOption("forms", "Form Inputs"),
+                        new NaiveMenuOption("feedback", "Feedback & Overlays"),
+                        new NaiveMenuOption("result", "Result Pages"),
+                    ]
+                ),
+                new NaiveMenuOption(
+                    "grp-phase2",
+                    "Navigation & Data",
+                    NaiveIconKind.Search,
+                    children:
+                    [
+                        new NaiveMenuOption("navigation", "Navigation"),
+                        new NaiveMenuOption("data-display", "Data Display"),
+                        new NaiveMenuOption("data-table", "Data Table & Tree"),
+                    ]
+                ),
+            ])
+            .Expand("grp-general")
+            .Expand("grp-forms")
+            .Expand("grp-phase2");
+
+        sidebarMenu.SelectedKey = activeKey;
+        sidebarMenu.Selected += opt => SelectPage(opt.Key);
+
+        ScrollViewer sidebarScroll = new()
+        {
+            Width = 232.0,
+            VerticalScroll = ScrollMode.Auto,
+            HorizontalScroll = ScrollMode.Disabled,
+            Content = sidebarMenu,
         };
 
         StackPanel brandGroup = new()
@@ -92,6 +144,21 @@ internal static class Program
             Spacing = 10.0,
             VerticalAlignment = VerticalAlignment.Center,
         };
+
+        NaiveButton collapseMenuBtn = new NaiveButton()
+            .SetIcon(NaiveIconKind.ChevronLeft)
+            .Size(NaiveSize.Small)
+            .Quaternary();
+        collapseMenuBtn.Click += () =>
+        {
+            sidebarMenu.IsCollapsed = !sidebarMenu.IsCollapsed;
+            sidebarScroll.Width = sidebarMenu.IsCollapsed ? 68.0 : 232.0;
+            collapseMenuBtn.Icon = sidebarMenu.IsCollapsed
+                ? NaiveIconKind.ChevronRight
+                : NaiveIconKind.ChevronLeft;
+        };
+
+        brandGroup.Add(collapseMenuBtn);
         brandGroup.Add(new NaiveGradientText("NaiveUI", NaiveStatus.Success) { FontSize = 20.0 });
         brandGroup.Add(new NaiveTag("MewUI", NaiveStatus.Info).SetSize(NaiveSize.Small).Round());
 
@@ -133,34 +200,13 @@ internal static class Program
         headerBar.Add(themeControls);
         headerBar.Add(brandGroup);
 
-        // Left navigation sidebar.
-        StackPanel sidebarStack = new()
-        {
-            Orientation = Orientation.Vertical,
-            Spacing = 6.0,
-            Width = 216.0,
-            Padding = new Thickness(12, 16, 12, 16),
-        };
-
-        for (int i = 0; i < navItems.Length; i++)
-        {
-            int capturedIndex = i;
-            NaiveButton navBtn = new NaiveButton(navItems[i].Title)
-                .Size(NaiveSize.Medium)
-                .Quaternary();
-            navBtn.HorizontalAlignment = HorizontalAlignment.Stretch;
-            navBtn.Click += () => SelectSection(capturedIndex);
-            navButtons.Add(navBtn);
-            sidebarStack.Add(navBtn);
-        }
-
         NaiveDivider headerDivider = new() { Margin = new Thickness(0) };
         NaiveDivider sidebarDivider = new NaiveDivider().Vertical();
 
         DockPanel bodyShell = new() { LastChildFill = true };
-        DockPanel.SetDock(sidebarStack, Dock.Left);
+        DockPanel.SetDock(sidebarScroll, Dock.Left);
         DockPanel.SetDock(sidebarDivider, Dock.Left);
-        bodyShell.Add(sidebarStack);
+        bodyShell.Add(sidebarScroll);
         bodyShell.Add(sidebarDivider);
         bodyShell.Add(contentScroll);
 
@@ -175,10 +221,10 @@ internal static class Program
         NaiveTheme.Changed += (_, _) =>
         {
             window.Background = NaiveTheme.CurrentPalette.BodyBackground;
-            SelectSection(activeIndex);
+            SelectPage(activeKey);
         };
 
-        SelectSection(0);
+        SelectPage(activeKey);
         window.Content = rootLayout;
 
         Application.Run(window);
