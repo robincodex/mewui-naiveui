@@ -507,6 +507,7 @@ public sealed record NaivePalette
     public Color GetSemanticColor(NaiveStatus status) =>
         status switch
         {
+            NaiveStatus.Primary => Primary,
             NaiveStatus.Info => Info,
             NaiveStatus.Success => Success,
             NaiveStatus.Warning => Warning,

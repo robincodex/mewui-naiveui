@@ -96,6 +96,11 @@ public enum NaiveStatus
     /// Error or failure status.
     /// </summary>
     Error,
+
+    /// <summary>
+    /// Brand primary accent status tracking the active theme primary color.
+    /// </summary>
+    Primary,
 }
 
 /// <summary>

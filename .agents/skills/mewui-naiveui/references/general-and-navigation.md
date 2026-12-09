@@ -58,19 +58,43 @@ var customStar = new NaiveIcon()
 
 ### `NaiveTag`
 
+Full NaiveUI `<n-tag>` parity: `Default`/`Primary`/`Info`/`Success`/`Warning`/`Error` semantic statuses, `CustomColor` (`NaiveTagColor`), leading `Icon` and nested circular `Avatar` (`NaiveTagAvatar`), sizes (`Tiny`/`Small`=22px, `Medium`=28px, `Large`=34px), `Round`, `Bordered`, `Strong`, `Disabled`, `Closable` with `TriggerClickOnClose`, VSync-animated `Checkable` toggles, and automatic ellipsis when constrained by `MaxWidth`.
+
 ```csharp
-var tag = new NaiveTag("Production", NaiveStatus.Success)
-    .SetSize(NaiveSize.Medium) // Small=22px, Medium=28px, Large=34px
+var tag = new NaiveTag("Production", NaiveStatus.Primary)
+    .SetSize(NaiveSize.Medium) // Tiny/Small=22px, Medium=28px, Large=34px
     .Round()
     .Strong();
 
-// Closable tag
-var closable = new NaiveTag("Removable", NaiveStatus.Error).Closable();
-closable.Closed += () => closable.IsVisible = false;
+// Leading icon or nested circular avatar
+var iconTag = new NaiveTag("Verified", NaiveStatus.Success)
+    .SetIcon(NaiveIconKind.Success);
 
-// Checkable toggle tag
+var avatarTag = new NaiveTag("NaiveUI", NaiveStatus.Info)
+    .Round()
+    .SetAvatar("NU", Color.FromHex("#2080F0"))
+    .Closable();
+
+// Custom color overrides ({ color, textColor, borderColor })
+var customTag = new NaiveTag("Brand")
+    .SetColor(
+        background: Color.FromHex("#F3E8FF"),
+        text: Color.FromHex("#722ED1"),
+        border: Color.FromHex("#D3ADF7")
+    );
+
+// Closable tag with optional TriggerClickOnClose
+var closable = new NaiveTag("Removable", NaiveStatus.Error)
+    .Closable()
+    .WithTriggerClickOnClose(false);
+closable.Closed += () => closable.IsVisible = false;
+closable.Clicked += () => { /* tag click */ };
+
+// Animated checkable toggle tag & disabled state
 var filterTag = new NaiveTag("Active").Checkable(isChecked: true);
 filterTag.CheckedChanged += isChecked => { /* filter */ };
+
+var disabledTag = new NaiveTag("Locked", NaiveStatus.Warning).Disabled();
 ```
 
 ### `NaiveCard`

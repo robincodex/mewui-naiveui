@@ -77,6 +77,71 @@ public sealed class NaiveGeneralControlsTests
     }
 
     /// <summary>
+    /// Ensures <see cref="NaiveTag"/> supports NaiveUI <c>n-tag</c> parity features (Primary status,
+    /// custom colors, leading icons, nested avatars, disabled state, trigger-click-on-close, and headless
+    /// measurement without mutating font properties).
+    /// </summary>
+    [Fact]
+    public void NaiveTag_ExtendedParityFeatures_MeasureAndConfigureCleanly()
+    {
+        Color bg = Color.FromHex("#F3E8FF");
+        Color fg = Color.FromHex("#722ED1");
+        Color border = Color.FromHex("#D3ADF7");
+
+        NaiveTag baseTag = new NaiveTag("NaiveUI", NaiveStatus.Primary).SetSize(NaiveSize.Medium);
+        double originalFontSize = baseTag.FontSize;
+        FontWeight originalFontWeight = baseTag.FontWeight;
+        baseTag.Measure(new Size(300.0, 100.0));
+        Assert.Equal(28.0, baseTag.DesiredSize.Height);
+        // Stateless NaiveTextDrawing must not mutate MewProperty font properties during Measure.
+        Assert.Equal(originalFontSize, baseTag.FontSize);
+        Assert.Equal(originalFontWeight, baseTag.FontWeight);
+
+        NaiveTag iconTag = new NaiveTag("NaiveUI", NaiveStatus.Primary)
+            .SetSize(NaiveSize.Medium)
+            .SetIcon(NaiveIconKind.Success);
+        iconTag.Measure(new Size(300.0, 100.0));
+        Assert.True(iconTag.DesiredSize.Width > baseTag.DesiredSize.Width);
+
+        NaiveTag avatarTag = new NaiveTag("NaiveUI", NaiveStatus.Info)
+            .SetSize(NaiveSize.Large)
+            .Round()
+            .SetAvatar("NU", fg, Color.FromHex("#FFFFFF"))
+            .SetColor(bg, fg, border)
+            .Closable()
+            .WithTriggerClickOnClose();
+
+        Assert.Equal(NaiveStatus.Info, avatarTag.Status);
+        Assert.True(avatarTag.Avatar.HasValue);
+        Assert.Equal("NU", avatarTag.Avatar.Value.Text);
+        Assert.Equal(fg, avatarTag.Avatar.Value.Background);
+        Assert.True(avatarTag.CustomColor.HasValue);
+        Assert.Equal(bg, avatarTag.CustomColor.Value.Background);
+        Assert.Equal(fg, avatarTag.CustomColor.Value.Text);
+        Assert.Equal(border, avatarTag.CustomColor.Value.Border);
+        Assert.True(avatarTag.TriggerClickOnClose);
+        avatarTag.Measure(new Size(400.0, 100.0));
+        Assert.Equal(34.0, avatarTag.DesiredSize.Height);
+
+        NaiveTag truncated = new NaiveTag("Very Long Label That Must Truncate")
+        {
+            MaxWidth = 100.0,
+        };
+        truncated.Measure(new Size(100.0, 100.0));
+        Assert.True(truncated.DesiredSize.Width <= 100.0);
+
+        NaiveTag disabledTag = new NaiveTag("Locked", NaiveStatus.Warning).Disabled();
+        Assert.False(disabledTag.IsEnabled);
+
+        // Verify NaiveStatus.Primary tracks custom theme primary accents.
+        Color ocean = Color.FromHex("#2080F0");
+        NaivePalette customPalette = NaivePalette.Light.WithOverrides(
+            new NaiveThemeOverrides { PrimaryColor = ocean }
+        );
+        Assert.Equal(ocean, customPalette.GetTagColors(NaiveStatus.Primary).Foreground);
+    }
+
+    /// <summary>
     /// Ensures <see cref="NaiveAvatar"/> computes preset and custom diameters cleanly.
     /// </summary>
     [Fact]

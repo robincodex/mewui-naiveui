@@ -347,40 +347,139 @@ internal static class GallerySections
 
         WrapPanel semanticTags = CreateWrapRow();
         semanticTags.Add(new NaiveTag("Default"));
+        semanticTags.Add(new NaiveTag("Primary", NaiveStatus.Primary));
         semanticTags.Add(new NaiveTag("Success", NaiveStatus.Success));
         semanticTags.Add(new NaiveTag("Info", NaiveStatus.Info));
         semanticTags.Add(new NaiveTag("Warning", NaiveStatus.Warning));
         semanticTags.Add(new NaiveTag("Error", NaiveStatus.Error));
-        semanticTags.Add(new NaiveTag("Round Pill", NaiveStatus.Success).Round().Strong());
-        semanticTags.Add(new NaiveTag("Borderless", NaiveStatus.Info).Bordered(false));
+
+        WrapPanel styleTags = CreateWrapRow();
+        styleTags.Add(new NaiveTag("Round Pill", NaiveStatus.Success).Round());
+        styleTags.Add(new NaiveTag("Strong Bold", NaiveStatus.Primary).Strong());
+        styleTags.Add(new NaiveTag("Borderless", NaiveStatus.Info).Bordered(false));
+        styleTags.Add(
+            new NaiveTag("Round Borderless", NaiveStatus.Warning).Round().Bordered(false)
+        );
+        styleTags.Add(
+            new NaiveTag("Very Long Tag Truncated With Ellipsis", NaiveStatus.Default)
+            {
+                MaxWidth = 150.0,
+            }
+        );
 
         WrapPanel sizeTags = CreateWrapRow();
         sizeTags.Add(new NaiveTag("Small 22px", NaiveStatus.Success).SetSize(NaiveSize.Small));
         sizeTags.Add(new NaiveTag("Medium 28px", NaiveStatus.Info).SetSize(NaiveSize.Medium));
         sizeTags.Add(new NaiveTag("Large 34px", NaiveStatus.Warning).SetSize(NaiveSize.Large));
+        sizeTags.Add(
+            new NaiveTag("Large Round", NaiveStatus.Primary).SetSize(NaiveSize.Large).Round()
+        );
+
+        WrapPanel iconAndAvatarTags = CreateWrapRow();
+        iconAndAvatarTags.Add(
+            new NaiveTag("Verified", NaiveStatus.Success).SetIcon(NaiveIconKind.Success)
+        );
+        iconAndAvatarTags.Add(
+            new NaiveTag("Notice", NaiveStatus.Info).SetIcon(NaiveIconKind.Info).Round()
+        );
+        iconAndAvatarTags.Add(
+            new NaiveTag("Caution", NaiveStatus.Warning)
+                .SetIcon(NaiveIconKind.Warning)
+                .Bordered(false)
+        );
+        iconAndAvatarTags.Add(
+            new NaiveTag("NaiveUI", NaiveStatus.Success)
+                .Round()
+                .SetAvatar("NU", Color.FromHex("#18A058"))
+        );
+        iconAndAvatarTags.Add(
+            new NaiveTag("MewUI Team", NaiveStatus.Info)
+                .Round()
+                .SetSize(NaiveSize.Large)
+                .SetAvatar("MW", Color.FromHex("#2080F0"))
+                .Closable()
+        );
+        iconAndAvatarTags.Add(
+            new NaiveTag("Night Mode", NaiveStatus.Default)
+                .Round()
+                .SetAvatar(NaiveIconKind.Moon, Color.FromHex("#722ED1"))
+        );
+
+        WrapPanel customColorTags = CreateWrapRow();
+        customColorTags.Add(
+            new NaiveTag("Slate Custom").SetColor(
+                background: Color.FromHex("#E2E8F0"),
+                text: Color.FromHex("#334155"),
+                border: Color.FromHex("#94A3B8")
+            )
+        );
+        customColorTags.Add(
+            new NaiveTag("Purple Brand")
+                .Round()
+                .SetColor(
+                    background: Color.FromHex("#F3E8FF"),
+                    text: Color.FromHex("#722ED1"),
+                    border: Color.FromHex("#D3ADF7")
+                )
+        );
+        customColorTags.Add(
+            new NaiveTag("Amber Accent")
+                .Strong()
+                .SetColor(
+                    background: Color.FromHex("#FFF7E6"),
+                    text: Color.FromHex("#D46B08"),
+                    border: Color.FromHex("#FFD591")
+                )
+        );
+        customColorTags.Add(
+            new NaiveTag("Solid Contrast")
+                .Bordered(false)
+                .SetColor(background: Color.FromHex("#1F2937"), text: Color.FromHex("#F9FAFB"))
+        );
+
+        WrapPanel disabledTags = CreateWrapRow();
+        disabledTags.Add(new NaiveTag("Disabled Default").Disabled());
+        disabledTags.Add(new NaiveTag("Disabled Success", NaiveStatus.Success).Disabled());
+        disabledTags.Add(
+            new NaiveTag("Disabled Closable", NaiveStatus.Error).Closable().Disabled()
+        );
+        disabledTags.Add(new NaiveTag("Disabled Checked").Checkable(true).Disabled());
 
         WrapPanel interactiveTags = CreateWrapRow();
         NaiveTag checkTag1 = new NaiveTag("Checkable A").Checkable(true);
         NaiveTag checkTag2 = new NaiveTag("Checkable B").Checkable(false);
+        NaiveTag checkTag3 = new NaiveTag("Round Checkable").Checkable(true).Round();
         NaiveTag closableTag = new NaiveTag("Closable Tag", NaiveStatus.Error).Closable();
         closableTag.Closed += () =>
         {
             closableTag.IsVisible = false;
             NaiveMessage.Warning(owner, "Tag closed!");
         };
+        NaiveTag triggerBothTag = new NaiveTag("Close + Click", NaiveStatus.Primary)
+            .Closable()
+            .WithTriggerClickOnClose();
+        triggerBothTag.Closed += () => NaiveMessage.Info(owner, "Closed fired!");
+        triggerBothTag.Clicked += () => NaiveMessage.Success(owner, "Clicked also fired!");
+
         NaiveButton restoreBtn = new NaiveButton("Restore Tag").Size(NaiveSize.Tiny).Secondary();
         restoreBtn.Click += () => closableTag.IsVisible = true;
 
         interactiveTags.Add(checkTag1);
         interactiveTags.Add(checkTag2);
+        interactiveTags.Add(checkTag3);
         interactiveTags.Add(closableTag);
+        interactiveTags.Add(triggerBothTag);
         interactiveTags.Add(restoreBtn);
 
         StackPanel tagContent = new() { Orientation = Orientation.Vertical, Spacing = 12.0 };
         tagContent.Add(semanticTags);
+        tagContent.Add(styleTags);
         tagContent.Add(sizeTags);
+        tagContent.Add(iconAndAvatarTags);
+        tagContent.Add(customColorTags);
+        tagContent.Add(disabledTags);
         tagContent.Add(interactiveTags);
-        page.Add(new NaiveCard("NaiveTag").Body(tagContent));
+        page.Add(new NaiveCard("NaiveTag Complete Variants (n-tag)").Body(tagContent));
 
         // Avatars.
         WrapPanel avatarRow = CreateWrapRow();
