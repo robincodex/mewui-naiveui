@@ -2,11 +2,23 @@
 
 Repository guidance and engineering standards for `MewUI.NaiveUI` (a NaiveUI theme pack and extended component library for `Aprillz.MewUI`).
 
+## Required Development Skill
+
+Before adding, modifying, styling, animating, or debugging any component, theme, stylesheet, or Gallery showcase in this repository, you **MUST** read the contributor engineering skill:
+
+- [`.agents/skills/mewui-naiveui-dev/SKILL.md`](.agents/skills/mewui-naiveui-dev/SKILL.md) — Core `Aprillz.MewUI` 0.22+ rendering invariants, Dark Mode retained-surface rules, VSync `AnimationClock` patterns, stylesheet/layout pitfalls, and DPI-aware visual verification workflow.
+
+When adding or changing public `MewUI.NaiveUI` APIs or controls, keep the companion consumer usage skill synchronized as well:
+
+- [`.agents/skills/mewui-naiveui/SKILL.md`](.agents/skills/mewui-naiveui/SKILL.md) — End-user API reference for building applications with `MewUI.NaiveUI`.
+
 ## Repository Structure
 
 - `src/MewUI.NaiveUI/` — Core library multi-targeting `net8.0;net10.0`. Depends only on `Aprillz.MewUI.Core` (platform-agnostic) with `IsAotCompatible` and `IsTrimmable` enabled. Uses the `MewUI.NaiveUI` namespace and the `Naive*` prefix for extended components.
 - `samples/MewUI.NaiveUI.Gallery/` — Interactive NaiveUI Gallery demo application (`net10.0`, references `Aprillz.MewUI`).
 - `tests/MewUI.NaiveUI.Tests/` — Unit test suite (`net10.0`, xUnit).
+- `.agents/skills/mewui-naiveui-dev/` — Contributor development playbook and `Aprillz.MewUI` engineering pitfalls skill (required reading before code changes).
+- `.agents/skills/mewui-naiveui/` — Consumer usage skill and API reference for applications using `MewUI.NaiveUI`.
 - `tools/extract_sketch_tokens.py` — Reproducible parser that extracts design tokens, component metrics, and vector icon geometries from `NaiveUI-Design-Library-zh-CN.sketch`.
 - `design/naive-tokens.json` — Checked-in structured snapshot extracted from the Sketch design library (binary `.sketch` files are excluded from Git).
 
