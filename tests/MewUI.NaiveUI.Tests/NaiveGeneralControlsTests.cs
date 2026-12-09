@@ -1,0 +1,134 @@
+using Aprillz.MewUI;
+using MewUI.NaiveUI.Controls;
+using Xunit;
+
+namespace MewUI.NaiveUI.Tests;
+
+/// <summary>
+/// Verifies vector icons and general NaiveUI extended controls (button, tag, divider, avatar, card, and typography).
+/// </summary>
+public sealed class NaiveGeneralControlsTests
+{
+    /// <summary>
+    /// Ensures every non-empty built-in icon kind parses cleanly into a non-empty <see cref="Aprillz.MewUI.Rendering.PathGeometry"/>.
+    /// </summary>
+    [Fact]
+    public void NaiveIcons_AllBuiltInKinds_ParseIntoValidGeometries()
+    {
+        foreach (NaiveIconKind kind in Enum.GetValues<NaiveIconKind>())
+        {
+            if (kind == NaiveIconKind.None)
+            {
+                continue;
+            }
+
+            NaiveIconDefinition def = NaiveIcons.GetDefinition(kind);
+            Assert.False(string.IsNullOrWhiteSpace(def.PathData));
+
+            var geometry = NaiveIcons.ParseCached(def.PathData);
+            Assert.False(geometry.IsEmpty);
+        }
+    }
+
+    /// <summary>
+    /// Ensures <see cref="NaiveButton"/> fluent builders set variant, size, shape, icon, and loading properties accurately.
+    /// </summary>
+    [Fact]
+    public void NaiveButton_FluentConfiguration_UpdatesProperties()
+    {
+        NaiveButton button = new NaiveButton("Submit")
+            .Type(NaiveButtonType.Primary)
+            .Size(NaiveSize.Large)
+            .Dashed()
+            .Round()
+            .SetIcon(NaiveIconKind.Check)
+            .Loading();
+
+        Assert.Equal("Submit", button.Text);
+        Assert.Equal(NaiveButtonType.Primary, button.ButtonType);
+        Assert.Equal(NaiveSize.Large, button.ButtonSize);
+        Assert.True(button.IsDashed);
+        Assert.True(button.IsRound);
+        Assert.Equal(NaiveIconKind.Check, button.Icon);
+        Assert.True(button.IsLoading);
+    }
+
+    /// <summary>
+    /// Ensures <see cref="NaiveTag"/> configures semantic status, closable, checkable, and round flags.
+    /// </summary>
+    [Fact]
+    public void NaiveTag_FluentConfiguration_UpdatesProperties()
+    {
+        NaiveTag tag = new NaiveTag("Active", NaiveStatus.Success)
+            .SetSize(NaiveSize.Large)
+            .Round()
+            .Closable()
+            .Strong()
+            .Checkable(isChecked: true);
+
+        Assert.Equal("Active", tag.Text);
+        Assert.Equal(NaiveStatus.Success, tag.Status);
+        Assert.Equal(NaiveSize.Large, tag.TagSize);
+        Assert.True(tag.IsRound);
+        Assert.True(tag.IsClosable);
+        Assert.True(tag.IsStrong);
+        Assert.True(tag.IsCheckable);
+        Assert.True(tag.IsChecked);
+    }
+
+    /// <summary>
+    /// Ensures <see cref="NaiveAvatar"/> computes preset and custom diameters cleanly.
+    /// </summary>
+    [Fact]
+    public void NaiveAvatar_ComputesPresetAndCustomDiameters()
+    {
+        NaiveAvatar avatar = new NaiveAvatar("NU").SetSize(NaiveSize.Large).Round();
+        Assert.Equal(40.0, avatar.GetEffectiveDiameter());
+        Assert.Equal(NaiveAvatarShape.Circle, avatar.Shape);
+
+        avatar.SetDiameter(56.0);
+        Assert.Equal(56.0, avatar.GetEffectiveDiameter());
+    }
+
+    /// <summary>
+    /// Ensures <see cref="NaiveCard"/> wires title, body, footer, and closable properties properly.
+    /// </summary>
+    [Fact]
+    public void NaiveCard_ConfiguresSectionsAndFlags()
+    {
+        NaiveText body = new("Body text");
+        NaiveText footer = new("Footer text");
+
+        NaiveCard card = new NaiveCard("Card Title")
+            .SetSize(NaiveSize.Small)
+            .Hoverable()
+            .Closable()
+            .Body(body)
+            .SetFooter(footer);
+
+        Assert.Equal("Card Title", card.Title);
+        Assert.Equal(NaiveSize.Small, card.CardSize);
+        Assert.True(card.IsHoverable);
+        Assert.True(card.IsClosable);
+        Assert.Same(body, card.CardContent);
+        Assert.Same(footer, card.Footer);
+    }
+
+    /// <summary>
+    /// Ensures <see cref="NaiveHeading"/> clamps heading levels and <see cref="NaiveGradientText"/> stores gradient stops.
+    /// </summary>
+    [Fact]
+    public void NaiveTypography_ClampsHeadingLevelsAndConfiguresGradients()
+    {
+        NaiveHeading heading = new NaiveHeading("Section", 99).PrefixBar();
+        Assert.Equal(6, heading.Level);
+        Assert.True(heading.ShowPrefixBar);
+
+        Color start = Color.FromHex("#18A058");
+        Color end = Color.FromHex("#2080F0");
+        NaiveGradientText gradient = new NaiveGradientText("NaiveUI").Gradient(start, end);
+        Assert.Equal("NaiveUI", gradient.Text);
+        Assert.Equal(start, gradient.StartColor);
+        Assert.Equal(end, gradient.EndColor);
+    }
+}
