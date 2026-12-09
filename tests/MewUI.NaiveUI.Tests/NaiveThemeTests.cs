@@ -123,5 +123,11 @@ public sealed class NaiveThemeTests
         TextBox input = new TextBox().NaiveSize(NaiveSize.Small).NaiveStatus(NaiveStatus.Error);
         Assert.Equal(28.0, input.MinHeight);
         Assert.Equal(NaiveStyleNames.InputError, input.StyleName);
+        Assert.Equal(10.0, input.Padding.Left);
+
+        TextBox roundInput = new TextBox().NaiveSize(NaiveSize.Large).NaiveRound(NaiveSize.Large);
+        Assert.Equal(20.0, roundInput.CornerRadius);
+        Assert.True(roundInput.Padding.Left >= 18.0);
+        Assert.Equal(roundInput.Padding.Left, roundInput.Padding.Right);
     }
 }

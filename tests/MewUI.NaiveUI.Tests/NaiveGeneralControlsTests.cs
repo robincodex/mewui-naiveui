@@ -148,4 +148,23 @@ public sealed class NaiveGeneralControlsTests
         Assert.True(starIcon.EffectiveIsSpinning);
         starIcon.Dispose();
     }
+
+    /// <summary>
+    /// Ensures icon-only <see cref="NaiveButton"/> instances (such as top-right close buttons) clear
+    /// inherited default <c>MinHeight</c> and measure as 1:1 squares for every size tier.
+    /// </summary>
+    [Fact]
+    public void NaiveButton_IconOnlyMeasuresSquareWithoutMinHeightInflation()
+    {
+        NaiveButton closeButton = new NaiveButton()
+            .SetIcon(NaiveIconKind.Close)
+            .Quaternary()
+            .Size(NaiveSize.Tiny);
+
+        Assert.Equal(0.0, closeButton.MinHeight);
+        closeButton.Measure(new Size(200.0, 200.0));
+
+        Assert.Equal(22.0, closeButton.DesiredSize.Width);
+        Assert.Equal(22.0, closeButton.DesiredSize.Height);
+    }
 }

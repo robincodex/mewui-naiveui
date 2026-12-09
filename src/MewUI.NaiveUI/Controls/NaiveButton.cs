@@ -134,6 +134,10 @@ public class NaiveButton : Button
     public NaiveButton()
     {
         Cursor = CursorType.Hand;
+        // Prevent Button's default Medium stylesheet MinHeight (34px) from stretching Tiny/Small NaiveButtons.
+        MinWidth = 0.0;
+        MinHeight = 0.0;
+        Padding = new Thickness(0);
     }
 
     /// <summary>
@@ -473,14 +477,14 @@ public class NaiveButton : Button
         double height = metrics.GetControlHeight(ButtonSize);
         FontSize = metrics.GetFontSize(ButtonSize);
 
-        if (IsCircle)
+        bool hasIcon = IsLoading || Icon != NaiveIconKind.None;
+        bool hasText = !string.IsNullOrEmpty(Text);
+        if (IsCircle || (hasIcon && !hasText))
         {
             return new Size(height, height);
         }
 
         Thickness pad = metrics.GetButtonPadding(ButtonSize);
-        bool hasIcon = IsLoading || Icon != NaiveIconKind.None;
-        bool hasText = !string.IsNullOrEmpty(Text);
         double iconSize = Math.Max(12.0, FontSize);
 
         double contentWidth = 0;

@@ -86,6 +86,11 @@ internal sealed class NaiveModalCardSurface : UserControl
     private readonly NaiveStatus _status;
 
     /// <summary>
+    /// Indicates whether this surface fills a native OS dialog window rather than floating inside an overlay scrim.
+    /// </summary>
+    private readonly bool _isNativeDialog;
+
+    /// <summary>
     /// Initializes a new instance of the <see cref="NaiveModalCardSurface"/> class.
     /// </summary>
     /// <param name="options">
@@ -94,18 +99,35 @@ internal sealed class NaiveModalCardSurface : UserControl
     /// <param name="onResult">
     /// Callback invoked with <c>true</c> for confirm or <c>false</c> for cancel/dismiss.
     /// </param>
-    internal NaiveModalCardSurface(NaiveModalOptions options, Action<bool> onResult)
+    /// <param name="isNativeDialog">
+    /// <c>true</c> when hosted as the full content of a native OS dialog window (suppresses inner card shadow and stretches to fill).
+    /// </param>
+    internal NaiveModalCardSurface(
+        NaiveModalOptions options,
+        Action<bool> onResult,
+        bool isNativeDialog = false
+    )
     {
         _status = options.Status;
+        _isNativeDialog = isNativeDialog;
 
-        HorizontalAlignment = HorizontalAlignment.Center;
-        VerticalAlignment = VerticalAlignment.Center;
-        Width = options.Width
-            ?? (
-                options.Status == NaiveStatus.Default
-                    ? NaiveTheme.Metrics.ModalWidth
-                    : NaiveTheme.Metrics.DialogWidth
-            );
+        if (isNativeDialog)
+        {
+            HorizontalAlignment = HorizontalAlignment.Stretch;
+            VerticalAlignment = VerticalAlignment.Stretch;
+        }
+        else
+        {
+            HorizontalAlignment = HorizontalAlignment.Center;
+            VerticalAlignment = VerticalAlignment.Center;
+            Width = options.Width
+                ?? (
+                    options.Status == NaiveStatus.Default
+                        ? NaiveTheme.Metrics.ModalWidth
+                        : NaiveTheme.Metrics.DialogWidth
+                );
+        }
+
         Padding = new Thickness(24, 20, 24, 20);
 
         // Header row: optional semantic icon + title + optional close button.
@@ -152,13 +174,11 @@ internal sealed class NaiveModalCardSurface : UserControl
 
         headerPanel.Add(titleRow);
 
-        // Body content: custom Element takes precedence over plain Message text.
-        StackPanel root = new() { Orientation = Orientation.Vertical, Spacing = 0 };
-        root.Add(headerPanel);
-
+        // Build layout: native OS dialogs dock header/footer to window edges; overlay cards stack naturally.
+        Element? bodyElement = null;
         if (options.Content is not null)
         {
-            root.Add(options.Content);
+            bodyElement = options.Content;
         }
         else if (!string.IsNullOrWhiteSpace(options.Message))
         {
@@ -168,15 +188,16 @@ internal sealed class NaiveModalCardSurface : UserControl
                 FontSize = 14.0,
                 TextWrapping = TextWrapping.Wrap,
             };
-            root.Add(_messageBlock);
+            bodyElement = _messageBlock;
         }
 
         // Footer action buttons aligned to the right edge.
+        StackPanel? footerRow = null;
         bool hasNegative = !string.IsNullOrWhiteSpace(options.NegativeText);
         bool hasPositive = !string.IsNullOrWhiteSpace(options.PositiveText);
         if (hasNegative || hasPositive)
         {
-            StackPanel footerRow = new()
+            footerRow = new()
             {
                 Orientation = Orientation.Horizontal,
                 Spacing = 10.0,
@@ -210,11 +231,43 @@ internal sealed class NaiveModalCardSurface : UserControl
                 okButton.Click += () => onResult(true);
                 footerRow.Add(okButton);
             }
-
-            root.Add(footerRow);
         }
 
-        Content = root;
+        if (isNativeDialog)
+        {
+            DockPanel nativeRoot = new() { LastChildFill = true };
+            DockPanel.SetDock(headerPanel, Dock.Top);
+            nativeRoot.Add(headerPanel);
+            if (footerRow is not null)
+            {
+                DockPanel.SetDock(footerRow, Dock.Bottom);
+                nativeRoot.Add(footerRow);
+            }
+
+            if (bodyElement is not null)
+            {
+                nativeRoot.Add(bodyElement);
+            }
+
+            Content = nativeRoot;
+        }
+        else
+        {
+            StackPanel root = new() { Orientation = Orientation.Vertical, Spacing = 0 };
+            root.Add(headerPanel);
+            if (bodyElement is not null)
+            {
+                root.Add(bodyElement);
+            }
+
+            if (footerRow is not null)
+            {
+                root.Add(footerRow);
+            }
+
+            Content = root;
+        }
+
         ApplyThemeVisuals(Theme);
     }
 
@@ -254,6 +307,13 @@ internal sealed class NaiveModalCardSurface : UserControl
     protected override void OnRender(IGraphicsContext context)
     {
         NaivePalette palette = NaiveTheme.ResolvePalette(Theme);
+        if (_isNativeDialog)
+        {
+            // Native OS dialog windows already supply native frame shadows; fill client area flat to avoid inner-shadow artifacts.
+            context.FillRectangle(Bounds, palette.ModalBackground);
+            return;
+        }
+
         double radius = NaiveTheme.Metrics.BorderRadius;
         Rect rect = GetSnappedBorderBounds(Bounds);
 
@@ -500,21 +560,29 @@ public static class NaiveModal
                     : NaiveTheme.Metrics.DialogWidth
             );
 
-        Window dialogWindow = new Window
+        Window dialogWindow = new()
         {
             Title = options.Title,
             StartupLocation = WindowStartupLocation.CenterOwner,
             CanMinimize = false,
             CanMaximize = false,
-        }.Fixed(dialogWidth, 220.0);
+            WindowSize = WindowSize.FitContentHeight(dialogWidth, 640.0),
+        };
         NaiveTheme.ApplyTo(dialogWindow);
         dialogWindow.Background = NaiveTheme.CurrentPalette.ModalBackground;
 
-        NaiveModalCardSurface surface = new(options with { IsClosable = false }, accepted =>
-        {
-            result = accepted;
-            dialogWindow.Close();
-        });
+        NaiveModalCardSurface surface = new(
+            options with
+            {
+                IsClosable = false,
+            },
+            accepted =>
+            {
+                result = accepted;
+                dialogWindow.Close();
+            },
+            isNativeDialog: true
+        );
         dialogWindow.Content = surface;
 
         await dialogWindow.ShowDialogAsync(owner).ConfigureAwait(false);

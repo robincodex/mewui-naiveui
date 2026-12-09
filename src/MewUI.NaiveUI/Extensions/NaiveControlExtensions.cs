@@ -303,7 +303,9 @@ public static class NaiveControlExtensions
     )
     {
         ArgumentNullException.ThrowIfNull(textBox);
-        textBox.CornerRadius = NaiveTheme.Metrics.GetControlHeight(size) / 2.0;
+        NaiveThemeMetrics metrics = NaiveTheme.Metrics;
+        textBox.CornerRadius = metrics.GetControlHeight(size) / 2.0;
+        textBox.Padding = metrics.GetInputPadding(size, isRound: true);
         return textBox;
     }
 
@@ -455,7 +457,9 @@ public static class NaiveControlExtensions
     public static MultiLineTextBox NaiveSize(this MultiLineTextBox textArea, NaiveSize size)
     {
         ArgumentNullException.ThrowIfNull(textArea);
-        textArea.FontSize = NaiveTheme.Metrics.GetFontSize(size);
+        NaiveThemeMetrics metrics = NaiveTheme.Metrics;
+        textArea.FontSize = metrics.GetFontSize(size);
+        textArea.Padding = metrics.GetMultiLineInputPadding(size);
         return textArea;
     }
 
@@ -490,8 +494,11 @@ public static class NaiveControlExtensions
     private static void ApplyInputMetrics(Control control, NaiveSize size)
     {
         NaiveThemeMetrics metrics = NaiveTheme.Metrics;
-        control.MinHeight = metrics.GetControlHeight(size);
+        double height = metrics.GetControlHeight(size);
+        bool isRound = control.CornerRadius >= height * 0.4;
+        control.MinHeight = height;
         control.FontSize = metrics.GetFontSize(size);
+        control.Padding = metrics.GetInputPadding(size, isRound);
     }
 
     /// <summary>

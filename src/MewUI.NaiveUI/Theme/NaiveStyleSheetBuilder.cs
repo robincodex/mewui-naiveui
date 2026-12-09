@@ -544,6 +544,11 @@ internal static class NaiveStyleSheetBuilder
             Setter.Create(Control.BorderThicknessProperty, _ => NaiveTheme.Metrics.BorderThickness),
             Setter.Create(Control.CornerRadiusProperty, _ => NaiveTheme.Metrics.BorderRadius),
             Setter.Create(TextElement.FontSizeProperty, _ => NaiveTheme.Metrics.FontSizeMedium),
+            Setter.Create(Control.PaddingProperty, _ =>
+                minHeight
+                    ? NaiveTheme.Metrics.GetInputPadding(NaiveSize.Medium)
+                    : NaiveTheme.Metrics.GetMultiLineInputPadding(NaiveSize.Medium)
+            ),
         ];
 
         if (minHeight)
@@ -624,6 +629,13 @@ internal static class NaiveStyleSheetBuilder
                     NaiveTheme.Metrics.BorderThickness
                 ),
                 Setter.Create(Control.CornerRadiusProperty, _ => NaiveTheme.Metrics.BorderRadius),
+                Setter.Create(TextElement.FontSizeProperty, _ => NaiveTheme.Metrics.FontSizeMedium),
+                Setter.Create(FrameworkElement.MinHeightProperty, _ =>
+                    NaiveTheme.Metrics.HeightMedium
+                ),
+                Setter.Create(Control.PaddingProperty, _ =>
+                    NaiveTheme.Metrics.GetInputPadding(NaiveSize.Medium)
+                ),
             ],
             triggers:
             [

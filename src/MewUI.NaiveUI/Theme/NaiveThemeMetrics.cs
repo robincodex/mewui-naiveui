@@ -202,6 +202,60 @@ public sealed record NaiveThemeMetrics
         };
 
     /// <summary>
+    /// Resolves inner padding for single-line NaiveUI inputs (<see cref="Aprillz.MewUI.Controls.TextBox"/>,
+    /// <see cref="Aprillz.MewUI.Controls.PasswordBox"/>, <see cref="Aprillz.MewUI.Controls.NumericUpDown"/>,
+    /// and <see cref="Aprillz.MewUI.Controls.ComboBox"/>).
+    /// </summary>
+    /// <param name="size">
+    /// Target NaiveUI size tier.
+    /// </param>
+    /// <param name="isRound">
+    /// When <c>true</c>, increases horizontal padding so the caret and text clear pill-rounded corner arcs.
+    /// </param>
+    /// <returns>
+    /// Recommended single-line input padding.
+    /// </returns>
+    public Thickness GetInputPadding(NaiveSize size, bool isRound = false)
+    {
+        if (isRound)
+        {
+            return size switch
+            {
+                NaiveSize.Tiny => new Thickness(12, 2, 12, 2),
+                NaiveSize.Small => new Thickness(15, 3, 15, 3),
+                NaiveSize.Large => new Thickness(20, 5, 20, 5),
+                _ => new Thickness(18, 4, 18, 4),
+            };
+        }
+
+        return size switch
+        {
+            NaiveSize.Tiny => new Thickness(8, 2, 8, 2),
+            NaiveSize.Small => new Thickness(10, 3, 10, 3),
+            NaiveSize.Large => new Thickness(14, 5, 14, 5),
+            _ => new Thickness(12, 4, 12, 4),
+        };
+    }
+
+    /// <summary>
+    /// Resolves inner padding for multi-line NaiveUI textarea inputs.
+    /// </summary>
+    /// <param name="size">
+    /// Target NaiveUI size tier.
+    /// </param>
+    /// <returns>
+    /// Recommended multi-line input padding.
+    /// </returns>
+    public Thickness GetMultiLineInputPadding(NaiveSize size) =>
+        size switch
+        {
+            NaiveSize.Tiny => new Thickness(8, 5, 8, 5),
+            NaiveSize.Small => new Thickness(10, 6, 10, 6),
+            NaiveSize.Large => new Thickness(14, 10, 14, 10),
+            _ => new Thickness(12, 8, 12, 8),
+        };
+
+    /// <summary>
     /// Resolves the height of a <c>NaiveTag</c> for a given <see cref="NaiveSize"/> tier.
     /// </summary>
     /// <param name="size">

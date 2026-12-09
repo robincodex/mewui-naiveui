@@ -450,6 +450,7 @@ public class NaiveUpload : UserControl
                 .SetIcon(NaiveIconKind.Close)
                 .Quaternary()
                 .Size(NaiveSize.Tiny);
+            removeBtn.VerticalAlignment = VerticalAlignment.Center;
             removeBtn.Click += () => RemoveFile(id);
 
             TextBlock nameBlock = new()
