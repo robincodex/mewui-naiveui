@@ -176,21 +176,29 @@ internal static class GallerySections
         );
 
         shapesRow.Add(new NaiveButton("Loading...").Type(NaiveButtonType.Primary).Loading());
-        NaiveButton loadingBtn = new NaiveButton("Click to Toggle Loading")
+        NaiveButton asyncLoadBtn = new NaiveButton("Click to Load (2s)")
             .Type(NaiveButtonType.Info)
             .Secondary()
             .SetIcon(NaiveIconKind.Check);
-        loadingBtn.Click += () =>
+        asyncLoadBtn.Click += () =>
         {
-            loadingBtn.IsLoading = !loadingBtn.IsLoading;
-            NaiveMessage.Info(
-                owner,
-                loadingBtn.IsLoading
-                    ? "Button entered loading state."
-                    : "Button returned to idle state."
-            );
+            if (asyncLoadBtn.IsLoading)
+            {
+                return;
+            }
+
+            asyncLoadBtn.IsLoading = true;
+            DispatcherTimer timer = new(TimeSpan.FromSeconds(2));
+            timer.Tick += () =>
+            {
+                timer.Stop();
+                timer.Dispose();
+                asyncLoadBtn.IsLoading = false;
+                NaiveMessage.Success(owner, "Async button action completed!");
+            };
+            timer.Start();
         };
-        shapesRow.Add(loadingBtn);
+        shapesRow.Add(asyncLoadBtn);
 
         variantStack.Add(secondaryRow);
         variantStack.Add(dashedRow);
@@ -681,6 +689,39 @@ internal static class GallerySections
             ).Closable()
         );
         page.Add(new NaiveCard("NaiveAlert").Body(alertStack));
+
+        // Spin (standalone + wrapped content overlay matching naiveui.com/components/spin).
+        WrapPanel spinSizesRow = new() { Orientation = Orientation.Horizontal, Spacing = 24.0 };
+        spinSizesRow.Add(new NaiveSpin().SetSize(NaiveSize.Small));
+        spinSizesRow.Add(new NaiveSpin().SetSize(NaiveSize.Medium));
+        spinSizesRow.Add(new NaiveSpin().SetSize(NaiveSize.Large));
+        spinSizesRow.Add(
+            new NaiveSpin()
+                .SetSize(NaiveSize.Medium)
+                .SetStroke(Color.FromHex("#2080F0"))
+                .SetDescription("Loading...")
+        );
+
+        NaiveSpin wrappedSpin = new(
+            new NaiveCard("Wrapped Content Area").Body(
+                new NaiveText(
+                    "When NaiveSpin.Show is true, this entire card is covered by a translucent mask and clicks underneath are blocked."
+                )
+            ),
+            show: true,
+            description: "Syncing workspace..."
+        );
+
+        NaiveButton toggleSpinBtn = new NaiveButton("Toggle Spin Overlay")
+            .Type(NaiveButtonType.Primary)
+            .Size(NaiveSize.Small);
+        toggleSpinBtn.Click += () => wrappedSpin.Show = !wrappedSpin.Show;
+
+        StackPanel spinStack = new() { Orientation = Orientation.Vertical, Spacing = 14.0 };
+        spinStack.Add(spinSizesRow);
+        spinStack.Add(toggleSpinBtn);
+        spinStack.Add(wrappedSpin);
+        page.Add(new NaiveCard("NaiveSpin (Breathing Arc & Content Overlay)").Body(spinStack));
 
         // Interactive Progress (Line + Circle).
         NaiveProgress liveLine = new NaiveProgress(64.0, NaiveStatus.Default);

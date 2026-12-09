@@ -64,7 +64,7 @@ Application.Run(window);
 | **Navigation** | `NaiveMenu` (collapsible rail + submenus), `NaiveTabs` (Line / Segment / Card + Closable), `NaiveBreadcrumb`, `NaiveSteps`, `NaivePagination`, `NaiveBackTop` |
 | **Data Entry & Forms** | `NaiveForm` & `NaiveFormItem`, `NaiveDatePicker`, `NaiveTimePicker`, `NaiveCascader`, `NaiveUpload` (Button & Dragger modes), `NaiveRate` (whole & half stars), `NaiveTransfer` (filterable dual-pane), `NaiveDynamicInput` |
 | **Data Display** | `NaiveDataTable<TItem>` (AOT-safe typed columns, sorting, striping), `NaiveTree` (expand/collapse + cascading checkboxes), `NaiveStatistic`, `NaiveTimeline` |
-| **Feedback & Overlays** | `NaiveAlert`, `NaiveProgress` (Line & Circle), `NaiveMessage`, `NaiveNotification` (4 corners), `NaiveModal` (`OverlayLayer` + native `ShowDialogAsync`), `NaiveDrawer` (4 edges), `NaivePopover` (Popover & Tooltip), `NaivePopconfirm`, `NaiveResult` |
+| **Feedback & Overlays** | `NaiveAlert`, `NaiveSpin` (standalone & content overlay), `NaiveProgress` (Line & Circle), `NaiveMessage`, `NaiveNotification` (4 corners), `NaiveModal` (`OverlayLayer` + native `ShowDialogAsync`), `NaiveDrawer` (4 edges), `NaivePopover` (Popover & Tooltip), `NaivePopconfirm`, `NaiveResult` |
 
 ## Interactive Gallery Demo
 

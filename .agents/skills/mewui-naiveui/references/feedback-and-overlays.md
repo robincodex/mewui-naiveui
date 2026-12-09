@@ -18,6 +18,29 @@ var alert = new NaiveAlert(
 alert.Closed += () => { /* alert auto-hides itself before invoking Closed */ };
 ```
 
+### `NaiveSpin`
+
+Replicates NaiveUI's `<n-spin>` Material breathing arc spinner (`1568.235ms` outer rotation + `1333ms` cubic-bezier expand/contract arc) in both standalone and content-wrapping overlay modes.
+
+```csharp
+// Standalone spinner (Small=28px, Medium=34px, Large=40px, or numeric px)
+var spin = new NaiveSpin()
+    .SetSize(NaiveSize.Medium)
+    .SetDescription("Loading...")
+    .SetStroke(Color.FromHex("#18A058"))
+    .SetStrokeWidth(3.5);
+
+// Content overlay mode (masks & blocks clicks while Show == true)
+var containerSpin = new NaiveSpin(
+    content: new NaiveCard("Orders").Body(new NaiveText("Order rows...")),
+    show: true,
+    description: "Syncing..."
+);
+
+// Toggle loading mask dynamically
+containerSpin.Show = false;
+```
+
 ### `NaiveProgress`
 
 Supports horizontal linear bars (`Outside`, `Inside`, or `None` indicator) and circular rings (`NaiveProgressType.Circle`).
