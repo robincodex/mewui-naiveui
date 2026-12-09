@@ -1410,34 +1410,42 @@ public class NaiveAutoComplete : UserControl
     }
 
     /// <summary>
-    /// Handles focus loss on the inner <see cref="TextBox"/>, closing the popup unless a popup interaction is in flight.
+    /// Handles focus loss on the inner <see cref="TextBox"/>, deferring blur/close while a pointer click inside
+    /// the suggestion popup is in flight so <see cref="OptionSelected"/> fires cleanly before any host unmounts this control.
     /// </summary>
     private void HandleInputLostFocus()
     {
         _isInputFocused = false;
         UpdateTrailingVisibility();
         InvalidateVisual();
-        InputBlurred?.Invoke();
 
         if (_selectingFromPopup)
         {
             return;
         }
 
-        if (Application.IsRunning && _isAttached)
+        // Clicking an option inside the overlay fires LostFocus on the TextBox before OnMouseDown reaches the menu list.
+        // Whenever the popup is open, defer Close() and InputBlurred so any in-flight popup click completes OptionSelected first.
+        if (_activePopup is not null && Application.IsRunning && _isAttached)
         {
             Application.Current.Dispatcher?.BeginInvoke(DispatcherPriority.Normal, () =>
             {
-                if (!_selectingFromPopup && !_isInputFocused && _activePopup?.IsMouseOver != true)
+                if (_selectingFromPopup || _isInputFocused || !_isAttached)
+                {
+                    return;
+                }
+
+                if (_activePopup?.IsMouseOver != true)
                 {
                     Close();
+                    InputBlurred?.Invoke();
                 }
             });
+            return;
         }
-        else
-        {
-            Close();
-        }
+
+        InputBlurred?.Invoke();
+        Close();
     }
 
     /// <summary>
@@ -2467,6 +2475,11 @@ internal sealed class NaiveAutoCompleteMenuList : Control
     protected override void OnMouseMove(MouseEventArgs e)
     {
         base.OnMouseMove(e);
+        if (NaiveOverlayAnchorHelper.FindWindow(this) is null)
+        {
+            return;
+        }
+
         Point pos = e.GetPosition(this);
         int hit = -1;
         for (int i = 0; i < _entryRects.Count; i++)
@@ -2500,7 +2513,7 @@ internal sealed class NaiveAutoCompleteMenuList : Control
     protected override void OnMouseDown(MouseEventArgs e)
     {
         base.OnMouseDown(e);
-        if (e.Button != MouseButton.Left)
+        if (e.Button != MouseButton.Left || NaiveOverlayAnchorHelper.FindWindow(this) is null)
         {
             return;
         }

@@ -930,7 +930,17 @@ public class NaiveDynamicTags : UserControl
         {
             Element editor = BuildInlineEditor(out TextBox? defaultInput);
             _wrapPanel.Add(editor);
-            defaultInput?.Focus();
+            // Perform layout before focusing so editors that open anchored popups on focus (e.g. NaiveAutoComplete)
+            // resolve non-zero trigger bounds on the very first frame.
+            NaiveOverlayAnchorHelper.FindWindow(this)?.PerformLayout();
+            if (defaultInput is not null)
+            {
+                defaultInput.Focus();
+            }
+            else if (editor is NaiveAutoComplete autoComplete)
+            {
+                autoComplete.FocusInput();
+            }
         }
         else
         {
