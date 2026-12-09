@@ -146,3 +146,33 @@ Distilled root-cause findings verified directly against `Aprillz.MewUI` `0.22.1`
 - **Modern `<n-transfer>` (`NaiveTransfer.cs`)**: Unified rounded split container (`50% | 1px | 50%`) without middle arrow buttons — Source checkboxes immediately toggle items into/out of Target, Target rows render trailing `×` close buttons (sampling `e.GetPosition(this)` before callback removal!), header bars use opaque subtle tints (`#FAFAFC` Light / `#222226` Dark) with `Select all`/`Unselect all` and `Clear`, and toggling updates Source `NaiveTransferRow.IsChecked` **in place** without clearing `_sourceListStack` so scroll position is preserved.
 - **Joined `<n-dynamic-input>` Actions (`NaiveDynamicInput.cs`)**: Place row action buttons (`-`, `+`, optional `↑`, `↓`) inside a `NaiveButtonGroup` with `.Circle()` buttons so outer ends form a seamless pill-rounded group with `-1px` shared inner hairlines rather than detached circles.
 - **Equal-Height `<n-dynamic-tags>` Sizing (`NaiveDynamicTags.cs`)**: Map `NaiveTag` size tiers (`Small` 22px / `Medium` 28px / `Large` 34px) to `NaiveButton`/`TextBox` size tiers (`Tiny` / `Small` / `Medium`) so tags, dashed `+` trigger, and active inline `TextBox` align to the exact same pixel height with zero line jump.
+
+## 14. `-1px` Border Overlap Z-Elevation & Retained Compatibility Subtrees (`NaiveGroupElevationStackPanel`)
+
+- **Symptom**: Inside `NaiveInputGroup` (`[ https:// ] [ www.naiveui ] [ .com ]`), focusing or hovering `www.naiveui` highlighted its left, top, and bottom borders cleanly, while `.com` on the right overpainted the right green border and right outward focus halo.
+- **Root Cause**:
+  - `NaiveInputGroup` and `NaiveButtonGroup` collapse shared 1px inner borders via `Margin = new Thickness(-1, 0, 0, 0)` (or `(0, -1, 0, 0)` vertically) inside a `StackPanel`. MewUI 0.22.1 has no `Panel.ZIndex` attached property, so `StackPanel` paints strictly in child index order (`0 .. Count - 1`), causing child `i + 1` to paint over child `i`'s right edge.
+  - Furthermore, `UIElement.WriteComposition(CompositionPlanBuilder)` is `internal virtual`, whereas `UIElement.RenderSubtree(IGraphicsContext)` is `protected virtual`.
+- **Proven Fix** (`NaiveGroupElevationStackPanel.cs`):
+  - Subclass `StackPanel` and override `protected override void RenderSubtree(IGraphicsContext context)` **without** overriding `WriteComposition`. Per MewUI's `DeclaredComposition`, this automatically marks `SupportsDeclaredComposition == false` and records the panel as a single retained compatibility subtree keyed on `SubtreeContentVersion` (`CaptureKey`) with `SurfaceSubtreeBounds` covering the outward `1.5px` focus ring cleanly (clearing with zero stale pixels on blur).
+  - Paint visible children (`child is not UIElement ui || ui.IsVisible`) with **zero per-frame heap allocations** in ascending tier order (`BaseTier = 0` -> `StatusTier = 1` (`Warning`/`Error`) -> `HoverTier = 2` -> `ActiveTier = 3` (`IsFocused || IsFocusWithin || IsInputFocused || IsOpen || IsGroupElevatedActive`)), using a single linear pass fast path when `maxTier == BaseTier`.
+  - Keep static `NaiveInputGroupLabel` addons at `BaseTier` even on mouse-over so hovering a static label never covers an adjacent error/warning or active input border.
+  - Register every new group-joinable or validatable control across all three places: `NaiveInputGroup` (`ApplySizeToMember` / `ApplyCornerMaskToMember`), `NaiveGroupElevationStackPanel.GetElevationTier`, and `NaiveFormItem.SetValidationError`.
+
+## 15. Trigger-Pass-Through Backdrops, Reusable Popup Slots, Responsive Tags & MewUI 0.22.1 API Specifics (`NaiveSelect`, `NaiveInput`, `NaiveInputNumber`)
+
+- **Trigger-Pass-Through Backdrop (`NaiveSelectOverlayBackdrop`)**:
+  - Unlike pure text inputs (`NaiveAutoComplete`), `<n-select>` supports toggling closed by clicking the arrow/trigger AND typing in an inline chromeless filter box or clicking inline tag `×` buttons while open.
+  - Override `OnHitTest(Point point)` on the stretched overlay backdrop to return `null` when `_triggerBoundsProvider().Contains(point)` (after `base.OnHitTest(point)` misses the popup surface), letting trigger clicks route directly to the trigger control while outside clicks still dismiss the popup cleanly.
+- **Safe Close & Reopen of User Slot Elements (`#header` / `#action` / `#empty`)**:
+  - Reopening a `NaiveSelect` with user-supplied `HeaderContent`, `ActionContent`, or `EmptyContent` elements crashes if the prior overlay removal left those controls attached to an orphaned `ContentControl` / `StackPanel`.
+  - Inside `Close()`, ALWAYS clear `_activeHeaderHost.Content = null`, `_activeActionHost.Content = null`, `_activeEmptyHost.Content = null`, `_activePopupRootStack?.Clear()`, and `_activeScrollViewer.Content = null` before removing `_activeOverlay` from `Window.OverlayLayer`.
+- **Responsive Tag Capacity & Exact Control Height Alignment**:
+  - In single-row responsive multiple mode (`IsMaxTagCountResponsive`), match chip heights + vertical padding strictly to NaiveUI control heights (`Tiny`: `2+18+2 = 22px`, `Small`: `3+22+3 = 28px`, `Medium`: `5+24+5 = 34px`, `Large`: `6+28+6 = 40px`) and drive overflow computation from `protected override void ArrangeContent(Rect bounds)` coalesced via `Dispatcher.BeginInvoke` (never mutating visual children synchronously inside arrange).
+- **Verified MewUI 0.22.1 Compiler & API Gotchas**:
+  - Use `Key.Backspace` (MewUI does not define `Key.Back`).
+  - `IsVisible`, `IsMouseOver`, `IsFocused`, and `IsFocusWithin` live on `UIElement`, not base `Element` (which `Panel.ChildrenList` yields).
+  - `Element.OnBoundsChanged` and `Element.OnArrangeCompleted` are `internal` — subclasses must override `protected override void ArrangeContent(Rect bounds)` instead.
+  - Naming a fluent method `.Tag(bool)` on a `FrameworkElement` subclass hides `FrameworkElement.Tag` (`CS0108`); add explicit `new` (or use a distinct name) and document intentionally.
+  - Avoid XML `<see cref="..."/>` on internal MewUI members (like `UIElement.SubtreeContentVersion`) or derived-type inherited properties (like `ScrollViewer.Content` instead of `ContentControl.Content`), which emit `CS1574` during `<GenerateDocumentationFile>`.
+  - Use `<InternalsVisibleTo Include="MewUI.NaiveUI.Tests" />` in `MewUI.NaiveUI.csproj` to unit-test internal helpers (e.g. `NaiveGroupElevationStackPanel.ComputeRenderOrder` or internal test hooks) without polluting the public API.

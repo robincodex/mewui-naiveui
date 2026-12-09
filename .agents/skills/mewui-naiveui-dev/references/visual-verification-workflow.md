@@ -9,8 +9,9 @@ Visual inspection catches layout bugs that unit tests cannot see (clipped tags, 
    - PowerShell defaults to DPI-unaware, which returns virtualized 96-DPI dimensions and crops captures on 125%/150% displays.
    - Call `[WinCap]::SetProcessDpiAwarenessContext([IntPtr](-4))` (`DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2`) once at the start of the script.
 3. **Prefer deterministic programmatic harnesses over synthetic mouse clicks when testing specific states**:
-   - Synthetic clicks (`SetForegroundWindow` + `mouse_event`) can be blocked by Windows focus-stealing protection if another app is active.
-   - A tiny scratch `.csproj` referencing `src/MewUI.NaiveUI/MewUI.NaiveUI.csproj` (and linking `GallerySections.cs` when verifying Gallery pages) can open Light (`--light`) and Dark (`--dark`) windows, toggle switches/drawers/popups via `DispatcherTimer`, and close cleanly.
+   - Synthetic clicks/hover (`SetForegroundWindow` + `mouse_event` / background `PostMessage(WM_MOUSEMOVE/WM_LBUTTONDOWN)`) are blocked or ignored by Windows when another application holds foreground focus.
+   - Multi-phase `DispatcherTimer` harnesses should use generous intervals (`~1000–1200ms`) so cold JIT startup does not skip Phase A before the capture loop attaches.
+   - A tiny scratch `.csproj` referencing `src/MewUI.NaiveUI/MewUI.NaiveUI.csproj` (and linking `GallerySections.cs` when verifying Gallery pages) can open Light (`--light`) and Dark (`--dark`) windows, call `.FocusInput()` / `.Open()` / `.Close()`, advance states via `DispatcherTimer`, and exit cleanly for deterministic `PrintWindow(hwnd, hdc, 2)` inspection.
 4. **Choose the right capture API for the window type**:
    - **Normal windows & native OS dialogs**: `PrintWindow(hwnd, hdc, 2)` (`PW_RENDERFULLCONTENT`) captures D2D content cleanly even if another window is in front.
    - **Layered/top-level OS popups** (such as `ComboBox` dropdowns, which MewUI hosts in a separate top-level HWND): use `Graphics.CopyFromScreen(rect.Left, rect.Top, 0, 0, size)` over the main window bounds so the composited popup is captured over the background controls.
@@ -58,7 +59,9 @@ When reviewing captured PNGs (both Light and Dark modes):
 - [ ] Inputs (especially pill-rounded `.NaiveRound()`) have generous horizontal padding clearing curved corners.
 - [ ] Floating popups (`ComboBox`, `ContextMenu`, `Popover`, `AutoComplete`, `DatePicker`, `TimePicker`, `Cascader`) are 100% opaque in Dark Mode, show vertical scrollbars without clipping bottom items when overflowing, auto-scroll to active selections on open, and never overlap trailing tags/badges.
 - [ ] Picker columns show at most one active highlight per column with zero stale focus/hover pills, date-range inputs center Start/End symmetrically around `ArrowRight` (`→`), and ISO week pickers render each week on one unbroken Monday–Sunday row.
-- [ ] Structural 1px dividers (`NaiveCard` header/footer/action, `NaiveDrawer`, `NaiveCascader` columns) sit flush with zero unintended gaps against tinted surfaces.
+- [ ] Structural 1px dividers (`NaiveCard` header/footer/action, `NaiveDrawer`, `NaiveCascader` columns, `NaiveSelect` `#header`/`#action`) sit flush with zero unintended gaps against tinted surfaces.
+- [ ] Joined `NaiveInputGroup` and `NaiveButtonGroup` members show all four edges of focused, hovered, and error borders plus outward focus halos cleanly on top of `-1px` siblings, with zero stale halo pixels after focus moves away.
+- [ ] `NaiveSelect` single, wrapping multiple, and responsive single-row `+N` tag layouts match calibrated control heights cleanly without colliding with trailing chevrons, and `#header`/`#action` popups survive `.Open(); .Close(); .Open()` cleanly.
 - [ ] Inline icons and nested circular avatars (`NaiveTag`, `NaiveCascader`) have balanced visual proportion relative to text cap height and high-contrast foregrounds in both Light and Dark modes.
 - [ ] Loading buttons remain vivid (not dimmed like disabled buttons) with smooth breathing-arc animation.
 - [ ] Idle CPU stays near zero (no `OnRender` property mutation loops) and active animations run smoothly at VSync (~60/120 FPS).
