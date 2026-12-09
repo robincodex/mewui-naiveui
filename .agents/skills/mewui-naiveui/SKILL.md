@@ -66,9 +66,6 @@ static void Main()
 
     window.UseNaiveTheme();
 
-    // 4. Optional: keep custom window surfaces in sync on runtime Light/Dark switches.
-    NaiveTheme.Changed += (_, _) => window.Background = NaiveTheme.CurrentPalette.BodyBackground;
-
     window.Content = new NaiveCard("Welcome")
         .Body(new NaiveText("NaiveUI theme is active."));
 
@@ -94,7 +91,7 @@ Load only the reference file needed for the controls you are building:
 | --- | --- | --- |
 | **Theme & Built-in Skins** | `NaiveTheme`, `NaivePalette`, `NaiveThemeMetrics`, `NaiveThemeOverrides`, `NaiveStyleNames`, fluent extensions for `Button`, `TextBox`, `PasswordBox`, `MultiLineTextBox`, `NumericUpDown`, `ComboBox`, `CheckBox`, `RadioButton`, `ToggleSwitch`, `Window` | [Theme & Built-in Skins](./references/theme-and-builtin.md) |
 | **General & Navigation** | `NaiveButton`, `NaiveIcon` / `NaiveIcons`, `NaiveTag`, `NaiveCard`, `NaiveDivider`, `NaiveAvatar`, `NaiveBadge`, `NaiveCollapse`, `NaiveText`, `NaiveHeading`, `NaiveGradientText`, `NaiveDropdown`, `NaivePageHeader`, `NaiveMenu`, `NaiveTabs`, `NaiveBreadcrumb`, `NaiveSteps`, `NaivePagination`, `NaiveBackTop` | [General & Navigation](./references/general-and-navigation.md) |
-| **Data Entry & Display** | `NaiveForm` / `NaiveFormItem`, `NaiveDatePicker`, `NaiveTimePicker`, `NaiveCascader`, `NaiveUpload`, `NaiveRate`, `NaiveTransfer`, `NaiveDynamicInput`, `NaiveDataTable<TItem>`, `NaiveTree`, `NaiveStatistic`, `NaiveTimeline` | [Data Entry & Display](./references/data-entry-and-display.md) |
+| **Data Entry & Display** | `NaiveSwitch`, `NaiveForm` / `NaiveFormItem`, `NaiveDatePicker`, `NaiveTimePicker`, `NaiveCascader`, `NaiveUpload`, `NaiveRate`, `NaiveTransfer`, `NaiveDynamicInput`, `NaiveDataTable<TItem>`, `NaiveTree`, `NaiveStatistic`, `NaiveTimeline` | [Data Entry & Display](./references/data-entry-and-display.md) |
 | **Feedback & Overlays** | `NaiveAlert`, `NaiveSpin`, `NaiveProgress`, `NaiveMessage`, `NaiveNotification`, `NaiveModal`, `NaiveDrawer`, `NaivePopover`, `NaivePopconfirm`, `NaiveResult` | [Feedback & Overlays](./references/feedback-and-overlays.md) |
 
 ## Verification Checklist

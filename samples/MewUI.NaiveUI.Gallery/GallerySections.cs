@@ -604,35 +604,59 @@ internal static class GallerySections
         );
         choiceStack.Add(radiosRow);
 
-        WrapPanel switchesRow = CreateWrapRow();
-        switchesRow.Add(
-            new ToggleSwitch
-            {
-                IsChecked = true,
-                Content = new TextBlock { Text = "Enabled" },
-            }
+        page.Add(
+            new NaiveCard("NumericUpDown, ComboBox, CheckBox & RadioButton").Body(choiceStack)
         );
-        switchesRow.Add(
-            new ToggleSwitch
-            {
-                IsChecked = false,
-                Content = new TextBlock { Text = "Off" },
-            }
+
+        // Dedicated NaiveSwitch showcase matching NaiveUI web n-switch (rubber-band glide, shapes, text, icons, loading).
+        StackPanel switchShowcase = new() { Orientation = Orientation.Vertical, Spacing = 14.0 };
+
+        WrapPanel switchBasicRow = CreateWrapRow();
+        switchBasicRow.Add(new NaiveSwitch(true).Size(NaiveSize.Small));
+        switchBasicRow.Add(new NaiveSwitch(true).Size(NaiveSize.Medium));
+        switchBasicRow.Add(new NaiveSwitch(true).Size(NaiveSize.Large));
+        switchBasicRow.Add(new NaiveSwitch(false));
+        switchBasicRow.Add(new NaiveSwitch(true).Square());
+        switchBasicRow.Add(new NaiveSwitch(false).Square());
+        switchBasicRow.Add(new NaiveSwitch(true) { IsEnabled = false });
+        switchBasicRow.Add(new NaiveSwitch(false) { IsEnabled = false });
+        switchShowcase.Add(switchBasicRow);
+
+        WrapPanel switchContentRow = CreateWrapRow();
+        switchContentRow.Add(new NaiveSwitch(true).SetRailText("ON", "OFF"));
+        switchContentRow.Add(
+            new NaiveSwitch(false).Size(NaiveSize.Large).SetRailText("Open", "Close")
         );
-        switchesRow.Add(
-            new ToggleSwitch
-            {
-                IsChecked = true,
-                IsEnabled = false,
-                Content = new TextBlock { Text = "Disabled" },
-            }
+        switchContentRow.Add(
+            new NaiveSwitch(true)
+                .Size(NaiveSize.Large)
+                .SetThumbIcons(NaiveIconKind.Moon, NaiveIconKind.Sun)
         );
-        choiceStack.Add(switchesRow);
+        switchContentRow.Add(
+            new NaiveSwitch(true)
+                .SetRailColors(Color.FromHex("#D03050"), Color.FromHex("#2080F0"))
+                .SetRailText("Hot", "Cool")
+        );
+
+        NaiveSwitch loadingSwitch = new NaiveSwitch(true).Loading(true);
+        NaiveButton toggleLoadingBtn = new NaiveButton("Toggle Loading")
+            .Size(NaiveSize.Small)
+            .Secondary();
+        toggleLoadingBtn.Click += () => loadingSwitch.IsLoading = !loadingSwitch.IsLoading;
+        switchContentRow.Add(loadingSwitch);
+        switchContentRow.Add(toggleLoadingBtn);
+        switchShowcase.Add(switchContentRow);
+
+        switchShowcase.Add(
+            new NaiveText(
+                "Click or hold any NaiveSwitch to experience NaiveUI's elastic rubber-band stretch, 280ms cubic-bezier glide, and cross-fading rail colors/labels."
+            ).SetDepth(NaiveTypographyDepth.Depth3)
+        );
 
         page.Add(
-            new NaiveCard("NumericUpDown, ComboBox, CheckBox, RadioButton & ToggleSwitch").Body(
-                choiceStack
-            )
+            new NaiveCard(
+                "NaiveSwitch (Rubber-Band Animation, Shapes, Labels, Icons & Loading)"
+            ).Body(switchShowcase)
         );
         return page;
     }

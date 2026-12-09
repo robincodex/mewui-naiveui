@@ -4,6 +4,24 @@ All controls live in `MewUI.NaiveUI.Controls`.
 
 ## Data Entry & Form Controls
 
+### `NaiveSwitch`
+
+NaiveUI toggle switch matching `<n-switch>` with VSync rubber-band elastic thumb stretch, 280ms `cubic-bezier(0.4, 0, 0.2, 1)` glide & rail color cross-fade, Small/Medium/Large sizes (`32×18`, `40×22`, `48×26`), pill or square (`Square()`) geometry, checked/unchecked rail text, thumb icons, custom rail colors, and an embedded breathing-arc loading spinner.
+
+```csharp
+var basic = new NaiveSwitch(true); // Small / Medium / Large
+var square = new NaiveSwitch(true).Square();
+var labeled = new NaiveSwitch(true).SetRailText("ON", "OFF");
+var iconSwitch = new NaiveSwitch(true)
+    .Size(NaiveSize.Large)
+    .SetThumbIcons(NaiveIconKind.Moon, NaiveIconKind.Sun);
+var loadingSwitch = new NaiveSwitch(true).Loading(true);
+var customColors = new NaiveSwitch(true)
+    .SetRailColors(Color.FromHex("#D03050"), Color.FromHex("#2080F0"));
+
+basic.CheckedChanged += isOn => { /* react to toggle */ };
+```
+
 ### `NaiveForm` & `NaiveFormItem`
 
 Validates child fields, displays required red `*` indicators and inline error messages, and automatically applies `.NaiveStatus(NaiveStatus.Error)` to hosted `TextBox`, `PasswordBox`, `NumericUpDown`, `ComboBox`, and `MultiLineTextBox` controls.

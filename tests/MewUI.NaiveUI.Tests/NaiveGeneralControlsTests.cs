@@ -167,4 +167,40 @@ public sealed class NaiveGeneralControlsTests
         Assert.Equal(22.0, closeButton.DesiredSize.Width);
         Assert.Equal(22.0, closeButton.DesiredSize.Height);
     }
+
+    /// <summary>
+    /// Ensures <see cref="NaiveSwitch"/> supports NaiveUI sizes, shapes, rail labels, loading guards, and toggling.
+    /// </summary>
+    [Fact]
+    public void NaiveSwitch_MeasuresSizesTogglesAndRespectsLoadingAndDisabled()
+    {
+        NaiveSwitch small = new NaiveSwitch(true).Size(NaiveSize.Small);
+        small.Measure(new Size(200.0, 200.0));
+        Assert.Equal(32.0, small.DesiredSize.Width);
+        Assert.Equal(18.0, small.DesiredSize.Height);
+
+        NaiveSwitch medium = new NaiveSwitch(false).Square().SetRailText("Open", "Close");
+        Assert.False(medium.IsRound);
+        Assert.True(medium.RubberBand);
+        medium.Measure(new Size(200.0, 200.0));
+        Assert.True(medium.DesiredSize.Width > 40.0);
+        Assert.Equal(22.0, medium.DesiredSize.Height);
+
+        bool? observed = null;
+        medium.CheckedChanged += state => observed = state;
+        medium.Toggle();
+        Assert.True(medium.IsChecked);
+        Assert.True(observed);
+
+        // Loading and disabled switches block Toggle().
+        medium.Loading(true);
+        medium.Toggle();
+        Assert.True(medium.IsChecked);
+
+        medium.Loading(false);
+        medium.IsEnabled = false;
+        medium.Toggle();
+        Assert.True(medium.IsChecked);
+        medium.Dispose();
+    }
 }
