@@ -294,6 +294,21 @@ var rules = new NaiveDynamicInput<(bool Enabled, string Name)>()
     .SetItems([(true, "Primary")]);
 ```
 
+### `NaiveDynamicTags`
+
+Full NaiveUI `<n-dynamic-tags>` parity for inline tag creation and removal with dashed `+` trigger switching to a size-matched inline `TextBox` (Enter/blur to add, Escape to cancel), semantic `TagType`, `TagSize` (`Small`/`Medium`/`Large`), `Round`, `Closable`, `Bordered`, `Strong`, custom `TagColor`, `Max`, `AllowDuplicates`, `OnCreate` transform/validation hook, custom `RenderTag` / `RenderTrigger` / `RenderInput` slots (e.g. embedding `NaiveAutoComplete`), `Disabled`, and `NaiveFormItem` validation status.
+
+```csharp
+var dynTags = new NaiveDynamicTags(["MewUI", "NaiveUI"])
+    .SetType(NaiveStatus.Success)
+    .Round()
+    .SetMax(5)
+    .SetInputPlaceholder("New tag")
+    .SetOnCreate(raw => raw.Trim());
+
+dynTags.TagsChanged += tags => { /* IReadOnlyList<string> */ };
+```
+
 ---
 
 ## Data Display Controls

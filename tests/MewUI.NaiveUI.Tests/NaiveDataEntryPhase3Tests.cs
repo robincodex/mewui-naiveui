@@ -226,4 +226,82 @@ public sealed class NaiveDataEntryPhase3Tests
         Assert.True(form.Validate());
         Assert.Equal(NaiveStatus.Default, validated.Status);
     }
+
+    /// <summary>
+    /// Ensures <see cref="NaiveDynamicTags"/> manages tags, respects <see cref="NaiveDynamicTags.Max"/>,
+    /// <see cref="NaiveDynamicTags.AllowDuplicates"/>, <see cref="NaiveDynamicTags.OnCreate"/>, inline editing state,
+    /// disabled state, and <see cref="NaiveForm"/> validation.
+    /// </summary>
+    [Fact]
+    public void NaiveDynamicTags_ManagesTagsConstraintsHooksAndFormValidation()
+    {
+        string? lastAdded = null;
+        string? lastRemoved = null;
+        int lastRemovedIdx = -1;
+
+        NaiveDynamicTags dynamicTags = new NaiveDynamicTags(["Teacher", "Programmer"])
+            .SetType(NaiveStatus.Success)
+            .SetSize(NaiveSize.Small)
+            .Round()
+            .SetMax(3)
+            .SetAllowDuplicates(false)
+            .SetOnCreate(raw => raw.StartsWith('!') ? null : raw.ToUpperInvariant());
+
+        dynamicTags.TagAdded += t => lastAdded = t;
+        dynamicTags.TagRemoved += (t, i) =>
+        {
+            lastRemoved = t;
+            lastRemovedIdx = i;
+        };
+
+        Assert.Equal(["Teacher", "Programmer"], dynamicTags.Tags);
+
+        // Rejected by OnCreate returning null.
+        Assert.False(dynamicTags.AddTag("!blocked"));
+        Assert.Equal(2, dynamicTags.Tags.Count);
+
+        // Transformed by OnCreate and appended.
+        Assert.True(dynamicTags.AddTag("  designer  "));
+        Assert.Equal("DESIGNER", lastAdded);
+        Assert.Equal(3, dynamicTags.Tags.Count);
+
+        // Max = 3 blocks further additions and activating inline input.
+        Assert.False(dynamicTags.AddTag("extra"));
+        dynamicTags.ActivateInput();
+        Assert.False(dynamicTags.IsEditing);
+
+        // Remove by value and verify duplicate prevention.
+        Assert.True(dynamicTags.RemoveTag("DESIGNER"));
+        Assert.Equal("DESIGNER", lastRemoved);
+        Assert.Equal(2, lastRemovedIdx);
+
+        Assert.False(dynamicTags.AddTag("teacher") && dynamicTags.AddTag("TEACHER"));
+        Assert.Equal(3, dynamicTags.Tags.Count);
+
+        // Remove and test ActivateInput / DeactivateInput lifecycle.
+        Assert.True(dynamicTags.RemoveTagAt(0));
+        dynamicTags.ActivateInput();
+        Assert.True(dynamicTags.IsEditing);
+        dynamicTags.DeactivateInput();
+        Assert.False(dynamicTags.IsEditing);
+
+        // Disabled blocks add and remove.
+        dynamicTags.Disabled();
+        Assert.False(dynamicTags.AddTag("ignored"));
+        Assert.False(dynamicTags.RemoveTagAt(0));
+
+        // NaiveFormItem wires validation status onto NaiveDynamicTags.
+        NaiveDynamicTags validated = new();
+        NaiveFormItem formItem = new("Keywords", validated, required: true, validator: () =>
+            validated.Tags.Count > 0 ? null : "Add at least one tag"
+        );
+        NaiveForm form = new NaiveForm().AddItem(formItem);
+
+        Assert.False(form.Validate());
+        Assert.Equal(NaiveStatus.Error, validated.Status);
+
+        Assert.True(validated.AddTag("mewui"));
+        Assert.True(form.Validate());
+        Assert.Equal(NaiveStatus.Default, validated.Status);
+    }
 }

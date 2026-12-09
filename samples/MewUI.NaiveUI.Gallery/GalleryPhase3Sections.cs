@@ -434,6 +434,117 @@ internal static class GalleryPhase3Sections
         dynStack.Add(customDyn);
         page.Add(new NaiveCard("NaiveDynamicInput (Input, Pair & Custom)").Body(dynStack));
 
+        // DynamicTags demos matching NaiveUI web n-dynamic-tags.
+        NaiveText dynTagsReadout = new NaiveText(
+            "Tags (3): Teacher, Programmer, Designer"
+        ).SetDepth(NaiveTypographyDepth.Depth3);
+        NaiveDynamicTags basicDynTags = new NaiveDynamicTags([
+            "Teacher",
+            "Programmer",
+            "Designer",
+        ]).SetInputPlaceholder("New tag");
+        basicDynTags.TagsChanged += tags =>
+            dynTagsReadout.Text = $"Tags ({tags.Count}): {string.Join(", ", tags)}";
+
+        NaiveDynamicTags roundMaxDynTags = new NaiveDynamicTags(["MewUI", "NaiveUI", "NativeAOT"])
+            .SetType(NaiveStatus.Success)
+            .Round()
+            .SetMax(5)
+            .SetInputPlaceholder("Add...");
+
+        NaiveDynamicTags smallDynTags = new NaiveDynamicTags(["Small", "Compact", "22px"])
+            .SetType(NaiveStatus.Info)
+            .SetSize(NaiveSize.Small);
+
+        NaiveDynamicTags largeDynTags = new NaiveDynamicTags(["Large", "34px"])
+            .SetType(NaiveStatus.Primary)
+            .SetSize(NaiveSize.Large);
+
+        NaiveDynamicTags customColorDynTags = new NaiveDynamicTags([
+            "Custom",
+            "Violet",
+            "Theme",
+        ]).SetColor(
+            background: Color.FromHex("#F3E8FF"),
+            text: Color.FromHex("#722ED1"),
+            border: Color.FromHex("#D3ADF7")
+        );
+
+        // Custom #input slot using NaiveAutoComplete + custom #trigger button.
+        string[] tagSuggestions =
+        [
+            "Aprillz.MewUI",
+            "MewUI.NaiveUI",
+            "CSharp",
+            "Direct2D",
+            "NativeAOT",
+            "DarkMode",
+            "VSync",
+        ];
+        NaiveDynamicTags autoCompleteDynTags = new NaiveDynamicTags(["Aprillz.MewUI", "Direct2D"])
+            .SetType(NaiveStatus.Warning)
+            .SetAllowDuplicates(false)
+            .SetRenderTrigger(ctx =>
+            {
+                NaiveButton btn = new NaiveButton("Add Tag")
+                    .SetIcon(NaiveIconKind.Plus)
+                    .Dashed()
+                    .Size(NaiveSize.Small);
+                btn.IsEnabled = !ctx.Disabled;
+                btn.Click += ctx.Activate;
+                return btn;
+            })
+            .SetRenderInput(ctx =>
+            {
+                NaiveAutoComplete ac = new NaiveAutoComplete("Pick tag...")
+                    .SetSize(NaiveSize.Small)
+                    .SetOptionsProvider(query =>
+                        tagSuggestions
+                            .Where(s =>
+                                string.IsNullOrWhiteSpace(query)
+                                || s.Contains(query, StringComparison.OrdinalIgnoreCase)
+                            )
+                            .Select(s => new NaiveAutoCompleteOption(s, s))
+                            .ToList()
+                    );
+                ac.Width = 148.0;
+                ac.OptionSelected += opt => ctx.Submit(opt.Value);
+                ac.InputBlurred += () =>
+                {
+                    if (!string.IsNullOrWhiteSpace(ac.Value))
+                    {
+                        ctx.Submit(ac.Value);
+                    }
+                    else
+                    {
+                        ctx.Deactivate();
+                    }
+                };
+                return ac;
+            });
+
+        NaiveDynamicTags disabledDynTags = new NaiveDynamicTags(["Read-Only", "Locked"]).Disabled();
+
+        StackPanel tagsStack = new() { Orientation = Orientation.Vertical, Spacing = 12.0 };
+        tagsStack.Add(
+            new NaiveText("Basic (Click +, type & press Enter; click × to remove):").SetDepth(
+                NaiveTypographyDepth.Depth3
+            )
+        );
+        tagsStack.Add(basicDynTags);
+        tagsStack.Add(dynTagsReadout);
+        tagsStack.Add(new NaiveDivider("Semantic Type, Round & Max (Max = 5)"));
+        tagsStack.Add(roundMaxDynTags);
+        tagsStack.Add(new NaiveDivider("Sizes (Small & Large) & Custom Color"));
+        tagsStack.Add(smallDynTags);
+        tagsStack.Add(largeDynTags);
+        tagsStack.Add(customColorDynTags);
+        tagsStack.Add(new NaiveDivider("Custom Trigger & AutoComplete Input Slot"));
+        tagsStack.Add(autoCompleteDynTags);
+        tagsStack.Add(new NaiveDivider("Disabled"));
+        tagsStack.Add(disabledDynTags);
+        page.Add(new NaiveCard("NaiveDynamicTags (n-dynamic-tags)").Body(tagsStack));
+
         return page;
     }
 
