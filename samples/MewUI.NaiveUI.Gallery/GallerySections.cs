@@ -1124,6 +1124,252 @@ internal static class GallerySections
 
         page.Add(new NaiveCard("NaiveAutoComplete (n-auto-complete)").Body(acStack));
 
+        // NaiveSelect complete showcase matching n-select.
+        StackPanel selectStack = new() { Orientation = Orientation.Vertical, Spacing = 12.0 };
+        NaiveText selectReadout = new NaiveText(
+            "Select an option above to inspect selected value."
+        ).SetDepth(NaiveTypographyDepth.Depth3);
+
+        WrapPanel selectRow1 = CreateWrapRow();
+        NaiveSelect basicSelect = new NaiveSelect("Select a song...")
+            .Clearable()
+            .SetOptions([
+                new NaiveSelectOption("Drive My Car", "song0"),
+                new NaiveSelectOption("Norwegian Wood", "song1"),
+                new NaiveSelectOption("You Won't See Me (Disabled)", "song2", Disabled: true),
+                new NaiveSelectOption("Nowhere Man", "song3"),
+                new NaiveSelectOption("Michelle", "song4"),
+                new NaiveSelectOption("In My Life", "song5"),
+                new NaiveSelectOption("Run For Your Life", "song6"),
+            ]);
+        basicSelect.Width = 230.0;
+        basicSelect.ValueChanged += (val, opt) =>
+            selectReadout.Text = opt is not null
+                ? $"Selected: {opt.Label} ({val})"
+                : "Selected: (none)";
+
+        NaiveSelect groupedSelect = new NaiveSelect("Grouped Options...")
+            .Clearable()
+            .SetGroupedOptions([
+                new NaiveSelectGroupOption(
+                    "Frontend",
+                    [
+                        new NaiveSelectOption("Aprillz.MewUI", "mewui"),
+                        new NaiveSelectOption("MewUI.NaiveUI", "naiveui"),
+                    ]
+                ),
+                new NaiveSelectGroupOption(
+                    "Runtimes",
+                    [
+                        new NaiveSelectOption(".NET 10", "net10"),
+                        new NaiveSelectOption(".NET 8 LTS", "net8"),
+                        new NaiveSelectOption(".NET Framework (Disabled)", "netfx", Disabled: true),
+                    ]
+                ),
+            ])
+            .SetValue("naiveui");
+        groupedSelect.Width = 230.0;
+
+        selectRow1.Add(basicSelect);
+        selectRow1.Add(groupedSelect);
+
+        WrapPanel selectRow2 = CreateWrapRow();
+        NaiveSelect multiSelect = new NaiveSelect("Multiple tags...")
+            .Multiple()
+            .Clearable()
+            .SetOptions(["Vue 3", "React", "Solid", "MewUI", "Direct2D", "NativeAOT"])
+            .SetValues(["MewUI", "Direct2D"]);
+        multiSelect.Width = 250.0;
+
+        NaiveSelect maxTagSelect = new NaiveSelect("MaxTagCount = 2...")
+            .Multiple()
+            .Clearable()
+            .SetMaxTagCount(2)
+            .SetOptions(["Alpha", "Beta", "Gamma", "Delta", "Epsilon"])
+            .SetValues(["Alpha", "Beta", "Gamma", "Delta"]);
+        maxTagSelect.Width = 230.0;
+
+        NaiveSelect responsiveSelect = new NaiveSelect("Responsive tags...")
+            .Multiple()
+            .ResponsiveMaxTagCount()
+            .Clearable()
+            .SetOptions([
+                "Design System",
+                "NaiveUI Theme",
+                "Dark Mode",
+                "Typography",
+                "Vector Icons",
+            ])
+            .SetValues(["Design System", "NaiveUI Theme", "Dark Mode", "Typography"]);
+        responsiveSelect.Width = 240.0;
+
+        selectRow2.Add(multiSelect);
+        selectRow2.Add(maxTagSelect);
+        selectRow2.Add(responsiveSelect);
+
+        WrapPanel selectRow3 = CreateWrapRow();
+        NaiveSelect filterTagSelect = new NaiveSelect("Filterable + Create Tag...")
+            .Multiple()
+            .Filterable()
+            .Tag()
+            .Clearable()
+            .SetOptions(["C#", "F#", "NativeAOT", "Direct2D"])
+            .SetValues(["C#"]);
+        filterTagSelect.Width = 260.0;
+
+        NaiveSelectOption[] remoteCatalog =
+        [
+            new("Alabama", "al"),
+            new("Alaska", "ak"),
+            new("Arizona", "az"),
+            new("California", "ca"),
+            new("Colorado", "co"),
+            new("Delaware", "de"),
+            new("Florida", "fl"),
+        ];
+        NaiveSelect remoteSelect = new NaiveSelect("Remote search (type state)...")
+            .Filterable()
+            .Remote()
+            .Clearable()
+            .SetOptions(remoteCatalog);
+        remoteSelect.Width = 240.0;
+        remoteSelect.Search += query =>
+        {
+            if (string.IsNullOrWhiteSpace(query))
+            {
+                remoteSelect.SetOptions(remoteCatalog);
+                return;
+            }
+
+            remoteSelect.SetOptions(
+                remoteCatalog.Where(o =>
+                    o.Label.Contains(query, StringComparison.OrdinalIgnoreCase)
+                )
+            );
+        };
+
+        selectRow3.Add(filterTagSelect);
+        selectRow3.Add(remoteSelect);
+
+        NaiveButton slotSelectAllBtn = new NaiveButton("Select All")
+            .Size(NaiveSize.Tiny)
+            .Secondary();
+        NaiveButton slotClearBtn = new NaiveButton("Clear").Size(NaiveSize.Tiny).Quaternary();
+        StackPanel slotActionRow = new() { Orientation = Orientation.Horizontal, Spacing = 8.0 };
+        slotActionRow.Add(slotSelectAllBtn);
+        slotActionRow.Add(slotClearBtn);
+
+        NaiveSelect customSlotSelect = new NaiveSelect(
+            "Custom RenderOption, RenderTag, #header & #action..."
+        )
+            .Multiple()
+            .Clearable()
+            .SetOptions([
+                new NaiveSelectOption("Core", "core", Tag: "Stable"),
+                new NaiveSelectOption("Theme", "theme", Tag: "Light/Dark"),
+                new NaiveSelectOption("Overlay", "overlay", Tag: "VSync"),
+                new NaiveSelectOption("AOT", "aot", Tag: "net10.0"),
+            ])
+            .SetValues(["core", "theme"])
+            .SetHeader(new NaiveText("Quick Select Packages").SetDepth(NaiveTypographyDepth.Depth3))
+            .SetAction(slotActionRow)
+            .SetRenderOption(
+                (opt, selected) =>
+                {
+                    DockPanel row = new() { LastChildFill = true };
+                    if (opt.Tag is string badge)
+                    {
+                        NaiveTag badgeTag = new NaiveTag(
+                            badge,
+                            selected ? NaiveStatus.Success : NaiveStatus.Default
+                        )
+                            .SetSize(NaiveSize.Tiny)
+                            .Round();
+                        DockPanel.SetDock(badgeTag, Dock.Right);
+                        row.Add(badgeTag);
+                    }
+
+                    row.Add(
+                        new TextBlock
+                        {
+                            Text = opt.Label,
+                            VerticalAlignment = VerticalAlignment.Center,
+                            Foreground = selected
+                                ? NaiveTheme.CurrentPalette.Primary
+                                : NaiveTheme.CurrentPalette.Text2,
+                        }
+                    );
+                    return row;
+                }
+            )
+            .SetRenderTag(
+                (opt, handleClose) =>
+                {
+                    NaiveTag tag = new NaiveTag(opt.Label, NaiveStatus.Info)
+                        .SetSize(NaiveSize.Small)
+                        .Closable();
+                    tag.Closed += handleClose;
+                    return tag;
+                }
+            );
+        customSlotSelect.Width = 420.0;
+        slotSelectAllBtn.Click += () =>
+            customSlotSelect.SetValues(["core", "theme", "overlay", "aot"]);
+        slotClearBtn.Click += customSlotSelect.Clear;
+
+        WrapPanel selectVariantsRow = CreateWrapRow();
+        NaiveSelect smallSelect = new NaiveSelect("Small 28px")
+            .SetSize(NaiveSize.Small)
+            .SetShowCheckmark(false)
+            .SetOptions(["One", "Two", "Three"])
+            .SetValue("One");
+        smallSelect.Width = 140.0;
+
+        NaiveSelect warnSelect = new NaiveSelect("Warning")
+            .SetStatus(NaiveStatus.Warning)
+            .SetOptions(["Warning Option"]);
+        warnSelect.Width = 140.0;
+
+        NaiveSelect errSelect = new NaiveSelect("Error")
+            .SetStatus(NaiveStatus.Error)
+            .SetOptions(["Error Option"]);
+        errSelect.Width = 140.0;
+
+        NaiveSelect loadingSelect = new NaiveSelect("Loading...").Loading();
+        loadingSelect.Width = 140.0;
+
+        NaiveSelect disabledSelect = new NaiveSelect("Disabled")
+            .SetOptions(["Locked"])
+            .SetValue("Locked")
+            .Disabled();
+        disabledSelect.Width = 140.0;
+
+        selectVariantsRow.Add(smallSelect);
+        selectVariantsRow.Add(warnSelect);
+        selectVariantsRow.Add(errSelect);
+        selectVariantsRow.Add(loadingSelect);
+        selectVariantsRow.Add(disabledSelect);
+
+        NaiveSelect protocolSelect = new NaiveSelect()
+            .SetOptions(["https://", "http://"])
+            .SetValue("https://");
+        protocolSelect.Width = 104.0;
+        NaiveInput domainGroupInput = new("www.naiveui") { Width = 170.0 };
+        NaiveInputGroup urlSelectGroup = new NaiveInputGroup()
+            .Add(protocolSelect)
+            .Add(domainGroupInput)
+            .Add(new NaiveInputGroupLabel(".com"));
+
+        selectStack.Add(selectRow1);
+        selectStack.Add(selectReadout);
+        selectStack.Add(selectRow2);
+        selectStack.Add(selectRow3);
+        selectStack.Add(customSlotSelect);
+        selectStack.Add(selectVariantsRow);
+        selectStack.Add(urlSelectGroup);
+
+        page.Add(new NaiveCard("NaiveSelect (n-select)").Body(selectStack));
+
         // Numeric, Select, CheckBox, Radio, Switch.
         StackPanel choiceStack = new() { Orientation = Orientation.Vertical, Spacing = 14.0 };
 

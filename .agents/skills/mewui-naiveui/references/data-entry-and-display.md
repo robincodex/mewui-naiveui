@@ -47,6 +47,35 @@ var price = new NaiveInputNumber(1250.50m)
 price.ValueChanged += val => { /* decimal? */ };
 ```
 
+### `NaiveSelect`
+
+NaiveUI selector matching `<n-select>` supporting single/multiple selection (`Value`/`Values`), grouped options (`NaiveSelectGroupOption` or flat `Group`), client-side `Filterable` & custom `Filter` predicate, `Remote` search (`Search` event), dynamic creatable `Tag` mode (`OptionCreated`), numeric & responsive `MaxTagCount`, `FallbackOption` synthesis, custom `RenderLabel` / `RenderOption` / `RenderTag`, `#header` / `#action` / `#empty` slots, `Clearable`, `Loading`, `ShowArrow`, `ShowCheckmark`, `ConsistentMenuWidth`, sizes, validation `Status`, `NaiveFormItem`, `NaiveInputGroup`, and keyboard navigation.
+
+```csharp
+var single = new NaiveSelect("Select a song...")
+    .Clearable()
+    .SetGroupedOptions([
+        new NaiveSelectGroupOption("UI", [
+            new NaiveSelectOption("Aprillz.MewUI", "mewui"),
+            new NaiveSelectOption("MewUI.NaiveUI", "naiveui"),
+            new NaiveSelectOption("Legacy", "legacy", Disabled: true),
+        ]),
+    ])
+    .SetValue("naiveui");
+
+var tags = new NaiveSelect("Pick or type tags...")
+    .Multiple()
+    .Filterable()
+    .Tag()
+    .ResponsiveMaxTagCount()
+    .Clearable()
+    .SetOptions(["C#", "NativeAOT", "Direct2D"])
+    .SetValues(["C#"]);
+
+single.ValueChanged += (value, option) => { /* handle change */ };
+tags.ValuesChanged += (values, options) => { /* handle multi-change */ };
+```
+
 ### `NaiveAutoComplete`
 
 NaiveUI autocomplete input matching `<n-auto-complete>` with static or dynamic (`SetOptionsProvider` / `SetGroupedOptionsProvider`) suggestions, grouped headers (`NaiveAutoCompleteGroupOption`), custom label/row renderers (`SetRenderLabel` / `SetRenderOption`), `Prefix`/`Suffix` slots, `Clearable`, inline `Loading` spinner, `GetShow`, `WithBlurAfterSelect`, `WithClearAfterSelect`, `Placement`, `Status`, `InputSize`, `Round`, `Disabled`, and Up/Down/Enter/Escape keyboard navigation.

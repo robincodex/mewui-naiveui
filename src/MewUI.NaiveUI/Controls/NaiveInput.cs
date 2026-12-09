@@ -1962,10 +1962,10 @@ public class NaiveInputGroupLabel : UserControl
 }
 
 /// <summary>
-/// Joins adjacent <see cref="NaiveInput"/>, <see cref="NaiveInputNumber"/>, <see cref="NaiveInputGroupLabel"/>,
-/// and <see cref="NaiveButton"/> controls horizontally with collapsed 1px inner borders, outer-only corner
-/// rounding, and Z-elevation rendering for hovered, focused, or validation-flagged members, matching NaiveUI
-/// <c>n-input-group</c>.
+/// Joins adjacent <see cref="NaiveInput"/>, <see cref="NaiveInputNumber"/>, <see cref="NaiveSelect"/>,
+/// <see cref="NaiveInputGroupLabel"/>, and <see cref="NaiveButton"/> controls horizontally with collapsed
+/// 1px inner borders, outer-only corner rounding, and Z-elevation rendering for hovered, focused, or
+/// validation-flagged members, matching NaiveUI <c>n-input-group</c>.
 /// </summary>
 public class NaiveInputGroup : UserControl
 {
@@ -2116,6 +2116,9 @@ public class NaiveInputGroup : UserControl
             case NaiveInputNumber number:
                 number.InputSize = size;
                 break;
+            case NaiveSelect select:
+                select.SelectSize = size;
+                break;
             case NaiveInputGroupLabel label:
                 label.LabelSize = size;
                 break;
@@ -2146,6 +2149,9 @@ public class NaiveInputGroup : UserControl
                 break;
             case NaiveInputNumber number:
                 number.SetGroupCornerMask(mask);
+                break;
+            case NaiveSelect select:
+                select.SetGroupCornerMask(mask);
                 break;
             case NaiveInputGroupLabel label:
                 label.SetGroupCornerMask(mask);

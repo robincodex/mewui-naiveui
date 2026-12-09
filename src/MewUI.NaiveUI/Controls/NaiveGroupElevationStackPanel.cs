@@ -64,6 +64,7 @@ internal sealed class NaiveGroupElevationStackPanel : StackPanel
             || ui.IsFocusWithin
             || (child is NaiveInput input && input.IsInputFocused)
             || (child is NaiveInputNumber number && number.IsInputFocused)
+            || (child is NaiveSelect select && select.IsOpen)
             || (child is NaiveButton button && button.IsGroupElevatedActive)
         )
         {
@@ -78,6 +79,7 @@ internal sealed class NaiveGroupElevationStackPanel : StackPanel
         if (
             child is NaiveInput { Status: NaiveStatus.Warning or NaiveStatus.Error }
             || child is NaiveInputNumber { HasElevatedValidationStatus: true }
+            || child is NaiveSelect { Status: NaiveStatus.Warning or NaiveStatus.Error }
         )
         {
             return StatusTier;

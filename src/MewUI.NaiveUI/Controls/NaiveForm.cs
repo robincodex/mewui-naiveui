@@ -275,6 +275,9 @@ public class NaiveFormItem : UserControl
             case NaiveInputNumber naiveInputNumber:
                 naiveInputNumber.Status = targetStatus;
                 break;
+            case NaiveSelect naiveSelect:
+                naiveSelect.Status = targetStatus;
+                break;
         }
     }
 
