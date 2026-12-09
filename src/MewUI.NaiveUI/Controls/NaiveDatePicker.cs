@@ -222,9 +222,9 @@ public class NaiveDatePicker : UserControl
     private string _endPlaceholder = "End date";
 
     /// <summary>
-    /// Backing field for <see cref="Separator"/>.
+    /// Explicit custom range separator text override; when <c>null</c>, renders NaiveUI's right-arrow vector icon.
     /// </summary>
-    private string _separator = "-";
+    private string? _separatorOverride;
 
     /// <summary>
     /// Explicit user format override, or <c>null</c> to resolve automatically per <see cref="PickerType"/>.
@@ -440,14 +440,15 @@ public class NaiveDatePicker : UserControl
     }
 
     /// <summary>
-    /// Gets or sets the separator rendered between start and end values in range modes.
+    /// Gets or sets a custom text separator rendered between start and end values in range modes.
+    /// Defaults to <c>"-"</c> for formatted text and draws a right-arrow icon in the input trigger unless explicitly overridden.
     /// </summary>
     public string Separator
     {
-        get => _separator;
+        get => _separatorOverride ?? "-";
         set
         {
-            _separator = value ?? "-";
+            _separatorOverride = string.IsNullOrEmpty(value) ? null : value;
             InvalidateVisual();
         }
     }
@@ -785,7 +786,7 @@ public class NaiveDatePicker : UserControl
 
             string s = FormatSingleDateTime(_selectedRange.Value.Start);
             string e = FormatSingleDateTime(_selectedRange.Value.End);
-            return $"{s} {_separator} {e}";
+            return $"{s} {Separator} {e}";
         }
 
         return _selectedDateTime.HasValue
@@ -1039,7 +1040,7 @@ public class NaiveDatePicker : UserControl
                 new Rect(textAreaLeft, rect.Y, halfW, rect.Height),
                 valueFg,
                 fontSize: fontSize,
-                horizontalAlignment: TextAlignment.Left,
+                horizontalAlignment: TextAlignment.Center,
                 verticalAlignment: TextAlignment.Center,
                 wrapping: TextWrapping.NoWrap,
                 trimming: TextTrimming.CharacterEllipsis,
@@ -1047,22 +1048,37 @@ public class NaiveDatePicker : UserControl
                 transient: true
             );
 
-            NaiveTextDrawing.Draw(
-                context,
-                factory,
-                dpi,
-                in baseStyle,
-                _separator,
-                new Rect(textAreaLeft + halfW, rect.Y, sepW, rect.Height),
-                palette.Text3,
-                fontSize: fontSize,
-                horizontalAlignment: TextAlignment.Center,
-                verticalAlignment: TextAlignment.Center,
-                wrapping: TextWrapping.NoWrap,
-                trimming: TextTrimming.None,
-                owner: this,
-                transient: true
-            );
+            Color sepColor = enabled ? palette.Text3 : palette.TextDisabled;
+            if (!string.IsNullOrEmpty(_separatorOverride))
+            {
+                NaiveTextDrawing.Draw(
+                    context,
+                    factory,
+                    dpi,
+                    in baseStyle,
+                    _separatorOverride,
+                    new Rect(textAreaLeft + halfW, rect.Y, sepW, rect.Height),
+                    sepColor,
+                    fontSize: fontSize,
+                    horizontalAlignment: TextAlignment.Center,
+                    verticalAlignment: TextAlignment.Center,
+                    wrapping: TextWrapping.NoWrap,
+                    trimming: TextTrimming.None,
+                    owner: this,
+                    transient: true
+                );
+            }
+            else
+            {
+                const double arrowSize = 14.0;
+                Rect arrowRect = new(
+                    textAreaLeft + halfW + (sepW - arrowSize) * 0.5,
+                    rect.Y + (rect.Height - arrowSize) * 0.5,
+                    arrowSize,
+                    arrowSize
+                );
+                NaiveIcons.Draw(context, NaiveIconKind.ArrowRight, arrowRect, sepColor);
+            }
 
             NaiveTextDrawing.Draw(
                 context,
@@ -1073,7 +1089,7 @@ public class NaiveDatePicker : UserControl
                 new Rect(textAreaLeft + halfW + sepW, rect.Y, halfW, rect.Height),
                 valueFg,
                 fontSize: fontSize,
-                horizontalAlignment: TextAlignment.Left,
+                horizontalAlignment: TextAlignment.Center,
                 verticalAlignment: TextAlignment.Center,
                 wrapping: TextWrapping.NoWrap,
                 trimming: TextTrimming.CharacterEllipsis,

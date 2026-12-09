@@ -116,6 +116,11 @@ public enum NaiveIconKind
     ArrowLeft,
 
     /// <summary>
+    /// Rightward arrow icon used in date/time range separators and directional indicators.
+    /// </summary>
+    ArrowRight,
+
+    /// <summary>
     /// Calendar icon used by <c>NaiveDatePicker</c>.
     /// </summary>
     Calendar,
@@ -278,6 +283,11 @@ public static class NaiveIcons
                 "M 19 12 L 5 12 M 12 5 L 5 12 L 12 19",
                 IsFilled: false,
                 DefaultStrokeWidth: 2.0
+            ),
+            NaiveIconKind.ArrowRight => new NaiveIconDefinition(
+                "M 5 12 L 19 12 M 12 5 L 19 12 L 12 19",
+                IsFilled: false,
+                DefaultStrokeWidth: 1.8
             ),
             NaiveIconKind.Calendar => new NaiveIconDefinition(
                 "M 5 5 L 19 5 C 20.1 5 21 5.9 21 7 L 21 19 C 21 20.1 20.1 21 19 21 L 5 21 C 3.9 21 3 20.1 3 19 L 3 7 C 3 5.9 3.9 5 5 5 Z M 3 10 L 21 10 M 8 3 L 8 6 M 16 3 L 16 6",
