@@ -1,0 +1,233 @@
+# General & Navigation Controls
+
+All controls live in `MewUI.NaiveUI.Controls`.
+
+## General Controls
+
+### `NaiveButton`
+
+Derives from `Aprillz.MewUI.Controls.Button` and adds dashed borders, soft secondary fills, leading vector icons, and animated 60fps loading spinners.
+
+```csharp
+// Solid, Secondary, Dashed, Ghost, Quaternary
+var primary   = new NaiveButton("Save").Type(NaiveButtonType.Primary).Size(NaiveSize.Medium);
+var secondary = new NaiveButton("Info").Type(NaiveButtonType.Info).Secondary();
+var dashed    = new NaiveButton("Add Row").Type(NaiveButtonType.Primary).Dashed().SetIcon(NaiveIconKind.Plus);
+var ghost     = new NaiveButton("Ghost").Type(NaiveButtonType.Warning).Ghost();
+var flat      = new NaiveButton("Cancel").Quaternary();
+var circle    = new NaiveButton().Type(NaiveButtonType.Success).SetIcon(NaiveIconKind.Check).Circle();
+
+// Animated spinning loading button
+var saving = new NaiveButton("Saving...").Type(NaiveButtonType.Primary).Loading();
+saving.Click += () => saving.IsLoading = !saving.IsLoading;
+```
+
+### `NaiveIcon` & `NaiveIcons`
+
+Pure `PathGeometry` vector icons with zero external font/image dependencies. Built-in `NaiveIconKind` values:
+`None`, `Info`, `Success`, `Warning`, `Error`, `Close`, `Check`, `ChevronDown`, `ChevronUp`, `ChevronLeft`, `ChevronRight`, `Plus`, `Minus`, `Search`, `User`, `Sun`, `Moon`, `Loading`, `Star`, `ArrowUp`, `ArrowLeft`, `Calendar`, `Clock`, `Upload`, `File`.
+
+```csharp
+// Built-in icon (Loading spins automatically at 60fps)
+var okIcon = new NaiveIcon(NaiveIconKind.Success, 20.0)
+    .SetColor(NaiveTheme.CurrentPalette.Success);
+
+var spinner = new NaiveIcon(NaiveIconKind.Loading, 18.0); // auto-spins
+var customSpin = new NaiveIcon(NaiveIconKind.Sun, 20.0).Spin(true);
+
+// Custom SVG path data (24x24 viewBox by default)
+var customStar = new NaiveIcon()
+    .SetPathData("M 12 2 L 15 9 L 22 9 L 16 14 L 18 21 L 12 17 L 6 21 L 8 14 L 2 9 L 9 9 Z", isFilled: true)
+    .SetSize(22.0)
+    .SetColor(Color.FromHex("#F0A020"));
+```
+
+### `NaiveTag`
+
+```csharp
+var tag = new NaiveTag("Production", NaiveStatus.Success)
+    .SetSize(NaiveSize.Medium) // Small=22px, Medium=28px, Large=34px
+    .Round()
+    .Strong();
+
+// Closable tag
+var closable = new NaiveTag("Removable", NaiveStatus.Error).Closable();
+closable.Closed += () => closable.IsVisible = false;
+
+// Checkable toggle tag
+var filterTag = new NaiveTag("Active").Checkable(isChecked: true);
+filterTag.CheckedChanged += isChecked => { /* filter */ };
+```
+
+### `NaiveCard`
+
+```csharp
+var card = new NaiveCard("Project Summary")
+    .SetSize(NaiveSize.Medium) // Small, Medium, Large
+    .Hoverable()               // Subtle NaiveUI elevation shadow on hover
+    .Closable()
+    .SetHeaderExtra(new NaiveTag("v0.1", NaiveStatus.Info).SetSize(NaiveSize.Small))
+    .Body(new NaiveText("Card body content."))
+    .SetFooter(new NaiveText("Updated just now").SetDepth(NaiveTypographyDepth.Depth3));
+
+card.Closed += () => card.IsVisible = false;
+```
+
+### `NaiveDivider`
+
+```csharp
+var hairline = new NaiveDivider();
+var titled   = new NaiveDivider("Section", NaiveTitlePlacement.Left);
+var dashed   = new NaiveDivider("Optional", NaiveTitlePlacement.Center).Dashed();
+var vertical = new NaiveDivider().Vertical();
+```
+
+### `NaiveAvatar` & `NaiveBadge`
+
+```csharp
+var avatar = new NaiveAvatar("NU")
+    .SetSize(NaiveSize.Large) // Small=28, Medium=34, Large=40; or .SetDiameter(48)
+    .Round()
+    .Colors(Color.FromHex("#18A058"));
+
+// Badge wrapping an avatar or button
+var badgedAvatar = new NaiveBadge(128, avatar).SetMax(99); // displays "99+"
+var dotBadge     = new NaiveBadge(1, new NaiveButton("Inbox").Secondary()).Dot();
+var standalone   = new NaiveBadge(5).SetStatus(NaiveStatus.Success);
+```
+
+### `NaiveCollapse`
+
+```csharp
+var collapse = new NaiveCollapse()
+    .Accordion() // Optional: only one item open at a time
+    .AddItem("p1", "General", new NaiveText("General settings"), isExpanded: true,
+        headerExtra: new NaiveTag("Default", NaiveStatus.Info).SetSize(NaiveSize.Small))
+    .AddItem("p2", "Security", new NaiveText("Security settings"));
+
+collapse.ItemToggled += (key, expanded) => { /* react */ };
+```
+
+### `NaiveText`, `NaiveHeading`, `NaiveGradientText`
+
+```csharp
+var h1 = new NaiveHeading("Dashboard", level: 1);
+var h2 = new NaiveHeading("Metrics", level: 2).PrefixBar(); // vertical emerald accent bar
+
+var muted  = new NaiveText("Caption text").SetDepth(NaiveTypographyDepth.Depth3);
+var status = new NaiveText("Healthy").SetStatus(NaiveStatus.Success).Strong();
+var code   = new NaiveText("NaiveTheme.Apply()").Code();
+
+var grad = new NaiveGradientText("MewUI.NaiveUI", NaiveStatus.Success) { FontSize = 26.0 };
+var customGrad = new NaiveGradientText("Custom").Gradient(Color.FromHex("#18A058"), Color.FromHex("#2080F0"));
+```
+
+### `NaiveDropdown`
+
+```csharp
+var dropdown = new NaiveDropdown(
+    new NaiveButton("Actions").Type(NaiveButtonType.Primary).SetIcon(NaiveIconKind.ChevronDown)
+)
+    .AddOption("edit", "Edit", NaiveIconKind.Info)
+    .AddOption("search", "Find", NaiveIconKind.Search)
+    .AddDivider()
+    .AddOption("delete", "Delete", NaiveIconKind.Close, disabled: true);
+
+dropdown.OptionSelected += opt => NaiveMessage.Info(window, $"Selected: {opt.Key}");
+```
+
+### `NaivePageHeader`
+
+```csharp
+var header = new NaivePageHeader("Release 1.0", "MewUI.NaiveUI")
+    .SetHeader(new NaiveBreadcrumb().AddItem("Home").AddItem("Releases"))
+    .SetAvatar(new NaiveAvatar("NU").Round().Colors(Color.FromHex("#18A058")))
+    .SetExtra(new NaiveButton("Publish").Type(NaiveButtonType.Primary))
+    .SetContent(new NaiveStatistic("Downloads", "12,480"));
+
+header.BackClicked += () => { /* navigate back */ };
+```
+
+---
+
+## Navigation Controls
+
+### `NaiveMenu`
+
+Vertical navigation menu (42px row height) with collapsible submenu groups and a 64px collapsed icon-rail mode.
+
+```csharp
+var menu = new NaiveMenu()
+    .SetOptions([
+        new NaiveMenuOption("home", "Overview", NaiveIconKind.Info),
+        new NaiveMenuOption(
+            "settings",
+            "Settings",
+            NaiveIconKind.User,
+            children: [
+                new NaiveMenuOption("profile", "Profile"),
+                new NaiveMenuOption("billing", "Billing"),
+            ]
+        ),
+    ])
+    .Expand("settings");
+
+menu.SelectedKey = "home";
+menu.Selected += opt => { /* switch page by opt.Key */ };
+
+// Collapse to 64px icon-only rail
+menu.IsCollapsed = true;
+```
+
+### `NaiveTabs`
+
+Supports `NaiveTabType.Line`, `NaiveTabType.Segment`, and `NaiveTabType.Card`, plus closable tabs.
+
+```csharp
+var tabs = new NaiveTabs()
+    .SetType(NaiveTabType.Line) // Line, Segment, Card
+    .Closable(false)
+    .AddTab("t1", "Overview", new NaiveText("Overview content"))
+    .AddTab("t2", "Details", new NaiveText("Details content"))
+    .AddTab("t3", "Locked", null, disabled: true);
+
+tabs.SelectionChanged += (pane, index) => { /* react */ };
+tabs.TabClosed += (pane, index) => { /* react */ };
+```
+
+### `NaiveBreadcrumb`
+
+```csharp
+var breadcrumb = new NaiveBreadcrumb()
+    .SetSeparator("/")
+    .AddItem("Home", NaiveIconKind.User)
+    .AddItem("Components")
+    .AddItem("Breadcrumb");
+
+breadcrumb.ItemClicked += (item, index) => { /* navigate to ancestor */ };
+```
+
+### `NaiveSteps`
+
+```csharp
+var steps = new NaiveSteps()
+    .SetOrientation(Orientation.Horizontal) // or Orientation.Vertical
+    .AddStep("Configure", "Select tokens")
+    .AddStep("Build", "Compile net8.0 + net10.0")
+    .AddStep("Ship", "Publish NuGet")
+    .SetCurrent(2, NaiveStepStatus.Process); // Wait, Process, Finish, Error
+```
+
+### `NaivePagination`
+
+```csharp
+var pager = new NaivePagination(page: 1, pageCount: 20);
+pager.PageChanged += page => { /* reload page */ };
+```
+
+### `NaiveBackTop`
+
+```csharp
+var backTop = new NaiveBackTop(myScrollViewer);
+backTop.Clicked += () => { /* optional notification */ };
+```
