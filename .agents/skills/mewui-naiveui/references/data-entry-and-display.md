@@ -266,17 +266,32 @@ var transfer = new NaiveTransfer()
 transfer.TargetKeysChanged += keys => { /* IReadOnlyCollection<string> */ };
 ```
 
-### `NaiveDynamicInput`
+### `NaiveDynamicInput` & `NaiveDynamicInput<TItem>`
+
+Full NaiveUI `<n-dynamic-input>` parity supporting `Input` and `Pair` (`Key`/`Value`) presets, optional circular up/down sort buttons (`ShowSortButtons`), `MinCount` / `MaxCount`, custom `OnCreateValue` / `OnCreatePair` / `OnRemove` hooks, custom `#action` slots (`RenderAction`), sizes, disabled state, `NaiveFormItem` validation status, and AOT-safe generic `NaiveDynamicInput<TItem>` for arbitrary multi-control row layouts.
 
 ```csharp
-var dynamicInput = new NaiveDynamicInput
-{
-    Placeholder = "Enter tag...",
-    MinCount = 1,
-    MaxCount = 6,
-}.SetValues(["Alpha", "Beta"]);
+// Basic input preset with sorting
+var tags = new NaiveDynamicInput()
+    .SetPlaceholder("Enter tag...")
+    .SetRange(1, 6)
+    .ShowSortButtons()
+    .SetValues(["Alpha", "Beta"]);
+tags.ValuesChanged += values => { /* IReadOnlyList<string> */ };
 
-dynamicInput.ValuesChanged += values => { /* IReadOnlyList<string> */ };
+// Key-Value Pair preset
+var envVars = new NaiveDynamicInput(NaiveDynamicInputPreset.Pair)
+    .SetPairPlaceholders("Key", "Value")
+    .ShowSortButtons()
+    .SetPairs([new NaiveDynamicInputPair("HOST", "localhost")]);
+envVars.PairsChanged += pairs => { /* IReadOnlyList<NaiveDynamicInputPair> */ };
+
+// Generic custom row template (NaiveDynamicInput<TItem>)
+var rules = new NaiveDynamicInput<(bool Enabled, string Name)>()
+    .ShowSortButtons()
+    .SetOnCreate(i => (true, $"Rule #{i + 1}"))
+    .SetRenderItem(ctx => new NaiveText(ctx.Value.Name))
+    .SetItems([(true, "Primary")]);
 ```
 
 ---

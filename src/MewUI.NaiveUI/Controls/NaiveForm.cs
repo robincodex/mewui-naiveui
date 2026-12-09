@@ -263,6 +263,9 @@ public class NaiveFormItem : UserControl
             case NaiveTransfer transfer:
                 transfer.Status = targetStatus;
                 break;
+            case NaiveDynamicInput dynamicInput:
+                dynamicInput.Status = targetStatus;
+                break;
         }
     }
 

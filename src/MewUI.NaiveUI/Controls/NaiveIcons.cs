@@ -106,9 +106,14 @@ public enum NaiveIconKind
     Star,
 
     /// <summary>
-    /// Upward arrow icon used by <c>NaiveBackTop</c>.
+    /// Upward arrow icon used by <c>NaiveBackTop</c> and <c>NaiveDynamicInput</c>.
     /// </summary>
     ArrowUp,
+
+    /// <summary>
+    /// Downward arrow icon used by <c>NaiveDynamicInput</c> sort buttons.
+    /// </summary>
+    ArrowDown,
 
     /// <summary>
     /// Leftward back arrow icon used by <c>NaivePageHeader</c>.
@@ -276,6 +281,11 @@ public static class NaiveIcons
             ),
             NaiveIconKind.ArrowUp => new NaiveIconDefinition(
                 "M 12 19 L 12 5 M 5 12 L 12 5 L 19 12",
+                IsFilled: false,
+                DefaultStrokeWidth: 2.0
+            ),
+            NaiveIconKind.ArrowDown => new NaiveIconDefinition(
+                "M 12 5 L 12 19 M 5 12 L 12 19 L 19 12",
                 IsFilled: false,
                 DefaultStrokeWidth: 2.0
             ),

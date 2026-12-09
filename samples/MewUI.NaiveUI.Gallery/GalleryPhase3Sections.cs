@@ -325,23 +325,114 @@ internal static class GalleryPhase3Sections
         transferStack.Add(smallTransfer);
         page.Add(new NaiveCard("NaiveTransfer (NaiveUI Web Style)").Body(transferStack));
 
-        // DynamicInput demo.
-        NaiveText dynamicReadout = new NaiveText("Entries (2): Alpha, Beta").SetDepth(
+        // DynamicInput demos matching NaiveUI web n-dynamic-input.
+        NaiveText dynamicReadout = new NaiveText("Entries (3): Alpha, Beta, Gamma").SetDepth(
             NaiveTypographyDepth.Depth3
         );
-        NaiveDynamicInput dynamicInput = new NaiveDynamicInput
-        {
-            Placeholder = "Enter tag or environment variable...",
-            MinCount = 1,
-            MaxCount = 6,
-        }.SetValues(["Alpha", "Beta"]);
+        NaiveDynamicInput dynamicInput = new NaiveDynamicInput()
+            .SetPlaceholder("Enter tag or keyword...")
+            .SetRange(1, 6)
+            .ShowSortButtons()
+            .SetValues(["Alpha", "Beta", "Gamma"]);
         dynamicInput.ValuesChanged += vals =>
             dynamicReadout.Text = $"Entries ({vals.Count}): {string.Join(", ", vals)}";
 
-        StackPanel dynStack = new() { Orientation = Orientation.Vertical, Spacing = 10.0 };
+        // Key-Value Pair preset.
+        NaiveText pairReadout = new NaiveText("Pairs (2): HOST=localhost, PORT=8080").SetDepth(
+            NaiveTypographyDepth.Depth3
+        );
+        NaiveDynamicInput pairInput = new NaiveDynamicInput(NaiveDynamicInputPreset.Pair)
+            .SetPairPlaceholders("Env Key", "Env Value")
+            .SetRange(0, 6)
+            .ShowSortButtons()
+            .SetCreateButtonText("Add Variable")
+            .SetPairs([
+                new NaiveDynamicInputPair("HOST", "localhost"),
+                new NaiveDynamicInputPair("PORT", "8080"),
+            ]);
+        pairInput.PairsChanged += pairs =>
+            pairReadout.Text =
+                $"Pairs ({pairs.Count}): {string.Join(", ", pairs.Select(p => $"{p.Key}={p.Value}"))}";
+
+        // Custom typed row template (CheckBox + NumericUpDown + TextBox).
+        NaiveDynamicInput<CustomDynamicRow> customDyn = new NaiveDynamicInput<CustomDynamicRow>()
+            .SetRange(1, 5)
+            .ShowSortButtons()
+            .SetOnCreate(idx => new CustomDynamicRow(true, idx + 1, $"Rule #{idx + 1}"))
+            .SetRenderItem(ctx =>
+            {
+                CustomDynamicRow current = ctx.Value;
+                CheckBox enabledBox = new()
+                {
+                    IsChecked = current.Enabled,
+                    VerticalAlignment = VerticalAlignment.Center,
+                };
+                NumericUpDown weightBox = new NumericUpDown
+                {
+                    Minimum = 0,
+                    Maximum = 100,
+                    Value = current.Weight,
+                    Width = 96.0,
+                    VerticalAlignment = VerticalAlignment.Center,
+                }.NaiveSize(NaiveSize.Medium);
+                TextBox nameBox = new TextBox
+                {
+                    Text = current.Name,
+                    Placeholder = "Rule name...",
+                    HorizontalAlignment = HorizontalAlignment.Stretch,
+                    VerticalAlignment = VerticalAlignment.Center,
+                }.NaiveSize(NaiveSize.Medium);
+
+                enabledBox.CheckedChanged += ch =>
+                {
+                    current = current with { Enabled = ch == true };
+                    ctx.UpdateValue(current);
+                };
+                weightBox.ValueChanged += v =>
+                {
+                    current = current with { Weight = (int)Math.Round(v) };
+                    ctx.UpdateValue(current);
+                };
+                nameBox.TextChanged += t =>
+                {
+                    current = current with { Name = t ?? string.Empty };
+                    ctx.UpdateValue(current);
+                };
+
+                DockPanel rowLayout = new() { LastChildFill = true };
+                StackPanel leftFields = new()
+                {
+                    Orientation = Orientation.Horizontal,
+                    Spacing = 8.0,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Margin = new Thickness(0, 0, 8, 0),
+                };
+                leftFields.Add(enabledBox);
+                leftFields.Add(weightBox);
+                DockPanel.SetDock(leftFields, Dock.Left);
+                rowLayout.Add(leftFields);
+                rowLayout.Add(nameBox);
+                return rowLayout;
+            })
+            .SetItems([
+                new CustomDynamicRow(true, 10, "Primary Cluster"),
+                new CustomDynamicRow(false, 20, "Canary Pool"),
+            ]);
+
+        StackPanel dynStack = new() { Orientation = Orientation.Vertical, Spacing = 12.0 };
+        dynStack.Add(
+            new NaiveText("Basic Input Preset with Sort Buttons (Min=1, Max=6):").SetDepth(
+                NaiveTypographyDepth.Depth3
+            )
+        );
         dynStack.Add(dynamicInput);
         dynStack.Add(dynamicReadout);
-        page.Add(new NaiveCard("NaiveDynamicInput").Body(dynStack));
+        dynStack.Add(new NaiveDivider("Key-Value Pair Preset (preset=\"pair\")"));
+        dynStack.Add(pairInput);
+        dynStack.Add(pairReadout);
+        dynStack.Add(new NaiveDivider("Custom Row Content (NaiveDynamicInput<TItem>)"));
+        dynStack.Add(customDyn);
+        page.Add(new NaiveCard("NaiveDynamicInput (Input, Pair & Custom)").Body(dynStack));
 
         return page;
     }
@@ -461,4 +552,18 @@ internal static class GalleryPhase3Sections
     /// </returns>
     private static WrapPanel CreateWrapRow() =>
         new() { Orientation = Orientation.Horizontal, Spacing = 10.0 };
+
+    /// <summary>
+    /// Strongly typed sample row record demonstrated inside generic <see cref="NaiveDynamicInput{TItem}"/>.
+    /// </summary>
+    /// <param name="Enabled">
+    /// Whether this rule is active.
+    /// </param>
+    /// <param name="Weight">
+    /// Numeric priority weight.
+    /// </param>
+    /// <param name="Name">
+    /// Rule display name.
+    /// </param>
+    private sealed record CustomDynamicRow(bool Enabled, int Weight, string Name);
 }

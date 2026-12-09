@@ -159,4 +159,71 @@ public sealed class NaiveDataEntryPhase3Tests
         dynamicInput.RemoveItemAt(0);
         Assert.Single(dynamicInput.Values);
     }
+
+    /// <summary>
+    /// Ensures <see cref="NaiveDynamicInput"/> supports Pair preset, sorting, OnCreate/OnRemove hooks,
+    /// generic <see cref="NaiveDynamicInput{TItem}"/> custom models, and <see cref="NaiveForm"/> validation.
+    /// </summary>
+    [Fact]
+    public void NaiveDynamicInput_PairPresetSortingGenericAndFormValidation()
+    {
+        // Pair preset with OnCreatePair, sorting, and OnRemove guard.
+        NaiveDynamicInput pairInput = new NaiveDynamicInput(NaiveDynamicInputPreset.Pair)
+            .ShowSortButtons()
+            .SetOnCreatePair(idx => new NaiveDynamicInputPair($"KEY_{idx}", $"VAL_{idx}"))
+            .SetOnRemove(idx => idx != 0)
+            .SetPairs([
+                new NaiveDynamicInputPair("HOST", "localhost"),
+                new NaiveDynamicInputPair("PORT", "8080"),
+            ]);
+
+        Assert.Equal(NaiveDynamicInputPreset.Pair, pairInput.Preset);
+        Assert.Equal(2, pairInput.Pairs.Count);
+
+        pairInput.CreateAt();
+        Assert.Equal(3, pairInput.Pairs.Count);
+        Assert.Equal("KEY_2", pairInput.Pairs[2].Key);
+
+        pairInput.MoveUp(2);
+        Assert.Equal("KEY_2", pairInput.Pairs[1].Key);
+        Assert.Equal("PORT", pairInput.Pairs[2].Key);
+
+        pairInput.MoveDown(0);
+        Assert.Equal("HOST", pairInput.Pairs[1].Key);
+
+        // Guard prevents removing row 0.
+        pairInput.RemoveItemAt(0);
+        Assert.Equal(3, pairInput.Pairs.Count);
+
+        pairInput.RemoveItemAt(2);
+        Assert.Equal(2, pairInput.Pairs.Count);
+
+        // Strongly typed generic NaiveDynamicInput<TItem>.
+        NaiveDynamicInput<int> genericInput = new NaiveDynamicInput<int>()
+            .SetRange(0, 4)
+            .ShowSortButtons()
+            .SetOnCreate(idx => (idx + 1) * 10)
+            .SetItems([10, 20]);
+
+        genericInput.CreateItemAt();
+        Assert.Equal([10, 20, 30], genericInput.Items);
+        genericInput.MoveUp(2);
+        Assert.Equal([10, 30, 20], genericInput.Items);
+        genericInput.RemoveItemAt(1);
+        Assert.Equal([10, 20], genericInput.Items);
+
+        // NaiveFormItem wires validation status onto NaiveDynamicInput.
+        NaiveDynamicInput validated = new();
+        NaiveFormItem formItem = new("Endpoints", validated, required: true, validator: () =>
+            validated.Count > 0 ? null : "Add at least one endpoint"
+        );
+        NaiveForm form = new NaiveForm().AddItem(formItem);
+
+        Assert.False(form.Validate());
+        Assert.Equal(NaiveStatus.Error, validated.Status);
+
+        validated.AddItem("https://api.example.com");
+        Assert.True(form.Validate());
+        Assert.Equal(NaiveStatus.Default, validated.Status);
+    }
 }
