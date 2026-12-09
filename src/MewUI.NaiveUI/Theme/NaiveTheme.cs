@@ -228,7 +228,8 @@ public static class NaiveTheme
         {
             WindowBackground = palette.BodyBackground,
             WindowText = palette.Text2,
-            ControlBackground = palette.InputBackground,
+            // ThemeSeed.ControlBackground must stay fully opaque because MewUI derives popup, list, and menu surfaces from it.
+            ControlBackground = palette.IsDark ? Color.FromHex("#242429") : palette.InputBackground,
             ButtonFace = palette.IsDark ? Color.FromHex("#242429") : palette.CardBackground,
             ButtonDisabledBackground = palette.InputDisabledBackground,
             Error = palette.Error,

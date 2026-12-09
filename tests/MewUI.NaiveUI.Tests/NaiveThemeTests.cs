@@ -96,6 +96,12 @@ public sealed class NaiveThemeTests
         Assert.NotNull(sheet.GetByType(typeof(CheckBox)));
         Assert.NotNull(sheet.GetByType(typeof(RadioButton)));
         Assert.NotNull(sheet.GetByType(typeof(ToggleSwitch)));
+        Assert.NotNull(sheet.GetByType(typeof(ListBox)));
+        Assert.NotNull(sheet.GetByType(typeof(ContextMenu)));
+        Assert.NotNull(sheet.Get(BuiltInStyles.ComboBoxPopup));
+
+        ThemeSeed darkSeed = NaiveTheme.CreateThemeSeed(NaivePalette.Dark);
+        Assert.Equal(255, darkSeed.ControlBackground.A);
 
         Assert.NotNull(sheet.Get(NaiveStyleNames.ButtonPrimary));
         Assert.NotNull(sheet.Get(NaiveStyleNames.ButtonErrorGhost));

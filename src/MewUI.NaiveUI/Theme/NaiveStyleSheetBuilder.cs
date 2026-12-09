@@ -56,9 +56,14 @@ internal static class NaiveStyleSheetBuilder
         sheet.Define<MultiLineTextBox>(CreateInputStyle<MultiLineTextBox>(minHeight: false));
         sheet.Define<PasswordBox>(CreateInputStyle<PasswordBox>(minHeight: true));
 
-        // Numeric up/down and dropdown selector inputs.
+        // Numeric up/down, dropdown selector, and popup list/menu surfaces.
         sheet.Define<NumericUpDown>(CreateInputStyle<NumericUpDown>(minHeight: true));
-        sheet.Define<ComboBox>(CreateInputStyle<ComboBox>(minHeight: true));
+        sheet.Define<ComboBox>(CreateComboBoxStyle());
+        sheet.Define<ListBox>(CreateListBoxStyle(usePopoverSurface: false));
+        sheet.Define<ContextMenu>(CreateContextMenuStyle());
+        sheet.Define(BuiltInStyles.ComboBoxPopup, () =>
+            CreateListBoxStyle(usePopoverSurface: true)
+        );
 
         // Selection and toggle controls.
         sheet.Define<CheckBox>(CreateSelectionControlStyle<CheckBox>());
@@ -524,10 +529,16 @@ internal static class NaiveStyleSheetBuilder
     /// <param name="minHeight">
     /// Whether to apply the standard 34px medium single-line minimum height.
     /// </param>
+    /// <param name="extraSetters">
+    /// Optional control-specific setters appended to the input style.
+    /// </param>
     /// <returns>
     /// A derived <see cref="Style"/> for <typeparamref name="TControl"/>.
     /// </returns>
-    private static Style CreateInputStyle<TControl>(bool minHeight)
+    private static Style CreateInputStyle<TControl>(
+        bool minHeight,
+        IEnumerable<SetterBase>? extraSetters = null
+    )
         where TControl : Control
     {
         List<SetterBase> setters =
@@ -558,6 +569,11 @@ internal static class NaiveStyleSheetBuilder
                     NaiveTheme.Metrics.HeightMedium
                 )
             );
+        }
+
+        if (extraSetters is not null)
+        {
+            setters.AddRange(extraSetters);
         }
 
         return Style.DeriveFromDefault<TControl>(
@@ -602,6 +618,84 @@ internal static class NaiveStyleSheetBuilder
             transitions: CreateColorTransitions()
         );
     }
+
+    /// <summary>
+    /// Creates a NaiveUI-styled <see cref="ComboBox"/> style with clean non-zebra dropdown behavior.
+    /// </summary>
+    /// <returns>
+    /// A derived <see cref="Style"/> targeting <see cref="ComboBox"/>.
+    /// </returns>
+    private static Style CreateComboBoxStyle() =>
+        CreateInputStyle<ComboBox>(
+            minHeight: true,
+            extraSetters: [Setter.Create(ComboBox.ZebraStripingProperty, _ => false)]
+        );
+
+    /// <summary>
+    /// Creates an opaque NaiveUI style for <see cref="ListBox"/> and <see cref="ComboBox"/> dropdown popups.
+    /// </summary>
+    /// <param name="usePopoverSurface">
+    /// <c>true</c> to use <see cref="NaivePalette.PopoverBackground"/> for floating dropdown popups;
+    /// <c>false</c> to use <see cref="NaivePalette.CardBackground"/> for inline list boxes.
+    /// </param>
+    /// <returns>
+    /// A derived <see cref="Style"/> targeting <see cref="ListBox"/>.
+    /// </returns>
+    private static Style CreateListBoxStyle(bool usePopoverSurface) =>
+        Style.DeriveFromDefault<ListBox>(
+            setters:
+            [
+                Setter.Create(Control.BackgroundProperty, theme =>
+                    usePopoverSurface
+                        ? NaiveTheme.ResolvePalette(theme).PopoverBackground
+                        : NaiveTheme.ResolvePalette(theme).CardBackground
+                ),
+                Setter.Create(Control.BorderBrushProperty, theme =>
+                    NaiveTheme.ResolvePalette(theme).Border
+                ),
+                Setter.Create(TextElement.ForegroundProperty, theme =>
+                    NaiveTheme.ResolvePalette(theme).Text2
+                ),
+                Setter.Create(Control.BorderThicknessProperty, _ =>
+                    NaiveTheme.Metrics.BorderThickness
+                ),
+                Setter.Create(Control.CornerRadiusProperty, _ => NaiveTheme.Metrics.BorderRadius),
+                Setter.Create(TextElement.FontSizeProperty, _ => NaiveTheme.Metrics.FontSizeMedium),
+                Setter.Create(ListBox.ZebraStripingProperty, _ => false),
+                Setter.Create(Control.PaddingProperty, _ => new Thickness(4)),
+            ],
+            triggers: null,
+            transitions: null
+        );
+
+    /// <summary>
+    /// Creates an opaque NaiveUI style for built-in <see cref="ContextMenu"/> popups.
+    /// </summary>
+    /// <returns>
+    /// A derived <see cref="Style"/> targeting <see cref="ContextMenu"/>.
+    /// </returns>
+    private static Style CreateContextMenuStyle() =>
+        Style.DeriveFromDefault<ContextMenu>(
+            setters:
+            [
+                Setter.Create(Control.BackgroundProperty, theme =>
+                    NaiveTheme.ResolvePalette(theme).PopoverBackground
+                ),
+                Setter.Create(Control.BorderBrushProperty, theme =>
+                    NaiveTheme.ResolvePalette(theme).Border
+                ),
+                Setter.Create(TextElement.ForegroundProperty, theme =>
+                    NaiveTheme.ResolvePalette(theme).Text2
+                ),
+                Setter.Create(Control.BorderThicknessProperty, _ =>
+                    NaiveTheme.Metrics.BorderThickness
+                ),
+                Setter.Create(Control.CornerRadiusProperty, _ => NaiveTheme.Metrics.BorderRadius),
+                Setter.Create(TextElement.FontSizeProperty, _ => NaiveTheme.Metrics.FontSizeMedium),
+            ],
+            triggers: null,
+            transitions: null
+        );
 
     /// <summary>
     /// Creates a validation-status style for warning or error input borders.
