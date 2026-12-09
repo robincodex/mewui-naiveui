@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFrameworks>net8.0;net10.0</TargetFrameworks>
+    <RootNamespace>MewUI.NaiveUI</RootNamespace>
+    <AssemblyName>MewUI.NaiveUI</AssemblyName>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <IsAotCompatible>true</IsAotCompatible>
+    <IsTrimmable>true</IsTrimmable>
+    <PackageId>MewUI.NaiveUI</PackageId>
+    <Description>NaiveUI design system theme pack and extended controls for Aprillz.MewUI.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Aprillz.MewUI.Core" />
+  </ItemGroup>
+</Project>

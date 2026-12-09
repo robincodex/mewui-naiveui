@@ -1,0 +1,26 @@
+# Build outputs
+bin/
+obj/
+artifacts/
+TestResults/
+*.binlog
+
+# IDE and editor files
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+*.sln.docstates
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Design binaries (structured JSON snapshots in design/ are tracked instead)
+*.sketch

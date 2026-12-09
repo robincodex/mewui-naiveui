@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/MewUI.NaiveUI/MewUI.NaiveUI.csproj" />
+  </Folder>
+  <Folder Name="/samples/">
+    <Project Path="samples/MewUI.NaiveUI.Gallery/MewUI.NaiveUI.Gallery.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/MewUI.NaiveUI.Tests/MewUI.NaiveUI.Tests.csproj" />
+  </Folder>
+</Solution>
