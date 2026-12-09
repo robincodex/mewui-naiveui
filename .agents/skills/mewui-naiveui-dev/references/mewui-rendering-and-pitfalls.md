@@ -99,7 +99,7 @@ Distilled root-cause findings verified directly against `Aprillz.MewUI` `0.22.1`
 - **Minor MewUI API Gotchas**:
   - `TextBlock` has `Margin` (not `Padding`).
   - `TextChanged` is declared on `TextBase` (use `<see cref="TextBase.TextChanged"/>` in XML docs to avoid `CS1574`).
-  - Always wire new form-entry controls (`NaiveAutoComplete`, `NaiveCascader`, `NaiveDatePicker`, `NaiveTimePicker`) into `NaiveFormItem.SetValidationError` so `NaiveForm.Validate()` automatically toggles error borders.
+  - Always wire new form-entry controls (`NaiveAutoComplete`, `NaiveCascader`, `NaiveDatePicker`, `NaiveTimePicker`, `NaiveTransfer`, `NaiveDynamicInput`, `NaiveDynamicTags`) into `NaiveFormItem.SetValidationError` so `NaiveForm.Validate()` automatically toggles error borders.
   - Marshal async remote callbacks (`NaiveCascader.OnLoad`) back to `Application.Current.Dispatcher.BeginInvoke` when `Application.IsRunning`, falling back synchronously in headless unit tests.
 
 ## 10. Overlay Button Detach Crashes, Sticky Picker Columns & Initial Scroll Sync
@@ -114,3 +114,35 @@ Distilled root-cause findings verified directly against `Aprillz.MewUI` `0.22.1`
 - **Date Range & Week Calendar Conventions (`NaiveDatePicker.cs`)**:
   - Range triggers (`DateRange` / `DateTimeRange`) render `NaiveIconKind.ArrowRight` (`→`) by default with horizontally centered Start/End halves (`TextAlignment.Center`), falling back to custom text only when `Separator` is explicitly overridden.
   - `Week` pickers use Monday-first column headers (`Mo..Su`, `leadingDays = ((int)DayOfWeek + 6) % 7`) so each ISO-8601 week highlights as a single unbroken horizontal row.
+
+## 11. Nested Overlays, Premature Blur Detach & The `FindVisualRoot()` Trap
+
+- **Symptom 1 (Crash Selecting an Option in `NaiveAutoComplete` Hosted Inside `NaiveDynamicTags`)**: Clicking a dropdown item in `NaiveAutoComplete` when its parent unmounts it on `InputBlurred` crashed with `InvalidOperationException: The visual is not connected to a window` inside `NaiveAutoCompleteMenuList.OnMouseDown` at `e.GetPosition(this)`.
+  - **Root Cause**: `WindowInputRouter.MouseButton` clears focus from the trigger `TextBox` *before* dispatching `RaiseMouseDown` to the clicked overlay menu item. Firing `InputBlurred?.Invoke()` synchronously in `HandleInputLostFocus()` let the parent (`NaiveDynamicTags`) unmount `NaiveAutoComplete` and detach its overlay *mid-click*, right before `OnMouseDown` ran.
+  - **Proven Fix** (`NaiveAutoComplete.cs`): Whenever `_activePopup is not null`, defer **both** `Close()` and `InputBlurred?.Invoke()` via `Dispatcher.BeginInvoke` (checking `_selectingFromPopup || _isInputFocused || !_isAttached`), so the in-flight overlay `OnMouseDown` -> `SelectOption` -> `OptionSelected` completes first.
+- **Symptom 2 (`FindVisualRoot() is not Window` Silently Swallows All Overlay Clicks)**:
+  - **Root Cause**: Elements hosted inside `Window.OverlayLayer` have `OverlayLayer` (not `Window`) as their `FindVisualRoot()`. Guarding `OnMouseDown` with `FindVisualRoot() is not Window` silently aborts every click inside an overlay!
+  - **Proven Fix**: Always guard overlay pointer handlers with `NaiveOverlayAnchorHelper.FindWindow(this) is null` (which walks `Parent ?? LogicalParent` to the hosting `Window`).
+- **Symptom 3 (Newly Mounted Inline `NaiveAutoComplete` Anchors Popup at `(0, 0)`)**:
+  - **Root Cause**: Calling `autoComplete.FocusInput()` immediately after `_wrapPanel.Add(editor)` opens the dropdown while `editor.Bounds` is still `(0, 0, 0, 0)`.
+  - **Proven Fix** (`NaiveDynamicTags.cs`): Call `NaiveOverlayAnchorHelper.FindWindow(this)?.PerformLayout()` immediately after adding the inline editor and *before* calling `Focus()` / `FocusInput()`.
+- **Nested Popup Composition (`NaiveDatePicker` + Embedded `NaiveTimePicker`)**:
+  - Embedding a real `NaiveTimePicker` inside `NaiveDatePickerCompositePanel`'s top Date+Time header bar works seamlessly in `Window.OverlayLayer` because the child time overlay pushes on top of the calendar overlay; dismissing or confirming the time popup leaves the calendar open underneath.
+  - Always expose `CloseNestedPopups()` on composite panels and call it in the parent's `Close()` and `OnDispose()`, and use `Padding = new Thickness(1)` on popup/inline surfaces so flush 1px dividers meet the outer border cleanly without overpainting it.
+
+## 12. `UserControl` Hit-Testing, Vertical `NaiveDivider` & `NumericUpDown` Gotchas
+
+- **Interactive `UserControl` Without `Content` Drops Clicks**:
+  - **Symptom**: Clicking default text rows in `NaiveTransferRow : UserControl` (where `Content == null` and `Background` is transparent, drawing stateless text via `NaiveTextDrawing`) hit-tested straight through to the parent `StackPanel`.
+  - **Proven Fix**: Override `OnHitTest(Point point)` on interactive `UserControl`s that paint directly without child content: return `null` outside `Bounds`, else `_hasCustomLabel ? (base.OnHitTest(point) ?? this) : this`.
+- **Vertical `NaiveDivider` Renders Only ~20px Tall in Split Panels**:
+  - **Root Cause**: `NaiveDivider` initializes `VerticalAlignment = VerticalAlignment.Center` for horizontal flow. Inside a custom split panel (`NaiveTransferSplitPanel`), arranging it into full height centers a tiny ~16–20px line unless stretched.
+  - **Proven Fix**: Explicitly set `VerticalAlignment = VerticalAlignment.Stretch` and `Width = 1.0` on vertical structural `NaiveDivider`s.
+- **`NumericUpDown` Object Initializer Clamping**:
+  - Assigning `Value = 10` *before* `Minimum = 0, Maximum = 100` in a C# object initializer clamps `Value` to MewUI's default range before `Maximum` is applied. Always set `Minimum` and `Maximum` *before* `Value`.
+
+## 13. Modern NaiveUI Web Component Conventions (`Transfer`, `DynamicInput`, `DynamicTags`)
+
+- **Modern `<n-transfer>` (`NaiveTransfer.cs`)**: Unified rounded split container (`50% | 1px | 50%`) without middle arrow buttons — Source checkboxes immediately toggle items into/out of Target, Target rows render trailing `×` close buttons (sampling `e.GetPosition(this)` before callback removal!), header bars use opaque subtle tints (`#FAFAFC` Light / `#222226` Dark) with `Select all`/`Unselect all` and `Clear`, and toggling updates Source `NaiveTransferRow.IsChecked` **in place** without clearing `_sourceListStack` so scroll position is preserved.
+- **Joined `<n-dynamic-input>` Actions (`NaiveDynamicInput.cs`)**: Place row action buttons (`-`, `+`, optional `↑`, `↓`) inside a `NaiveButtonGroup` with `.Circle()` buttons so outer ends form a seamless pill-rounded group with `-1px` shared inner hairlines rather than detached circles.
+- **Equal-Height `<n-dynamic-tags>` Sizing (`NaiveDynamicTags.cs`)**: Map `NaiveTag` size tiers (`Small` 22px / `Medium` 28px / `Large` 34px) to `NaiveButton`/`TextBox` size tiers (`Tiny` / `Small` / `Medium`) so tags, dashed `+` trigger, and active inline `TextBox` align to the exact same pixel height with zero line jump.
