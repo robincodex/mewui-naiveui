@@ -114,6 +114,26 @@ public enum NaiveIconKind
     /// Leftward back arrow icon used by <c>NaivePageHeader</c>.
     /// </summary>
     ArrowLeft,
+
+    /// <summary>
+    /// Calendar icon used by <c>NaiveDatePicker</c>.
+    /// </summary>
+    Calendar,
+
+    /// <summary>
+    /// Clock icon used by <c>NaiveTimePicker</c>.
+    /// </summary>
+    Clock,
+
+    /// <summary>
+    /// Cloud/tray upload icon used by <c>NaiveUpload</c>.
+    /// </summary>
+    Upload,
+
+    /// <summary>
+    /// Document file icon used in upload lists.
+    /// </summary>
+    File,
 }
 
 /// <summary>
@@ -258,6 +278,26 @@ public static class NaiveIcons
                 "M 19 12 L 5 12 M 12 5 L 5 12 L 12 19",
                 IsFilled: false,
                 DefaultStrokeWidth: 2.0
+            ),
+            NaiveIconKind.Calendar => new NaiveIconDefinition(
+                "M 5 5 L 19 5 C 20.1 5 21 5.9 21 7 L 21 19 C 21 20.1 20.1 21 19 21 L 5 21 C 3.9 21 3 20.1 3 19 L 3 7 C 3 5.9 3.9 5 5 5 Z M 3 10 L 21 10 M 8 3 L 8 6 M 16 3 L 16 6",
+                IsFilled: false,
+                DefaultStrokeWidth: 1.8
+            ),
+            NaiveIconKind.Clock => new NaiveIconDefinition(
+                "M 12 3 C 7.03 3 3 7.03 3 12 C 3 16.97 7.03 21 12 21 C 16.97 21 21 16.97 21 12 C 21 7.03 16.97 3 12 3 Z M 12 7 L 12 12 L 15.5 14",
+                IsFilled: false,
+                DefaultStrokeWidth: 1.8
+            ),
+            NaiveIconKind.Upload => new NaiveIconDefinition(
+                "M 12 16 L 12 4 M 7 9 L 12 4 L 17 9 M 4 17 L 4 19 C 4 20.1 4.9 21 6 21 L 18 21 C 19.1 21 20 20.1 20 19 L 20 17",
+                IsFilled: false,
+                DefaultStrokeWidth: 1.8
+            ),
+            NaiveIconKind.File => new NaiveIconDefinition(
+                "M 6 3 L 14 3 L 19 8 L 19 20 C 19 20.6 18.6 21 18 21 L 6 21 C 5.4 21 5 20.6 5 20 L 5 4 C 5 3.4 5.4 3 6 3 Z M 14 3 L 14 8 L 19 8",
+                IsFilled: false,
+                DefaultStrokeWidth: 1.8
             ),
             _ => new NaiveIconDefinition(string.Empty),
         };
