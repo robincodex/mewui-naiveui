@@ -1,4 +1,5 @@
 using Aprillz.MewUI;
+using Aprillz.MewUI.Animation;
 using Aprillz.MewUI.Controls;
 using Aprillz.MewUI.Rendering;
 
@@ -112,6 +113,41 @@ internal sealed class NaiveMessageToast : UserControl
     private readonly bool _isLoading;
 
     /// <summary>
+    /// NaiveUI enter easing curve matching CSS <c>cubic-bezier(0, 0, 0.2, 1)</c>.
+    /// </summary>
+    private static readonly Func<double, double> EnterEasing = Easing.CubicBezier(
+        0.0,
+        0.0,
+        0.2,
+        1.0
+    );
+
+    /// <summary>
+    /// NaiveUI leave easing curve matching CSS <c>cubic-bezier(0.4, 0, 1, 1)</c>.
+    /// </summary>
+    private static readonly Func<double, double> LeaveEasing = Easing.CubicBezier(
+        0.4,
+        0.0,
+        1.0,
+        1.0
+    );
+
+    /// <summary>
+    /// Active VSync animation clock driving enter/leave fade and vertical slide offsets.
+    /// </summary>
+    private AnimationClock? _animationClock;
+
+    /// <summary>
+    /// Current animation visibility progress in <c>[0, 1]</c>.
+    /// </summary>
+    private double _progress = 1.0;
+
+    /// <summary>
+    /// Tracks whether the leave animation is already running.
+    /// </summary>
+    private bool _isLeaving;
+
+    /// <summary>
     /// Initializes a new instance of the <see cref="NaiveMessageToast"/> class.
     /// </summary>
     /// <param name="options">
@@ -170,6 +206,119 @@ internal sealed class NaiveMessageToast : UserControl
 
         Content = row;
         ApplyThemeVisuals(Theme);
+    }
+
+    /// <summary>
+    /// Plays the NaiveUI top-edge slide-down and fade-in transition for this toast.
+    /// </summary>
+    internal void AnimateIn()
+    {
+        StopAnimation();
+        if (!Application.IsRunning)
+        {
+            _progress = 1.0;
+            Opacity = 1.0;
+            Margin = new Thickness(0);
+            return;
+        }
+
+        _progress = 0.0;
+        ApplyVisualProgress(0.0, -24.0);
+
+        AnimationClock clock = new(TimeSpan.FromMilliseconds(240), EnterEasing)
+        {
+            TickCallback = p =>
+            {
+                _progress = Math.Clamp(p, 0.0, 1.0);
+                ApplyVisualProgress(_progress, -24.0 * (1.0 - _progress));
+            },
+            CompletedCallback = () =>
+            {
+                _progress = 1.0;
+                _animationClock = null;
+                ApplyVisualProgress(1.0, 0.0);
+            },
+        };
+        _animationClock = clock;
+        clock.Start();
+    }
+
+    /// <summary>
+    /// Plays the NaiveUI upward retract and fade-out transition, invoking <paramref name="onCompleted"/> when done.
+    /// </summary>
+    /// <param name="onCompleted">
+    /// Callback invoked once the toast is completely hidden.
+    /// </param>
+    internal void AnimateOut(Action onCompleted)
+    {
+        if (_isLeaving)
+        {
+            return;
+        }
+
+        _isLeaving = true;
+        StopAnimation();
+
+        if (!Application.IsRunning)
+        {
+            _progress = 0.0;
+            onCompleted();
+            return;
+        }
+
+        double startProgress = _progress;
+        AnimationClock clock = new(TimeSpan.FromMilliseconds(180), LeaveEasing)
+        {
+            TickCallback = p =>
+            {
+                _progress = Math.Clamp(startProgress * (1.0 - p), 0.0, 1.0);
+                ApplyVisualProgress(_progress, -18.0 * p);
+            },
+            CompletedCallback = () =>
+            {
+                _progress = 0.0;
+                _animationClock = null;
+                onCompleted();
+            },
+        };
+        _animationClock = clock;
+        clock.Start();
+    }
+
+    /// <summary>
+    /// Stops any active enter/leave animation clock on disposal.
+    /// </summary>
+    protected override void OnDispose()
+    {
+        StopAnimation();
+        base.OnDispose();
+    }
+
+    /// <summary>
+    /// Applies opacity and zero-sum vertical margin offset so sibling toasts do not jitter during slide transitions.
+    /// </summary>
+    /// <param name="opacity">
+    /// Target toast opacity in <c>[0, 1]</c>.
+    /// </param>
+    /// <param name="offsetY">
+    /// Vertical pixel translation in DIPs.
+    /// </param>
+    private void ApplyVisualProgress(double opacity, double offsetY)
+    {
+        Opacity = opacity;
+        Margin = new Thickness(0.0, offsetY, 0.0, -offsetY);
+    }
+
+    /// <summary>
+    /// Stops and releases the active <see cref="AnimationClock"/> if running.
+    /// </summary>
+    private void StopAnimation()
+    {
+        if (_animationClock is not null)
+        {
+            _animationClock.Stop();
+            _animationClock = null;
+        }
     }
 
     /// <summary>
@@ -253,6 +402,7 @@ public sealed class NaiveMessageService : IOverlayService
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Top,
             Margin = new Thickness(16, 18, 16, 0),
+            ClipToBounds = false,
         };
     }
 
@@ -291,6 +441,7 @@ public sealed class NaiveMessageService : IOverlayService
 
         toast = new NaiveMessageToast(options, handle.Close);
         _container.Add(toast);
+        toast.AnimateIn();
 
         DispatcherTimer? timer = null;
         if (options.DurationMs > 0 && Application.IsRunning)
@@ -329,12 +480,28 @@ public sealed class NaiveMessageService : IOverlayService
             timer?.Dispose();
         }
 
-        _container.Remove(toast);
-
-        // Detach the container from OverlayLayer once empty to avoid unnecessary layout overhead.
-        if (_activeTimers.Count == 0 && _overlayLayer.Contains(_container))
+        void Detach()
         {
-            _overlayLayer.Remove(_container);
+            _container.Remove(toast);
+
+            // Detach the container from OverlayLayer once empty to avoid unnecessary layout overhead.
+            if (
+                _container.Count == 0
+                && _activeTimers.Count == 0
+                && _overlayLayer.Contains(_container)
+            )
+            {
+                _overlayLayer.Remove(_container);
+            }
+        }
+
+        if (Application.IsRunning)
+        {
+            toast.AnimateOut(Detach);
+        }
+        else
+        {
+            Detach();
         }
     }
 }

@@ -1,4 +1,5 @@
 using Aprillz.MewUI;
+using Aprillz.MewUI.Animation;
 using Aprillz.MewUI.Controls;
 using Aprillz.MewUI.Rendering;
 
@@ -123,6 +124,46 @@ internal sealed class NaiveNotificationCard : UserControl
     private readonly NaiveStatus _status;
 
     /// <summary>
+    /// Whether the notification is anchored on the left window edge (slides from left instead of right).
+    /// </summary>
+    private readonly bool _isLeftEdge;
+
+    /// <summary>
+    /// NaiveUI enter easing curve matching CSS <c>cubic-bezier(0, 0, 0.2, 1)</c>.
+    /// </summary>
+    private static readonly Func<double, double> EnterEasing = Easing.CubicBezier(
+        0.0,
+        0.0,
+        0.2,
+        1.0
+    );
+
+    /// <summary>
+    /// NaiveUI leave easing curve matching CSS <c>cubic-bezier(0.4, 0, 1, 1)</c>.
+    /// </summary>
+    private static readonly Func<double, double> LeaveEasing = Easing.CubicBezier(
+        0.4,
+        0.0,
+        1.0,
+        1.0
+    );
+
+    /// <summary>
+    /// Active VSync animation clock driving edge slide-in and slide-out transitions.
+    /// </summary>
+    private AnimationClock? _animationClock;
+
+    /// <summary>
+    /// Current animation visibility progress in <c>[0, 1]</c>.
+    /// </summary>
+    private double _progress = 1.0;
+
+    /// <summary>
+    /// Indicates whether a leave animation is already active.
+    /// </summary>
+    private bool _isLeaving;
+
+    /// <summary>
     /// Initializes a new instance of the <see cref="NaiveNotificationCard"/> class.
     /// </summary>
     /// <param name="options">
@@ -134,6 +175,10 @@ internal sealed class NaiveNotificationCard : UserControl
     internal NaiveNotificationCard(NaiveNotificationOptions options, Action onClose)
     {
         _status = options.Status;
+        _isLeftEdge =
+            options.Placement
+                is NaiveNotificationPlacement.TopLeft
+                    or NaiveNotificationPlacement.BottomLeft;
         Width = 365.0;
         Padding = new Thickness(18, 16, 18, 16);
 
@@ -201,6 +246,121 @@ internal sealed class NaiveNotificationCard : UserControl
         root.Add(bodyStack);
         Content = root;
         ApplyThemeVisuals(Theme);
+    }
+
+    /// <summary>
+    /// Plays the NaiveUI edge slide-in and fade-in transition from the anchored left or right window edge.
+    /// </summary>
+    internal void AnimateIn()
+    {
+        StopAnimation();
+        if (!Application.IsRunning)
+        {
+            _progress = 1.0;
+            Opacity = 1.0;
+            Margin = new Thickness(0);
+            return;
+        }
+
+        double slideSpan = _isLeftEdge ? -385.0 : 385.0;
+        _progress = 0.0;
+        ApplyVisualProgress(0.0, slideSpan);
+
+        AnimationClock clock = new(TimeSpan.FromMilliseconds(280), EnterEasing)
+        {
+            TickCallback = p =>
+            {
+                _progress = Math.Clamp(p, 0.0, 1.0);
+                ApplyVisualProgress(_progress, slideSpan * (1.0 - _progress));
+            },
+            CompletedCallback = () =>
+            {
+                _progress = 1.0;
+                _animationClock = null;
+                ApplyVisualProgress(1.0, 0.0);
+            },
+        };
+        _animationClock = clock;
+        clock.Start();
+    }
+
+    /// <summary>
+    /// Plays the NaiveUI edge slide-out and fade-out transition, invoking <paramref name="onCompleted"/> once hidden.
+    /// </summary>
+    /// <param name="onCompleted">
+    /// Callback invoked after the card slides completely off-edge.
+    /// </param>
+    internal void AnimateOut(Action onCompleted)
+    {
+        if (_isLeaving)
+        {
+            return;
+        }
+
+        _isLeaving = true;
+        StopAnimation();
+
+        if (!Application.IsRunning)
+        {
+            _progress = 0.0;
+            onCompleted();
+            return;
+        }
+
+        double slideSpan = _isLeftEdge ? -385.0 : 385.0;
+        double startProgress = _progress;
+        AnimationClock clock = new(TimeSpan.FromMilliseconds(220), LeaveEasing)
+        {
+            TickCallback = p =>
+            {
+                _progress = Math.Clamp(startProgress * (1.0 - p), 0.0, 1.0);
+                ApplyVisualProgress(_progress, slideSpan * (1.0 - _progress));
+            },
+            CompletedCallback = () =>
+            {
+                _progress = 0.0;
+                _animationClock = null;
+                onCompleted();
+            },
+        };
+        _animationClock = clock;
+        clock.Start();
+    }
+
+    /// <summary>
+    /// Stops any active notification transition clock on disposal.
+    /// </summary>
+    protected override void OnDispose()
+    {
+        StopAnimation();
+        base.OnDispose();
+    }
+
+    /// <summary>
+    /// Applies opacity and zero-sum horizontal margin offset so sibling cards remain anchored during slide transitions.
+    /// </summary>
+    /// <param name="opacity">
+    /// Card opacity in <c>[0, 1]</c>.
+    /// </param>
+    /// <param name="offsetX">
+    /// Horizontal slide offset in DIPs.
+    /// </param>
+    private void ApplyVisualProgress(double opacity, double offsetX)
+    {
+        Opacity = opacity;
+        Margin = new Thickness(offsetX, 0.0, -offsetX, 0.0);
+    }
+
+    /// <summary>
+    /// Stops and clears the active <see cref="AnimationClock"/> if running.
+    /// </summary>
+    private void StopAnimation()
+    {
+        if (_animationClock is not null)
+        {
+            _animationClock.Stop();
+            _animationClock = null;
+        }
     }
 
     /// <summary>
@@ -330,6 +490,7 @@ public sealed class NaiveNotificationService : IOverlayService
 
         card = new NaiveNotificationCard(options, handle.Close);
         stack.Add(card);
+        card.AnimateIn();
 
         DispatcherTimer? timer = null;
         if (options.DurationMs > 0 && Application.IsRunning)
@@ -388,6 +549,7 @@ public sealed class NaiveNotificationService : IOverlayService
             HorizontalAlignment = hAlign,
             VerticalAlignment = vAlign,
             Margin = new Thickness(20),
+            ClipToBounds = false,
         };
         _stacks[placement] = created;
         return created;
@@ -409,14 +571,27 @@ public sealed class NaiveNotificationService : IOverlayService
         entry.Timer?.Stop();
         entry.Timer?.Dispose();
 
-        if (_stacks.TryGetValue(entry.Placement, out StackPanel? stack))
+        void Detach()
         {
-            stack.Remove(card);
-            bool anyRemaining = _active.Values.Any(v => v.Placement == entry.Placement);
-            if (!anyRemaining && _overlayLayer.Contains(stack))
+            if (_stacks.TryGetValue(entry.Placement, out StackPanel? stack))
             {
-                _overlayLayer.Remove(stack);
+                stack.Remove(card);
+                bool anyRemaining =
+                    stack.Count > 0 || _active.Values.Any(v => v.Placement == entry.Placement);
+                if (!anyRemaining && _overlayLayer.Contains(stack))
+                {
+                    _overlayLayer.Remove(stack);
+                }
             }
+        }
+
+        if (Application.IsRunning)
+        {
+            card.AnimateOut(Detach);
+        }
+        else
+        {
+            Detach();
         }
     }
 }

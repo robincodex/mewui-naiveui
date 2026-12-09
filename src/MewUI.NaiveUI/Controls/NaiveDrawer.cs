@@ -1,4 +1,5 @@
 using Aprillz.MewUI;
+using Aprillz.MewUI.Animation;
 using Aprillz.MewUI.Controls;
 using Aprillz.MewUI.Rendering;
 
@@ -264,10 +265,46 @@ internal sealed class NaiveDrawerPanelSurface : UserControl
 }
 
 /// <summary>
-/// Full-window translucent backdrop hosting a docked <see cref="NaiveDrawerPanelSurface"/>.
+/// Full-window translucent backdrop hosting a docked <see cref="NaiveDrawerPanelSurface"/> with smooth
+/// VSync edge slide-in/slide-out and backdrop fade animations.
 /// </summary>
 internal sealed class NaiveDrawerOverlayHost : UserControl
 {
+    /// <summary>
+    /// NaiveUI enter easing curve matching CSS <c>cubic-bezier(0, 0, 0.2, 1)</c>.
+    /// </summary>
+    private static readonly Func<double, double> EnterEasing = Easing.CubicBezier(
+        0.0,
+        0.0,
+        0.2,
+        1.0
+    );
+
+    /// <summary>
+    /// NaiveUI leave easing curve matching CSS <c>cubic-bezier(0.4, 0, 1, 1)</c>.
+    /// </summary>
+    private static readonly Func<double, double> LeaveEasing = Easing.CubicBezier(
+        0.4,
+        0.0,
+        1.0,
+        1.0
+    );
+
+    /// <summary>
+    /// Hosted drawer panel sliding from its configured window edge.
+    /// </summary>
+    private readonly NaiveDrawerPanelSurface _panel;
+
+    /// <summary>
+    /// Docked edge controlling the slide-in/slide-out direction.
+    /// </summary>
+    private readonly NaiveDrawerPlacement _placement;
+
+    /// <summary>
+    /// Configured panel width (Left/Right) or height (Top/Bottom) in DIPs.
+    /// </summary>
+    private readonly double _panelSize;
+
     /// <summary>
     /// Whether clicking outside the drawer panel dismisses the drawer.
     /// </summary>
@@ -279,10 +316,31 @@ internal sealed class NaiveDrawerOverlayHost : UserControl
     private readonly Action _onDismiss;
 
     /// <summary>
+    /// Current animation progress in <c>[0, 1]</c>, where <c>0</c> is fully off-edge and <c>1</c> is fully open.
+    /// </summary>
+    private double _progress = 1.0;
+
+    /// <summary>
+    /// Indicates whether a close transition is already underway.
+    /// </summary>
+    private bool _isClosing;
+
+    /// <summary>
+    /// Active VSync animation clock driving open or close interpolation.
+    /// </summary>
+    private AnimationClock? _clock;
+
+    /// <summary>
     /// Initializes a new instance of the <see cref="NaiveDrawerOverlayHost"/> class.
     /// </summary>
     /// <param name="panel">
     /// Docked drawer panel.
+    /// </param>
+    /// <param name="placement">
+    /// Window edge where the drawer slides from.
+    /// </param>
+    /// <param name="panelSize">
+    /// Drawer panel width or height in DIPs.
     /// </param>
     /// <param name="maskClosable">
     /// Whether clicking the mask closes the drawer.
@@ -292,16 +350,143 @@ internal sealed class NaiveDrawerOverlayHost : UserControl
     /// </param>
     internal NaiveDrawerOverlayHost(
         NaiveDrawerPanelSurface panel,
+        NaiveDrawerPlacement placement,
+        double panelSize,
         bool maskClosable,
         Action onDismiss
     )
     {
+        _panel = panel;
+        _placement = placement;
+        _panelSize = Math.Max(1.0, panelSize);
         _maskClosable = maskClosable;
         _onDismiss = onDismiss;
         HorizontalAlignment = HorizontalAlignment.Stretch;
         VerticalAlignment = VerticalAlignment.Stretch;
         Focusable = true;
         Content = panel;
+    }
+
+    /// <summary>
+    /// Starts the smooth VSync slide-in and backdrop fade-in transition.
+    /// </summary>
+    internal void StartOpenAnimation()
+    {
+        StopClock();
+        if (!Application.IsRunning)
+        {
+            _progress = 1.0;
+            return;
+        }
+
+        _progress = 0.0;
+        InvalidateArrange();
+        InvalidateVisual();
+
+        AnimationClock clock = new(TimeSpan.FromMilliseconds(260), EnterEasing)
+        {
+            TickCallback = p =>
+            {
+                _progress = Math.Clamp(p, 0.0, 1.0);
+                InvalidateArrange();
+                InvalidateVisual();
+            },
+            CompletedCallback = () =>
+            {
+                _progress = 1.0;
+                _clock = null;
+                InvalidateArrange();
+                InvalidateVisual();
+            },
+        };
+        _clock = clock;
+        clock.Start();
+    }
+
+    /// <summary>
+    /// Starts the smooth VSync slide-out and backdrop fade-out transition, invoking <paramref name="onCompleted"/> once hidden.
+    /// </summary>
+    /// <param name="onCompleted">
+    /// Callback invoked when the drawer has finished sliding off-edge.
+    /// </param>
+    internal void StartCloseAnimation(Action onCompleted)
+    {
+        if (_isClosing)
+        {
+            return;
+        }
+
+        _isClosing = true;
+        StopClock();
+
+        if (!Application.IsRunning)
+        {
+            _progress = 0.0;
+            onCompleted();
+            return;
+        }
+
+        double startProgress = _progress;
+        AnimationClock clock = new(TimeSpan.FromMilliseconds(220), LeaveEasing)
+        {
+            TickCallback = p =>
+            {
+                _progress = Math.Clamp(startProgress * (1.0 - p), 0.0, 1.0);
+                InvalidateArrange();
+                InvalidateVisual();
+            },
+            CompletedCallback = () =>
+            {
+                _progress = 0.0;
+                _clock = null;
+                onCompleted();
+            },
+        };
+        _clock = clock;
+        clock.Start();
+    }
+
+    /// <summary>
+    /// Arranges the drawer panel offset outward from its docked window edge according to the active slide progress.
+    /// </summary>
+    /// <param name="bounds">
+    /// Full overlay client bounds.
+    /// </param>
+    protected override void ArrangeContent(Rect bounds)
+    {
+        double hiddenFactor = 1.0 - _progress;
+        double panelW = Math.Min(_panelSize, bounds.Width);
+        double panelH = Math.Min(_panelSize, bounds.Height);
+
+        Rect panelRect = _placement switch
+        {
+            NaiveDrawerPlacement.Left => new Rect(
+                bounds.X - panelW * hiddenFactor,
+                bounds.Y,
+                panelW,
+                bounds.Height
+            ),
+            NaiveDrawerPlacement.Top => new Rect(
+                bounds.X,
+                bounds.Y - panelH * hiddenFactor,
+                bounds.Width,
+                panelH
+            ),
+            NaiveDrawerPlacement.Bottom => new Rect(
+                bounds.X,
+                bounds.Bottom - panelH + panelH * hiddenFactor,
+                bounds.Width,
+                panelH
+            ),
+            _ => new Rect(
+                bounds.Right - panelW + panelW * hiddenFactor,
+                bounds.Y,
+                panelW,
+                bounds.Height
+            ),
+        };
+
+        _panel.Arrange(panelRect);
     }
 
     /// <summary>
@@ -313,7 +498,7 @@ internal sealed class NaiveDrawerOverlayHost : UserControl
     protected override void OnMouseDown(MouseEventArgs e)
     {
         base.OnMouseDown(e);
-        if (!e.Handled && _maskClosable && e.Button == MouseButton.Left)
+        if (!e.Handled && !_isClosing && _maskClosable && e.Button == MouseButton.Left)
         {
             e.Handled = true;
             _onDismiss();
@@ -329,7 +514,7 @@ internal sealed class NaiveDrawerOverlayHost : UserControl
     protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
-        if (e.Key == Key.Escape)
+        if (!_isClosing && e.Key == Key.Escape)
         {
             e.Handled = true;
             _onDismiss();
@@ -337,14 +522,40 @@ internal sealed class NaiveDrawerOverlayHost : UserControl
     }
 
     /// <summary>
-    /// Draws the translucent backdrop scrim across the window.
+    /// Draws the translucent backdrop scrim scaled by the active fade progress.
     /// </summary>
     /// <param name="context">
     /// Target graphics context.
     /// </param>
     protected override void OnRender(IGraphicsContext context)
     {
-        context.FillRectangle(Bounds, NaiveTheme.ResolvePalette(Theme).MaskBackground);
+        Color maskColor = NaiveTheme.ResolvePalette(Theme).MaskBackground;
+        byte alpha = (byte)Math.Round(maskColor.A * _progress);
+        if (alpha > 0)
+        {
+            context.FillRectangle(Bounds, maskColor.WithAlpha(alpha));
+        }
+    }
+
+    /// <summary>
+    /// Stops any active drawer animation clock on disposal.
+    /// </summary>
+    protected override void OnDispose()
+    {
+        StopClock();
+        base.OnDispose();
+    }
+
+    /// <summary>
+    /// Stops and clears the active <see cref="AnimationClock"/> if running.
+    /// </summary>
+    private void StopClock()
+    {
+        if (_clock is not null)
+        {
+            _clock.Stop();
+            _clock = null;
+        }
     }
 }
 
@@ -373,9 +584,9 @@ public static class NaiveDrawer
         TaskCompletionSource tcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
         NaiveDrawerOverlayHost? host = null;
 
-        void Close()
+        void FinalizeClose()
         {
-            if (host is not null)
+            if (host is not null && owner.OverlayLayer.Contains(host))
             {
                 owner.OverlayLayer.Remove(host);
             }
@@ -383,9 +594,28 @@ public static class NaiveDrawer
             tcs.TrySetResult();
         }
 
+        void Close()
+        {
+            if (host is not null)
+            {
+                host.StartCloseAnimation(FinalizeClose);
+            }
+            else
+            {
+                FinalizeClose();
+            }
+        }
+
         NaiveDrawerPanelSurface panel = new(options, Close);
-        host = new NaiveDrawerOverlayHost(panel, options.MaskClosable, Close);
+        host = new NaiveDrawerOverlayHost(
+            panel,
+            options.Placement,
+            options.Size,
+            options.MaskClosable,
+            Close
+        );
         owner.OverlayLayer.Add(host);
+        host.StartOpenAnimation();
         host.Focus();
 
         return new NaiveDrawerHandle(Close, tcs.Task);
