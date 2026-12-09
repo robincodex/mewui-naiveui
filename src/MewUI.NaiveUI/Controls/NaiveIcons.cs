@@ -99,6 +99,21 @@ public enum NaiveIconKind
     /// Open arc spinner icon representing loading state.
     /// </summary>
     Loading,
+
+    /// <summary>
+    /// Five-pointed star icon used by <c>NaiveRate</c>.
+    /// </summary>
+    Star,
+
+    /// <summary>
+    /// Upward arrow icon used by <c>NaiveBackTop</c>.
+    /// </summary>
+    ArrowUp,
+
+    /// <summary>
+    /// Leftward back arrow icon used by <c>NaivePageHeader</c>.
+    /// </summary>
+    ArrowLeft,
 }
 
 /// <summary>
@@ -229,6 +244,20 @@ public static class NaiveIcons
                 "M 12 3 A 9 9 0 1 1 3 12",
                 IsFilled: false,
                 DefaultStrokeWidth: 2.2
+            ),
+            NaiveIconKind.Star => new NaiveIconDefinition(
+                "M 12 2 L 15.09 8.26 L 22 9.27 L 17 14.14 L 18.18 21.02 L 12 17.77 L 5.82 21.02 L 7 14.14 L 2 9.27 L 8.91 8.26 Z",
+                IsFilled: true
+            ),
+            NaiveIconKind.ArrowUp => new NaiveIconDefinition(
+                "M 12 19 L 12 5 M 5 12 L 12 5 L 19 12",
+                IsFilled: false,
+                DefaultStrokeWidth: 2.0
+            ),
+            NaiveIconKind.ArrowLeft => new NaiveIconDefinition(
+                "M 19 12 L 5 12 M 12 5 L 5 12 L 12 19",
+                IsFilled: false,
+                DefaultStrokeWidth: 2.0
             ),
             _ => new NaiveIconDefinition(string.Empty),
         };

@@ -296,3 +296,71 @@ public enum NaiveResultStatus
     /// </summary>
     Http500,
 }
+
+/// <summary>
+/// Defines corner anchor positions for <c>NaiveNotification</c> cards.
+/// </summary>
+public enum NaiveNotificationPlacement
+{
+    /// <summary>
+    /// Stacks notifications in the top-right corner.
+    /// </summary>
+    TopRight,
+
+    /// <summary>
+    /// Stacks notifications in the top-left corner.
+    /// </summary>
+    TopLeft,
+
+    /// <summary>
+    /// Stacks notifications in the bottom-right corner.
+    /// </summary>
+    BottomRight,
+
+    /// <summary>
+    /// Stacks notifications in the bottom-left corner.
+    /// </summary>
+    BottomLeft,
+}
+
+/// <summary>
+/// Defines edge docking placements for <c>NaiveDrawer</c> panels.
+/// </summary>
+public enum NaiveDrawerPlacement
+{
+    /// <summary>
+    /// Slides in from the right edge of the owner window.
+    /// </summary>
+    Right,
+
+    /// <summary>
+    /// Slides in from the left edge of the owner window.
+    /// </summary>
+    Left,
+
+    /// <summary>
+    /// Slides in from the top edge of the owner window.
+    /// </summary>
+    Top,
+
+    /// <summary>
+    /// Slides in from the bottom edge of the owner window.
+    /// </summary>
+    Bottom,
+}
+
+/// <summary>
+/// Defines pointer interaction modes that open <c>NaivePopover</c>.
+/// </summary>
+public enum NaivePopoverTrigger
+{
+    /// <summary>
+    /// Toggles the popover when clicking the trigger element.
+    /// </summary>
+    Click,
+
+    /// <summary>
+    /// Opens the popover while hovering over the trigger element.
+    /// </summary>
+    Hover,
+}
