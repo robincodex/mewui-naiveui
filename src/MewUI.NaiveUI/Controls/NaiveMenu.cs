@@ -372,16 +372,19 @@ public class NaiveMenu : Control
                 drawRect.Height
             );
 
-            FontWeight = selected ? FontWeight.Medium : FontWeight.Normal;
-            DrawEngineText(
+            NaiveTextDrawing.Draw(
                 context,
-                opt.Label.AsSpan(),
+                GetGraphicsFactory(),
+                GetDpi(),
+                GetTextRunStyle(),
+                opt.Label,
                 textRect,
                 fg,
-                TextAlignment.Left,
-                TextAlignment.Center,
-                TextWrapping.NoWrap,
-                TextTrimming.CharacterEllipsis,
+                fontWeight: selected ? FontWeight.Medium : FontWeight.Normal,
+                horizontalAlignment: TextAlignment.Left,
+                verticalAlignment: TextAlignment.Center,
+                wrapping: TextWrapping.NoWrap,
+                trimming: TextTrimming.CharacterEllipsis,
                 owner: this,
                 transient: true
             );

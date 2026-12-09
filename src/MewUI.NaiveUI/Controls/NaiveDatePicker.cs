@@ -155,24 +155,25 @@ internal sealed class NaiveCalendarPanel : Control
         );
 
         string monthTitle = $"{_viewYear:D4}-{_viewMonth:D2}";
-        FontWeight = FontWeight.Medium;
-        FontSize = 14.0;
-        DrawEngineText(
+        NaiveTextDrawing.Draw(
             context,
-            monthTitle.AsSpan(),
+            GetGraphicsFactory(),
+            GetDpi(),
+            GetTextRunStyle(),
+            monthTitle,
             new Rect(Bounds.X + padX + 32.0, Bounds.Y, gridWidth - 64.0, HeaderHeight),
             palette.Text1,
-            TextAlignment.Center,
-            TextAlignment.Center,
-            TextWrapping.NoWrap,
-            TextTrimming.None,
+            fontSize: 14.0,
+            fontWeight: FontWeight.Medium,
+            horizontalAlignment: TextAlignment.Center,
+            verticalAlignment: TextAlignment.Center,
+            wrapping: TextWrapping.NoWrap,
+            trimming: TextTrimming.None,
             owner: this,
             transient: true
         );
 
         // Weekday column labels.
-        FontWeight = FontWeight.Normal;
-        FontSize = 12.0;
         for (int c = 0; c < 7; c++)
         {
             Rect wdRect = new(
@@ -181,15 +182,20 @@ internal sealed class NaiveCalendarPanel : Control
                 CellSize,
                 WeekdayHeight
             );
-            DrawEngineText(
+            NaiveTextDrawing.Draw(
                 context,
-                Weekdays[c].AsSpan(),
+                GetGraphicsFactory(),
+                GetDpi(),
+                GetTextRunStyle(),
+                Weekdays[c],
                 wdRect,
                 palette.Text3,
-                TextAlignment.Center,
-                TextAlignment.Center,
-                TextWrapping.NoWrap,
-                TextTrimming.None,
+                fontSize: 12.0,
+                fontWeight: FontWeight.Normal,
+                horizontalAlignment: TextAlignment.Center,
+                verticalAlignment: TextAlignment.Center,
+                wrapping: TextWrapping.NoWrap,
+                trimming: TextTrimming.None,
                 owner: this,
                 transient: true
             );
@@ -201,7 +207,6 @@ internal sealed class NaiveCalendarPanel : Control
         DateOnly gridStart = firstOfMonth.AddDays(-leadingDays);
         DateOnly today = DateOnly.FromDateTime(DateTime.Today);
 
-        FontSize = 13.0;
         double gridTop = HeaderHeight + WeekdayHeight;
 
         for (int idx = 0; idx < 42; idx++)

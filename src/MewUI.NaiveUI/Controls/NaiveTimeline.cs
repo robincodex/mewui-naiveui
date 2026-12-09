@@ -149,17 +149,20 @@ public class NaiveTimeline : Control
             double textX = Bounds.X + 26.0;
             double textW = Math.Max(0, Bounds.Width - 26.0);
 
-            FontSize = 14.0;
-            FontWeight = FontWeight.Medium;
-            DrawEngineText(
+            NaiveTextDrawing.Draw(
                 context,
-                item.Title.AsSpan(),
+                GetGraphicsFactory(),
+                GetDpi(),
+                GetTextRunStyle(),
+                item.Title,
                 new Rect(textX, rowY, textW, 20.0),
                 palette.Text1,
-                TextAlignment.Left,
-                TextAlignment.Center,
-                TextWrapping.NoWrap,
-                TextTrimming.CharacterEllipsis,
+                fontSize: 14.0,
+                fontWeight: FontWeight.Medium,
+                horizontalAlignment: TextAlignment.Left,
+                verticalAlignment: TextAlignment.Center,
+                wrapping: TextWrapping.NoWrap,
+                trimming: TextTrimming.CharacterEllipsis,
                 owner: this,
                 transient: true
             );
@@ -167,17 +170,20 @@ public class NaiveTimeline : Control
             double subY = rowY + 22.0;
             if (!string.IsNullOrWhiteSpace(item.Content))
             {
-                FontSize = 13.0;
-                FontWeight = FontWeight.Normal;
-                DrawEngineText(
+                NaiveTextDrawing.Draw(
                     context,
-                    item.Content.AsSpan(),
+                    GetGraphicsFactory(),
+                    GetDpi(),
+                    GetTextRunStyle(),
+                    item.Content,
                     new Rect(textX, subY, textW, 18.0),
                     palette.Text2,
-                    TextAlignment.Left,
-                    TextAlignment.Center,
-                    TextWrapping.NoWrap,
-                    TextTrimming.CharacterEllipsis,
+                    fontSize: 13.0,
+                    fontWeight: FontWeight.Normal,
+                    horizontalAlignment: TextAlignment.Left,
+                    verticalAlignment: TextAlignment.Center,
+                    wrapping: TextWrapping.NoWrap,
+                    trimming: TextTrimming.CharacterEllipsis,
                     owner: this,
                     transient: true
                 );
@@ -186,17 +192,20 @@ public class NaiveTimeline : Control
 
             if (!string.IsNullOrWhiteSpace(item.Time))
             {
-                FontSize = 12.0;
-                FontWeight = FontWeight.Normal;
-                DrawEngineText(
+                NaiveTextDrawing.Draw(
                     context,
-                    item.Time.AsSpan(),
+                    GetGraphicsFactory(),
+                    GetDpi(),
+                    GetTextRunStyle(),
+                    item.Time,
                     new Rect(textX, subY, textW, 16.0),
                     palette.Text3,
-                    TextAlignment.Left,
-                    TextAlignment.Center,
-                    TextWrapping.NoWrap,
-                    TextTrimming.CharacterEllipsis,
+                    fontSize: 12.0,
+                    fontWeight: FontWeight.Normal,
+                    horizontalAlignment: TextAlignment.Left,
+                    verticalAlignment: TextAlignment.Center,
+                    wrapping: TextWrapping.NoWrap,
+                    trimming: TextTrimming.CharacterEllipsis,
                     owner: this,
                     transient: true
                 );

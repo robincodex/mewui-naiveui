@@ -448,16 +448,19 @@ public class NaiveTree : Control
                 Math.Max(0, drawRow.X + drawRow.Width - contentX - 8.0),
                 RowHeight
             );
-            FontWeight = selected ? FontWeight.Medium : FontWeight.Normal;
-            DrawEngineText(
+            NaiveTextDrawing.Draw(
                 context,
-                node.Label.AsSpan(),
+                GetGraphicsFactory(),
+                GetDpi(),
+                GetTextRunStyle(),
+                node.Label,
                 textRect,
                 fg,
-                TextAlignment.Left,
-                TextAlignment.Center,
-                TextWrapping.NoWrap,
-                TextTrimming.CharacterEllipsis,
+                fontWeight: selected ? FontWeight.Medium : FontWeight.Normal,
+                horizontalAlignment: TextAlignment.Left,
+                verticalAlignment: TextAlignment.Center,
+                wrapping: TextWrapping.NoWrap,
+                trimming: TextTrimming.CharacterEllipsis,
                 owner: this,
                 transient: true
             );

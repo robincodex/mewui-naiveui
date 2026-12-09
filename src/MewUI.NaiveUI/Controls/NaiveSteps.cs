@@ -290,14 +290,19 @@ public class NaiveSteps : Control
             DrawStepBadge(context, palette, circleRect, i + 1, status);
 
             double textX = x + badgeSize + 10.0;
-            FontSize = badgeSize < 25.0 ? 14.0 : 15.0;
-            FontWeight =
+            double titleFontSize = badgeSize < 25.0 ? 14.0 : 15.0;
+            FontWeight titleWeight =
                 status == NaiveStepStatus.Process ? FontWeight.SemiBold : FontWeight.Medium;
 
-            Size titleSize = MeasureEngineText(
-                item.Title.AsSpan(),
+            Size titleSize = NaiveTextDrawing.Measure(
+                GetGraphicsFactory(),
+                GetDpi(),
+                GetTextRunStyle(),
+                item.Title,
                 double.PositiveInfinity,
-                TextWrapping.NoWrap,
+                fontSize: titleFontSize,
+                fontWeight: titleWeight,
+                wrapping: TextWrapping.NoWrap,
                 transient: true
             );
 
@@ -314,38 +319,46 @@ public class NaiveSteps : Control
                 Math.Max(0, slotWidth - badgeSize - 24.0),
                 badgeSize
             );
-            DrawEngineText(
+            NaiveTextDrawing.Draw(
                 context,
-                item.Title.AsSpan(),
+                GetGraphicsFactory(),
+                GetDpi(),
+                GetTextRunStyle(),
+                item.Title,
                 titleRect,
                 titleColor,
-                TextAlignment.Left,
-                TextAlignment.Center,
-                TextWrapping.NoWrap,
-                TextTrimming.CharacterEllipsis,
+                fontSize: titleFontSize,
+                fontWeight: titleWeight,
+                horizontalAlignment: TextAlignment.Left,
+                verticalAlignment: TextAlignment.Center,
+                wrapping: TextWrapping.NoWrap,
+                trimming: TextTrimming.CharacterEllipsis,
                 owner: this,
                 transient: true
             );
 
             if (!string.IsNullOrWhiteSpace(item.Description))
             {
-                FontSize = 13.0;
-                FontWeight = FontWeight.Normal;
                 Rect descRect = new(
                     textX,
                     Bounds.Y + badgeSize + 2.0,
                     Math.Max(0, slotWidth - badgeSize - 18.0),
                     24.0
                 );
-                DrawEngineText(
+                NaiveTextDrawing.Draw(
                     context,
-                    item.Description.AsSpan(),
+                    GetGraphicsFactory(),
+                    GetDpi(),
+                    GetTextRunStyle(),
+                    item.Description,
                     descRect,
                     palette.Text3,
-                    TextAlignment.Left,
-                    TextAlignment.Top,
-                    TextWrapping.NoWrap,
-                    TextTrimming.CharacterEllipsis,
+                    fontSize: 13.0,
+                    fontWeight: FontWeight.Normal,
+                    horizontalAlignment: TextAlignment.Left,
+                    verticalAlignment: TextAlignment.Top,
+                    wrapping: TextWrapping.NoWrap,
+                    trimming: TextTrimming.CharacterEllipsis,
                     owner: this,
                     transient: true
                 );
@@ -414,8 +427,7 @@ public class NaiveSteps : Control
 
             double textX = Bounds.X + badgeSize + 12.0;
             double textW = Math.Max(0, Bounds.Width - badgeSize - 12.0);
-            FontSize = 15.0;
-            FontWeight =
+            FontWeight titleWeight =
                 status == NaiveStepStatus.Process ? FontWeight.SemiBold : FontWeight.Medium;
 
             Color titleColor = status switch
@@ -425,32 +437,40 @@ public class NaiveSteps : Control
                 _ => palette.Text1,
             };
 
-            DrawEngineText(
+            NaiveTextDrawing.Draw(
                 context,
-                item.Title.AsSpan(),
+                GetGraphicsFactory(),
+                GetDpi(),
+                GetTextRunStyle(),
+                item.Title,
                 new Rect(textX, y, textW, badgeSize),
                 titleColor,
-                TextAlignment.Left,
-                TextAlignment.Center,
-                TextWrapping.NoWrap,
-                TextTrimming.CharacterEllipsis,
+                fontSize: 15.0,
+                fontWeight: titleWeight,
+                horizontalAlignment: TextAlignment.Left,
+                verticalAlignment: TextAlignment.Center,
+                wrapping: TextWrapping.NoWrap,
+                trimming: TextTrimming.CharacterEllipsis,
                 owner: this,
                 transient: true
             );
 
             if (!string.IsNullOrWhiteSpace(item.Description))
             {
-                FontSize = 13.0;
-                FontWeight = FontWeight.Normal;
-                DrawEngineText(
+                NaiveTextDrawing.Draw(
                     context,
-                    item.Description.AsSpan(),
+                    GetGraphicsFactory(),
+                    GetDpi(),
+                    GetTextRunStyle(),
+                    item.Description,
                     new Rect(textX, y + badgeSize + 2.0, textW, 24.0),
                     palette.Text3,
-                    TextAlignment.Left,
-                    TextAlignment.Top,
-                    TextWrapping.NoWrap,
-                    TextTrimming.CharacterEllipsis,
+                    fontSize: 13.0,
+                    fontWeight: FontWeight.Normal,
+                    horizontalAlignment: TextAlignment.Left,
+                    verticalAlignment: TextAlignment.Top,
+                    wrapping: TextWrapping.NoWrap,
+                    trimming: TextTrimming.CharacterEllipsis,
                     owner: this,
                     transient: true
                 );
@@ -488,17 +508,20 @@ public class NaiveSteps : Control
         {
             case NaiveStepStatus.Process:
                 context.FillEllipse(rect, palette.Primary);
-                FontSize = 13.0;
-                FontWeight = FontWeight.Medium;
-                DrawEngineText(
+                NaiveTextDrawing.Draw(
                     context,
-                    stepNumber.ToString().AsSpan(),
+                    GetGraphicsFactory(),
+                    GetDpi(),
+                    GetTextRunStyle(),
+                    stepNumber.ToString(),
                     rect,
                     palette.PrimaryText,
-                    TextAlignment.Center,
-                    TextAlignment.Center,
-                    TextWrapping.NoWrap,
-                    TextTrimming.None,
+                    fontSize: 13.0,
+                    fontWeight: FontWeight.Medium,
+                    horizontalAlignment: TextAlignment.Center,
+                    verticalAlignment: TextAlignment.Center,
+                    wrapping: TextWrapping.NoWrap,
+                    trimming: TextTrimming.None,
                     owner: this,
                     transient: true
                 );
@@ -528,17 +551,20 @@ public class NaiveSteps : Control
 
             default:
                 context.DrawEllipse(rect, palette.Border, 1.0, strokeInset: true);
-                FontSize = 13.0;
-                FontWeight = FontWeight.Normal;
-                DrawEngineText(
+                NaiveTextDrawing.Draw(
                     context,
-                    stepNumber.ToString().AsSpan(),
+                    GetGraphicsFactory(),
+                    GetDpi(),
+                    GetTextRunStyle(),
+                    stepNumber.ToString(),
                     rect,
                     palette.Text3,
-                    TextAlignment.Center,
-                    TextAlignment.Center,
-                    TextWrapping.NoWrap,
-                    TextTrimming.None,
+                    fontSize: 13.0,
+                    fontWeight: FontWeight.Normal,
+                    horizontalAlignment: TextAlignment.Center,
+                    verticalAlignment: TextAlignment.Center,
+                    wrapping: TextWrapping.NoWrap,
+                    trimming: TextTrimming.None,
                     owner: this,
                     transient: true
                 );

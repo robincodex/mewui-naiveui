@@ -449,16 +449,19 @@ public class NaiveDataTable<TItem> : Control
 
             double sortReserve = col.IsSortable ? 18.0 : 0.0;
             Rect textRect = new(colX + 12.0, rect.Y, Math.Max(0, cw - 24.0 - sortReserve), headerH);
-            FontWeight = FontWeight.Medium;
-            DrawEngineText(
+            NaiveTextDrawing.Draw(
                 context,
-                col.Title.AsSpan(),
+                GetGraphicsFactory(),
+                GetDpi(),
+                GetTextRunStyle(),
+                col.Title,
                 textRect,
                 palette.Text1,
-                col.Alignment,
-                TextAlignment.Center,
-                TextWrapping.NoWrap,
-                TextTrimming.CharacterEllipsis,
+                fontWeight: FontWeight.Medium,
+                horizontalAlignment: col.Alignment,
+                verticalAlignment: TextAlignment.Center,
+                wrapping: TextWrapping.NoWrap,
+                trimming: TextTrimming.CharacterEllipsis,
                 owner: this,
                 transient: true
             );
@@ -497,7 +500,6 @@ public class NaiveDataTable<TItem> : Control
         );
 
         // Render empty placeholder or data rows.
-        FontWeight = FontWeight.Normal;
         if (_displayItems.Count == 0)
         {
             Rect emptyRect = new(

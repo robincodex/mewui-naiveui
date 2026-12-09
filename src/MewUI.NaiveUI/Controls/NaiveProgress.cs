@@ -337,16 +337,19 @@ public class NaiveProgress : Control
                     Math.Max(0, fillRect.Width - 6.0),
                     fillRect.Height
                 );
-                FontSize = 12.0;
-                DrawEngineText(
+                NaiveTextDrawing.Draw(
                     context,
-                    label.AsSpan(),
+                    GetGraphicsFactory(),
+                    GetDpi(),
+                    GetTextRunStyle(),
+                    label,
                     labelRect,
                     labelColor,
-                    TextAlignment.Right,
-                    TextAlignment.Center,
-                    TextWrapping.NoWrap,
-                    TextTrimming.None,
+                    fontSize: 12.0,
+                    horizontalAlignment: TextAlignment.Right,
+                    verticalAlignment: TextAlignment.Center,
+                    wrapping: TextWrapping.NoWrap,
+                    trimming: TextTrimming.None,
                     owner: this,
                     transient: true
                 );
@@ -371,16 +374,19 @@ public class NaiveProgress : Control
             {
                 string label = $"{Math.Round(Percentage):0}%";
                 Rect labelRect = new(indX, Bounds.Y, indicatorWidth, Bounds.Height);
-                FontSize = 13.0;
-                DrawEngineText(
+                NaiveTextDrawing.Draw(
                     context,
-                    label.AsSpan(),
+                    GetGraphicsFactory(),
+                    GetDpi(),
+                    GetTextRunStyle(),
+                    label,
                     labelRect,
                     palette.Text2,
-                    TextAlignment.Left,
-                    TextAlignment.Center,
-                    TextWrapping.NoWrap,
-                    TextTrimming.None,
+                    fontSize: 13.0,
+                    horizontalAlignment: TextAlignment.Left,
+                    verticalAlignment: TextAlignment.Center,
+                    wrapping: TextWrapping.NoWrap,
+                    trimming: TextTrimming.None,
                     owner: this,
                     transient: true
                 );
@@ -448,17 +454,20 @@ public class NaiveProgress : Control
         else
         {
             string label = $"{Math.Round(Percentage):0}%";
-            FontSize = Math.Clamp(diameter * 0.2, 12.0, 26.0);
-            FontWeight = FontWeight.Medium;
-            DrawEngineText(
+            NaiveTextDrawing.Draw(
                 context,
-                label.AsSpan(),
+                GetGraphicsFactory(),
+                GetDpi(),
+                GetTextRunStyle(),
+                label,
                 Bounds,
                 palette.Text1,
-                TextAlignment.Center,
-                TextAlignment.Center,
-                TextWrapping.NoWrap,
-                TextTrimming.None,
+                fontSize: Math.Clamp(diameter * 0.2, 12.0, 26.0),
+                fontWeight: FontWeight.Medium,
+                horizontalAlignment: TextAlignment.Center,
+                verticalAlignment: TextAlignment.Center,
+                wrapping: TextWrapping.NoWrap,
+                trimming: TextTrimming.None,
                 owner: this,
                 transient: true
             );
