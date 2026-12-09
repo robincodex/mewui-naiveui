@@ -103,17 +103,28 @@ form.AddElement(submitBtn);
 
 ### `NaiveDatePicker`
 
-34px NaiveUI input anchored to a monthly calendar popup with month navigation, today border highlight, Today button, and hover clear icon.
+Full NaiveUI `<n-date-picker>` parity supporting `Date`, `DateTime`, dual-calendar `DateRange` & `DateTimeRange`, `Month`, `Year`, `Quarter`, and `Week` modes, inline `HH:mm:ss` time steppers, `« ‹ › »` year/month navigation with grid drill-down, `Shortcuts` (`NaiveDateShortcut`), `IsDateDisabled` predicate, customizable `Actions` (`Clear` / `Now` / `Confirm`), inline `AsPanel()` mode, sizes, and validation statuses (auto-wired with `NaiveFormItem`).
 
 ```csharp
-var picker = new NaiveDatePicker
-{
-    SelectedDate = new DateOnly(2026, 12, 9),
-    Placeholder = "Select date",
-    Format = "yyyy-MM-dd",
-    IsClearable = true,
-};
+var picker = new NaiveDatePicker(NaiveDatePickerType.Date)
+    .SetShortcuts([
+        NaiveDateShortcut.ForDate("Today", () => DateTime.Today),
+        NaiveDateShortcut.ForDate("Yesterday", () => DateTime.Today.AddDays(-1)),
+    ])
+    .SetDateDisabled(d => d.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday);
+picker.SelectedDate = new DateOnly(2026, 12, 9);
 picker.SelectedDateChanged += date => { /* DateOnly? */ };
+
+// Dual-calendar date range with shortcuts
+var rangePicker = new NaiveDatePicker(NaiveDatePickerType.DateRange)
+    .SetShortcuts([
+        NaiveDateShortcut.ForRange("Last 7 Days", () => (DateTime.Today.AddDays(-6), DateTime.Today)),
+    ]);
+rangePicker.SelectedRange = (new DateTime(2026, 12, 5), new DateTime(2026, 12, 18));
+rangePicker.SelectedRangeChanged += range => { /* (DateTime Start, DateTime End)? */ };
+
+// Inline embedded calendar panel (panel = true)
+var inlinePanel = new NaiveDatePicker(NaiveDatePickerType.Date).AsPanel();
 ```
 
 ### `NaiveTimePicker`

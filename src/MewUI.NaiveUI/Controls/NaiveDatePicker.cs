@@ -1,197 +1,1061 @@
+using System.Globalization;
 using Aprillz.MewUI;
+using Aprillz.MewUI.Animation;
 using Aprillz.MewUI.Controls;
 using Aprillz.MewUI.Rendering;
+using Aprillz.MewUI.Text;
 
 namespace MewUI.NaiveUI.Controls;
 
 /// <summary>
-/// Interactive monthly calendar grid hosted inside <see cref="NaiveDatePicker"/>'s anchored overlay popup.
+/// Represents a quick-select shortcut button rendered in the footer bar of a <see cref="NaiveDatePicker"/>,
+/// mirroring NaiveUI's <c>shortcuts</c> prop for both single dates and date ranges.
 /// </summary>
-internal sealed class NaiveCalendarPanel : Control
+public sealed class NaiveDateShortcut
 {
     /// <summary>
-    /// Weekday column headers starting from Sunday.
+    /// Initializes a new instance of the <see cref="NaiveDateShortcut"/> class.
     /// </summary>
-    private static readonly string[] Weekdays = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
-
-    /// <summary>
-    /// Size of each day cell in DIPs.
-    /// </summary>
-    private const double CellSize = 32.0;
-
-    /// <summary>
-    /// Header bar height in DIPs.
-    /// </summary>
-    private const double HeaderHeight = 36.0;
-
-    /// <summary>
-    /// Weekday strip height in DIPs.
-    /// </summary>
-    private const double WeekdayHeight = 26.0;
-
-    /// <summary>
-    /// Footer bar height in DIPs.
-    /// </summary>
-    private const double FooterHeight = 36.0;
-
-    /// <summary>
-    /// Currently displayed calendar year.
-    /// </summary>
-    private int _viewYear;
-
-    /// <summary>
-    /// Currently displayed calendar month (1..12).
-    /// </summary>
-    private int _viewMonth;
-
-    /// <summary>
-    /// Currently selected date, if any.
-    /// </summary>
-    private readonly DateOnly? _selectedDate;
-
-    /// <summary>
-    /// Callback invoked when the user picks a date.
-    /// </summary>
-    private readonly Action<DateOnly> _onPicked;
-
-    /// <summary>
-    /// Cached day cell hit areas paired with their dates.
-    /// </summary>
-    private readonly List<(Rect LocalRect, DateOnly Date, bool InCurrentMonth)> _dayCells = [];
-
-    /// <summary>
-    /// Hit area for the previous-month button.
-    /// </summary>
-    private Rect _prevMonthRect;
-
-    /// <summary>
-    /// Hit area for the next-month button.
-    /// </summary>
-    private Rect _nextMonthRect;
-
-    /// <summary>
-    /// Hit area for the Today shortcut button.
-    /// </summary>
-    private Rect _todayRect;
-
-    /// <summary>
-    /// Currently hovered day cell index, or <c>-1</c>.
-    /// </summary>
-    private int _hoveredDay = -1;
-
-    /// <summary>
-    /// Initializes a new instance of the <see cref="NaiveCalendarPanel"/> class.
-    /// </summary>
-    /// <param name="selectedDate">
-    /// Currently selected date, or <c>null</c>.
+    /// <param name="label">
+    /// Display label on the shortcut button.
     /// </param>
-    /// <param name="onPicked">
-    /// Selection callback.
+    /// <param name="singleResolver">
+    /// Optional single date-time resolver.
     /// </param>
-    internal NaiveCalendarPanel(DateOnly? selectedDate, Action<DateOnly> onPicked)
+    /// <param name="rangeResolver">
+    /// Optional start/end date-time range resolver.
+    /// </param>
+    private NaiveDateShortcut(
+        string label,
+        Func<DateTime>? singleResolver,
+        Func<(DateTime Start, DateTime End)>? rangeResolver
+    )
     {
-        _selectedDate = selectedDate;
-        _onPicked = onPicked;
-        DateOnly anchor = selectedDate ?? DateOnly.FromDateTime(DateTime.Today);
-        _viewYear = anchor.Year;
-        _viewMonth = anchor.Month;
-        FontSize = 13.0;
+        Label = label;
+        SingleResolver = singleResolver;
+        RangeResolver = rangeResolver;
+    }
+
+    /// <summary>
+    /// Gets the display label of this shortcut.
+    /// </summary>
+    public string Label { get; }
+
+    /// <summary>
+    /// Gets the single date-time resolver when configured for single-value pickers.
+    /// </summary>
+    public Func<DateTime>? SingleResolver { get; }
+
+    /// <summary>
+    /// Gets the date-time range resolver when configured for range pickers.
+    /// </summary>
+    public Func<(DateTime Start, DateTime End)>? RangeResolver { get; }
+
+    /// <summary>
+    /// Creates a shortcut resolving a dynamic single <see cref="DateTime"/>.
+    /// </summary>
+    /// <param name="label">
+    /// Shortcut label.
+    /// </param>
+    /// <param name="resolve">
+    /// Resolver invoked when clicked.
+    /// </param>
+    /// <returns>
+    /// A configured <see cref="NaiveDateShortcut"/>.
+    /// </returns>
+    public static NaiveDateShortcut ForDate(string label, Func<DateTime> resolve) =>
+        new(label, resolve, null);
+
+    /// <summary>
+    /// Creates a shortcut resolving a fixed <see cref="DateOnly"/>.
+    /// </summary>
+    /// <param name="label">
+    /// Shortcut label.
+    /// </param>
+    /// <param name="date">
+    /// Target date.
+    /// </param>
+    /// <returns>
+    /// A configured <see cref="NaiveDateShortcut"/>.
+    /// </returns>
+    public static NaiveDateShortcut ForDate(string label, DateOnly date) =>
+        new(label, () => date.ToDateTime(TimeOnly.MinValue), null);
+
+    /// <summary>
+    /// Creates a shortcut resolving a dynamic <see cref="DateTime"/> range.
+    /// </summary>
+    /// <param name="label">
+    /// Shortcut label.
+    /// </param>
+    /// <param name="resolve">
+    /// Range resolver invoked when clicked.
+    /// </param>
+    /// <returns>
+    /// A configured <see cref="NaiveDateShortcut"/>.
+    /// </returns>
+    public static NaiveDateShortcut ForRange(
+        string label,
+        Func<(DateTime Start, DateTime End)> resolve
+    ) => new(label, null, resolve);
+
+    /// <summary>
+    /// Creates a shortcut resolving a fixed <see cref="DateOnly"/> range.
+    /// </summary>
+    /// <param name="label">
+    /// Shortcut label.
+    /// </param>
+    /// <param name="start">
+    /// Range start date.
+    /// </param>
+    /// <param name="end">
+    /// Range end date.
+    /// </param>
+    /// <returns>
+    /// A configured <see cref="NaiveDateShortcut"/>.
+    /// </returns>
+    public static NaiveDateShortcut ForRange(string label, DateOnly start, DateOnly end) =>
+        new(label, null, () =>
+            (start.ToDateTime(TimeOnly.MinValue), end.ToDateTime(new TimeOnly(23, 59, 59)))
+        );
+}
+
+/// <summary>
+/// NaiveUI date picker matching <c>n-date-picker</c> across Date, DateTime, DateRange, DateTimeRange, Month, Year,
+/// Quarter, and Week modes with dual-calendar range selection, inline time steppers, year/month drill-down navigation,
+/// shortcuts, disabled-date predicates, customizable footer actions, inline panel mode, sizes, and validation statuses.
+/// </summary>
+/// <remarks>
+/// Mirrors both Sketch <c>数据录入/日期选择器</c> and NaiveUI web <c>n-date-picker</c>. Renders trigger and panel
+/// content via stateless <see cref="NaiveTextDrawing"/> (zero layout side-effects during render) and supports
+/// both anchored floating overlay mode and inline <see cref="IsPanel"/> mode.
+/// </remarks>
+public class NaiveDatePicker : UserControl
+{
+    /// <summary>
+    /// NaiveUI enter transition curve matching CSS <c>cubic-bezier(0.0, 0.0, 0.2, 1.0)</c>.
+    /// </summary>
+    private static readonly Func<double, double> EnterEasing = Easing.CubicBezier(
+        0.0,
+        0.0,
+        0.2,
+        1.0
+    );
+
+    /// <summary>
+    /// Configured footer shortcut buttons.
+    /// </summary>
+    private readonly List<NaiveDateShortcut> _shortcuts = [];
+
+    /// <summary>
+    /// Active anchored overlay backdrop when open in popup mode.
+    /// </summary>
+    private NaiveAnchoredOverlayBackdrop? _activeOverlay;
+
+    /// <summary>
+    /// Active popup surface when open.
+    /// </summary>
+    private NaiveDatePickerPopupSurface? _activeSurface;
+
+    /// <summary>
+    /// Inline panel instance hosted directly as <see cref="ContentControl.Content"/> when <see cref="IsPanel"/> is <c>true</c>.
+    /// </summary>
+    private NaiveDatePickerPanel? _inlinePanel;
+
+    /// <summary>
+    /// Host window owning the active overlay.
+    /// </summary>
+    private Window? _hostWindow;
+
+    /// <summary>
+    /// Active VSync reveal clock for popup opening.
+    /// </summary>
+    private AnimationClock? _openClock;
+
+    /// <summary>
+    /// Cached local hit rectangle for the trailing clear button.
+    /// </summary>
+    private Rect _clearRect;
+
+    /// <summary>
+    /// Tracks whether this control is attached to a live visual tree.
+    /// </summary>
+    private bool _isAttached;
+
+    /// <summary>
+    /// Backing field for <see cref="PickerType"/>.
+    /// </summary>
+    private NaiveDatePickerType _pickerType = NaiveDatePickerType.Date;
+
+    /// <summary>
+    /// Backing field for <see cref="PickerSize"/>.
+    /// </summary>
+    private NaiveSize _pickerSize = NaiveSize.Medium;
+
+    /// <summary>
+    /// Backing field for <see cref="Status"/>.
+    /// </summary>
+    private NaiveStatus _status = NaiveStatus.Default;
+
+    /// <summary>
+    /// Backing field for <see cref="SelectedDateTime"/> (and synchronized <see cref="SelectedDate"/>).
+    /// </summary>
+    private DateTime? _selectedDateTime;
+
+    /// <summary>
+    /// Backing field for <see cref="SelectedRange"/>.
+    /// </summary>
+    private (DateTime Start, DateTime End)? _selectedRange;
+
+    /// <summary>
+    /// Backing field for <see cref="Placeholder"/>.
+    /// </summary>
+    private string _placeholder = "Select date";
+
+    /// <summary>
+    /// Backing field for <see cref="StartPlaceholder"/>.
+    /// </summary>
+    private string _startPlaceholder = "Start date";
+
+    /// <summary>
+    /// Backing field for <see cref="EndPlaceholder"/>.
+    /// </summary>
+    private string _endPlaceholder = "End date";
+
+    /// <summary>
+    /// Backing field for <see cref="Separator"/>.
+    /// </summary>
+    private string _separator = "-";
+
+    /// <summary>
+    /// Explicit user format override, or <c>null</c> to resolve automatically per <see cref="PickerType"/>.
+    /// </summary>
+    private string? _formatOverride;
+
+    /// <summary>
+    /// Explicit footer actions override, or <c>null</c> to resolve NaiveUI defaults per <see cref="PickerType"/>.
+    /// </summary>
+    private NaiveDatePickerActions? _actionsOverride;
+
+    /// <summary>
+    /// Backing field for <see cref="IsDateDisabled"/>.
+    /// </summary>
+    private Func<DateOnly, bool>? _isDateDisabled;
+
+    /// <summary>
+    /// Backing field for <see cref="IsPanel"/>.
+    /// </summary>
+    private bool _isPanel;
+
+    /// <summary>
+    /// Tracks whether the user explicitly set a custom width on this picker.
+    /// </summary>
+    private bool _hasExplicitWidth;
+
+    /// <summary>
+    /// Occurs whenever <see cref="SelectedDate"/> changes.
+    /// </summary>
+    public event Action<DateOnly?>? SelectedDateChanged;
+
+    /// <summary>
+    /// Occurs whenever <see cref="SelectedDateTime"/> changes.
+    /// </summary>
+    public event Action<DateTime?>? SelectedDateTimeChanged;
+
+    /// <summary>
+    /// Occurs whenever <see cref="SelectedRange"/> changes in range modes.
+    /// </summary>
+    public event Action<(DateTime Start, DateTime End)?>? SelectedRangeChanged;
+
+    /// <summary>
+    /// Occurs when the user clicks the inline or footer Clear button.
+    /// </summary>
+    public event Action? Cleared;
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="NaiveDatePicker"/> class.
+    /// </summary>
+    public NaiveDatePicker()
+    {
+        HorizontalAlignment = HorizontalAlignment.Left;
+        VerticalAlignment = VerticalAlignment.Center;
+        FontSize = 14.0;
         Cursor = CursorType.Hand;
     }
 
     /// <summary>
-    /// Measures the fixed 7×6 calendar panel dimensions.
+    /// Initializes a new instance of the <see cref="NaiveDatePicker"/> class with a specific <see cref="NaiveDatePickerType"/>.
+    /// </summary>
+    /// <param name="pickerType">
+    /// Initial selection mode.
+    /// </param>
+    public NaiveDatePicker(NaiveDatePickerType pickerType)
+        : this()
+    {
+        PickerType = pickerType;
+    }
+
+    /// <summary>
+    /// Gets or sets the picker mode (<c>Date</c>, <c>DateTime</c>, <c>DateRange</c>, <c>DateTimeRange</c>,
+    /// <c>Month</c>, <c>Year</c>, <c>Quarter</c>, or <c>Week</c>).
+    /// </summary>
+    public NaiveDatePickerType PickerType
+    {
+        get => _pickerType;
+        set
+        {
+            if (_pickerType == value)
+            {
+                return;
+            }
+
+            _pickerType = value;
+            if (_isPanel)
+            {
+                RebuildInlinePanel();
+            }
+
+            InvalidateMeasure();
+            InvalidateVisual();
+        }
+    }
+
+    /// <summary>
+    /// Gets or sets the NaiveUI size tier of the input trigger.
+    /// </summary>
+    public NaiveSize PickerSize
+    {
+        get => _pickerSize;
+        set
+        {
+            _pickerSize = value;
+            InvalidateMeasure();
+            InvalidateVisual();
+        }
+    }
+
+    /// <summary>
+    /// Gets or sets the validation status border color (<c>Default</c>, <c>Success</c>, <c>Warning</c>, or <c>Error</c>).
+    /// </summary>
+    public NaiveStatus Status
+    {
+        get => _status;
+        set
+        {
+            _status = value;
+            InvalidateVisual();
+        }
+    }
+
+    /// <summary>
+    /// Gets or sets the selected date value (synchronized with <see cref="SelectedDateTime"/>), or <c>null</c> when cleared.
+    /// </summary>
+    public DateOnly? SelectedDate
+    {
+        get => _selectedDateTime.HasValue ? DateOnly.FromDateTime(_selectedDateTime.Value) : null;
+        set
+        {
+            DateTime? next = value.HasValue
+                ? value.Value.ToDateTime(
+                    _selectedDateTime.HasValue
+                        ? TimeOnly.FromDateTime(_selectedDateTime.Value)
+                        : TimeOnly.MinValue
+                )
+                : null;
+            SetSelectedDateTimeInternal(next);
+        }
+    }
+
+    /// <summary>
+    /// Gets or sets the selected date and time value (for single modes), or <c>null</c> when cleared.
+    /// </summary>
+    public DateTime? SelectedDateTime
+    {
+        get => _selectedDateTime;
+        set => SetSelectedDateTimeInternal(value);
+    }
+
+    /// <summary>
+    /// Gets or sets the selected start and end date-time pair (for <c>DateRange</c> and <c>DateTimeRange</c> modes).
+    /// </summary>
+    public (DateTime Start, DateTime End)? SelectedRange
+    {
+        get => _selectedRange;
+        set
+        {
+            (DateTime Start, DateTime End)? normalized = value.HasValue
+                ? (
+                    value.Value.Start <= value.Value.End
+                        ? value.Value
+                        : (value.Value.End, value.Value.Start)
+                )
+                : null;
+
+            if (_selectedRange != normalized)
+            {
+                _selectedRange = normalized;
+                _inlinePanel?.SyncFromOwner();
+                InvalidateVisual();
+                SelectedRangeChanged?.Invoke(_selectedRange);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Gets or sets the placeholder text displayed in single modes when unset.
+    /// </summary>
+    public string Placeholder
+    {
+        get => _placeholder;
+        set
+        {
+            _placeholder = value ?? string.Empty;
+            InvalidateVisual();
+        }
+    }
+
+    /// <summary>
+    /// Gets or sets the start-date placeholder displayed in range modes when unset.
+    /// </summary>
+    public string StartPlaceholder
+    {
+        get => _startPlaceholder;
+        set
+        {
+            _startPlaceholder = value ?? string.Empty;
+            InvalidateVisual();
+        }
+    }
+
+    /// <summary>
+    /// Gets or sets the end-date placeholder displayed in range modes when unset.
+    /// </summary>
+    public string EndPlaceholder
+    {
+        get => _endPlaceholder;
+        set
+        {
+            _endPlaceholder = value ?? string.Empty;
+            InvalidateVisual();
+        }
+    }
+
+    /// <summary>
+    /// Gets or sets the separator rendered between start and end values in range modes.
+    /// </summary>
+    public string Separator
+    {
+        get => _separator;
+        set
+        {
+            _separator = value ?? "-";
+            InvalidateVisual();
+        }
+    }
+
+    /// <summary>
+    /// Gets or sets the display format string; defaults cleanly per <see cref="PickerType"/> when not explicitly overridden.
+    /// </summary>
+    public string Format
+    {
+        get => _formatOverride ?? GetDefaultFormat(_pickerType);
+        set
+        {
+            _formatOverride = string.IsNullOrEmpty(value) ? null : value;
+            InvalidateVisual();
+        }
+    }
+
+    /// <summary>
+    /// Gets or sets a value indicating whether hovering a populated selection reveals a clear button.
+    /// </summary>
+    public bool IsClearable { get; set; } = true;
+
+    /// <summary>
+    /// Gets or sets a value indicating whether the calendar renders directly inline instead of inside a popup overlay.
+    /// </summary>
+    public bool IsPanel
+    {
+        get => _isPanel;
+        set
+        {
+            if (_isPanel == value)
+            {
+                return;
+            }
+
+            _isPanel = value;
+            Cursor = value ? null : CursorType.Hand;
+            if (value)
+            {
+                Close();
+                RebuildInlinePanel();
+            }
+            else
+            {
+                _inlinePanel = null;
+                Content = null;
+                Padding = new Thickness(0);
+            }
+
+            InvalidateMeasure();
+            InvalidateVisual();
+        }
+    }
+
+    /// <summary>
+    /// Gets or sets the footer action buttons displayed inside the picker panel.
+    /// </summary>
+    public NaiveDatePickerActions Actions
+    {
+        get => _actionsOverride ?? GetDefaultActions(_pickerType);
+        set
+        {
+            _actionsOverride = value;
+            if (_isPanel)
+            {
+                RebuildInlinePanel();
+            }
+        }
+    }
+
+    /// <summary>
+    /// Gets or sets an optional predicate returning <c>true</c> for dates that should be disabled.
+    /// </summary>
+    public Func<DateOnly, bool>? IsDateDisabled
+    {
+        get => _isDateDisabled;
+        set
+        {
+            _isDateDisabled = value;
+            _inlinePanel?.InvalidateVisual();
+        }
+    }
+
+    /// <summary>
+    /// Gets the configured footer shortcuts.
+    /// </summary>
+    public IReadOnlyList<NaiveDateShortcut> Shortcuts => _shortcuts;
+
+    /// <summary>
+    /// Gets a value indicating whether the picker operates in a range mode (<c>DateRange</c> or <c>DateTimeRange</c>).
+    /// </summary>
+    public bool IsRangeMode =>
+        _pickerType is NaiveDatePickerType.DateRange or NaiveDatePickerType.DateTimeRange;
+
+    /// <summary>
+    /// Gets a value indicating whether the picker includes time selection (<c>DateTime</c> or <c>DateTimeRange</c>).
+    /// </summary>
+    public bool HasTimePart =>
+        _pickerType is NaiveDatePickerType.DateTime or NaiveDatePickerType.DateTimeRange;
+
+    /// <summary>
+    /// Gets a value indicating whether the calendar popup is currently open.
+    /// </summary>
+    public bool IsOpen => _activeOverlay is not null;
+
+    /// <summary>
+    /// Configures <see cref="PickerType"/> fluently.
+    /// </summary>
+    /// <param name="type">
+    /// Target picker mode.
+    /// </param>
+    /// <returns>
+    /// The current <see cref="NaiveDatePicker"/> instance.
+    /// </returns>
+    public NaiveDatePicker SetType(NaiveDatePickerType type)
+    {
+        PickerType = type;
+        return this;
+    }
+
+    /// <summary>
+    /// Configures <see cref="PickerSize"/> fluently.
+    /// </summary>
+    /// <param name="size">
+    /// Target NaiveUI size tier.
+    /// </param>
+    /// <returns>
+    /// The current <see cref="NaiveDatePicker"/> instance.
+    /// </returns>
+    public NaiveDatePicker SetSize(NaiveSize size)
+    {
+        PickerSize = size;
+        return this;
+    }
+
+    /// <summary>
+    /// Configures <see cref="Status"/> fluently.
+    /// </summary>
+    /// <param name="status">
+    /// Target validation status.
+    /// </param>
+    /// <returns>
+    /// The current <see cref="NaiveDatePicker"/> instance.
+    /// </returns>
+    public NaiveDatePicker SetStatus(NaiveStatus status)
+    {
+        Status = status;
+        return this;
+    }
+
+    /// <summary>
+    /// Configures <see cref="Placeholder"/> fluently.
+    /// </summary>
+    /// <param name="placeholder">
+    /// Placeholder prompt text.
+    /// </param>
+    /// <returns>
+    /// The current <see cref="NaiveDatePicker"/> instance.
+    /// </returns>
+    public NaiveDatePicker SetPlaceholder(string placeholder)
+    {
+        Placeholder = placeholder;
+        return this;
+    }
+
+    /// <summary>
+    /// Configures range <see cref="StartPlaceholder"/> and <see cref="EndPlaceholder"/> fluently.
+    /// </summary>
+    /// <param name="startPlaceholder">
+    /// Start placeholder text.
+    /// </param>
+    /// <param name="endPlaceholder">
+    /// End placeholder text.
+    /// </param>
+    /// <returns>
+    /// The current <see cref="NaiveDatePicker"/> instance.
+    /// </returns>
+    public NaiveDatePicker SetRangePlaceholders(string startPlaceholder, string endPlaceholder)
+    {
+        StartPlaceholder = startPlaceholder;
+        EndPlaceholder = endPlaceholder;
+        return this;
+    }
+
+    /// <summary>
+    /// Configures <see cref="Format"/> fluently.
+    /// </summary>
+    /// <param name="format">
+    /// Custom .NET format string.
+    /// </param>
+    /// <returns>
+    /// The current <see cref="NaiveDatePicker"/> instance.
+    /// </returns>
+    public NaiveDatePicker SetFormat(string format)
+    {
+        Format = format;
+        return this;
+    }
+
+    /// <summary>
+    /// Configures <see cref="IsClearable"/> fluently.
+    /// </summary>
+    /// <param name="clearable">
+    /// Whether the inline clear button is enabled.
+    /// </param>
+    /// <returns>
+    /// The current <see cref="NaiveDatePicker"/> instance.
+    /// </returns>
+    public NaiveDatePicker Clearable(bool clearable = true)
+    {
+        IsClearable = clearable;
+        InvalidateVisual();
+        return this;
+    }
+
+    /// <summary>
+    /// Configures <see cref="IsPanel"/> inline panel mode fluently.
+    /// </summary>
+    /// <param name="panel">
+    /// <c>true</c> to render directly inline; <c>false</c> for popup trigger mode.
+    /// </param>
+    /// <returns>
+    /// The current <see cref="NaiveDatePicker"/> instance.
+    /// </returns>
+    public NaiveDatePicker AsPanel(bool panel = true)
+    {
+        IsPanel = panel;
+        return this;
+    }
+
+    /// <summary>
+    /// Configures <see cref="Actions"/> footer buttons fluently.
+    /// </summary>
+    /// <param name="actions">
+    /// Bitwise combination of <see cref="NaiveDatePickerActions"/>.
+    /// </param>
+    /// <returns>
+    /// The current <see cref="NaiveDatePicker"/> instance.
+    /// </returns>
+    public NaiveDatePicker SetActions(NaiveDatePickerActions actions)
+    {
+        Actions = actions;
+        return this;
+    }
+
+    /// <summary>
+    /// Configures <see cref="IsDateDisabled"/> predicate fluently.
+    /// </summary>
+    /// <param name="predicate">
+    /// Predicate returning <c>true</c> for dates that cannot be selected.
+    /// </param>
+    /// <returns>
+    /// The current <see cref="NaiveDatePicker"/> instance.
+    /// </returns>
+    public NaiveDatePicker SetDateDisabled(Func<DateOnly, bool>? predicate)
+    {
+        IsDateDisabled = predicate;
+        return this;
+    }
+
+    /// <summary>
+    /// Replaces the footer shortcut list fluently.
+    /// </summary>
+    /// <param name="shortcuts">
+    /// Shortcut descriptors to show in the footer bar.
+    /// </param>
+    /// <returns>
+    /// The current <see cref="NaiveDatePicker"/> instance.
+    /// </returns>
+    public NaiveDatePicker SetShortcuts(IEnumerable<NaiveDateShortcut> shortcuts)
+    {
+        ArgumentNullException.ThrowIfNull(shortcuts);
+        _shortcuts.Clear();
+        _shortcuts.AddRange(shortcuts);
+        if (_isPanel)
+        {
+            RebuildInlinePanel();
+        }
+
+        return this;
+    }
+
+    /// <summary>
+    /// Configures an explicit trigger width fluently.
+    /// </summary>
+    /// <param name="width">
+    /// Trigger width in DIPs.
+    /// </param>
+    /// <returns>
+    /// The current <see cref="NaiveDatePicker"/> instance.
+    /// </returns>
+    public NaiveDatePicker SetWidth(double width)
+    {
+        Width = width;
+        _hasExplicitWidth = true;
+        return this;
+    }
+
+    /// <summary>
+    /// Configures the disabled state (<see cref="UIElement.IsEnabled"/>) fluently.
+    /// </summary>
+    /// <param name="disabled">
+    /// <c>true</c> to disable the picker; <c>false</c> to enable it.
+    /// </param>
+    /// <returns>
+    /// The current <see cref="NaiveDatePicker"/> instance.
+    /// </returns>
+    public NaiveDatePicker Disabled(bool disabled = true)
+    {
+        IsEnabled = !disabled;
+        Cursor = disabled || _isPanel ? null : CursorType.Hand;
+        if (disabled)
+        {
+            Close();
+        }
+
+        InvalidateVisual();
+        return this;
+    }
+
+    /// <summary>
+    /// Formats the active selection using <see cref="Format"/> and <see cref="PickerType"/>, or returns empty string when unset.
+    /// </summary>
+    /// <returns>
+    /// Formatted date, date-time, quarter, week, or range text.
+    /// </returns>
+    public string GetFormattedText()
+    {
+        if (IsRangeMode)
+        {
+            if (!_selectedRange.HasValue)
+            {
+                return string.Empty;
+            }
+
+            string s = FormatSingleDateTime(_selectedRange.Value.Start);
+            string e = FormatSingleDateTime(_selectedRange.Value.End);
+            return $"{s} {_separator} {e}";
+        }
+
+        return _selectedDateTime.HasValue
+            ? FormatSingleDateTime(_selectedDateTime.Value)
+            : string.Empty;
+    }
+
+    /// <summary>
+    /// Opens the anchored calendar popup inside the owning <see cref="Window"/>'s <see cref="OverlayLayer"/>.
+    /// </summary>
+    /// <param name="explicitWindow">
+    /// Optional explicit window for headless tests.
+    /// </param>
+    public void Open(Window? explicitWindow = null)
+    {
+        if (IsOpen || _isPanel || !IsEffectivelyEnabled)
+        {
+            return;
+        }
+
+        Window? window = explicitWindow ?? NaiveOverlayAnchorHelper.FindWindow(this);
+        if (window is null)
+        {
+            return;
+        }
+
+        NaiveDatePickerPanel panel = new(this, isInline: false);
+        Size panelSize = panel.ComputePreferredSize();
+        Thickness finalMargin = NaiveOverlayAnchorHelper.ComputeBelowMargin(
+            window,
+            this,
+            panelSize.Width + 12.0,
+            panelSize.Height + 12.0
+        );
+
+        NaiveDatePickerPopupSurface surface = new(panel) { Margin = finalMargin };
+
+        _activeSurface = surface;
+        _activeOverlay = new NaiveAnchoredOverlayBackdrop(surface, Close);
+        _hostWindow = window;
+        window.OverlayLayer.Add(_activeOverlay);
+
+        AnimatePopupReveal(surface, finalMargin);
+        InvalidateVisual();
+    }
+
+    /// <summary>
+    /// Closes the calendar popup if open.
+    /// </summary>
+    public void Close()
+    {
+        StopOpenAnimation();
+        if (_activeOverlay is null)
+        {
+            return;
+        }
+
+        _hostWindow?.OverlayLayer.Remove(_activeOverlay);
+        _activeOverlay = null;
+        _activeSurface = null;
+        _hostWindow = null;
+        InvalidateVisual();
+    }
+
+    /// <summary>
+    /// Applies a <see cref="NaiveDateShortcut"/> programmatically, updating the single date or range value.
+    /// </summary>
+    /// <param name="shortcut">
+    /// Shortcut to execute.
+    /// </param>
+    /// <param name="closePopup">
+    /// Whether to close an open popup after applying the shortcut.
+    /// </param>
+    public void ApplyShortcut(NaiveDateShortcut shortcut, bool closePopup = true)
+    {
+        ArgumentNullException.ThrowIfNull(shortcut);
+        if (IsRangeMode)
+        {
+            if (shortcut.RangeResolver is not null)
+            {
+                SelectedRange = shortcut.RangeResolver();
+            }
+            else if (shortcut.SingleResolver is not null)
+            {
+                DateTime dt = shortcut.SingleResolver();
+                SelectedRange = (dt, dt);
+            }
+        }
+        else
+        {
+            if (shortcut.SingleResolver is not null)
+            {
+                SelectedDateTime = shortcut.SingleResolver();
+            }
+            else if (shortcut.RangeResolver is not null)
+            {
+                SelectedDateTime = shortcut.RangeResolver().Start;
+            }
+        }
+
+        if (closePopup)
+        {
+            Close();
+        }
+    }
+
+    /// <summary>
+    /// Tracks visual tree attachment and closes any open popup when detached.
+    /// </summary>
+    /// <param name="oldRoot">
+    /// Previous visual root.
+    /// </param>
+    /// <param name="newRoot">
+    /// New visual root.
+    /// </param>
+    protected override void OnVisualRootChanged(Element? oldRoot, Element? newRoot)
+    {
+        base.OnVisualRootChanged(oldRoot, newRoot);
+        _isAttached = newRoot is not null;
+        if (!_isAttached)
+        {
+            Close();
+        }
+    }
+
+    /// <summary>
+    /// Cleans up active popup overlays and animations on disposal.
+    /// </summary>
+    protected override void OnDispose()
+    {
+        Close();
+        base.OnDispose();
+    }
+
+    /// <summary>
+    /// Measures either the inline embedded panel or the compact NaiveUI trigger bar.
     /// </summary>
     /// <param name="availableSize">
     /// Available layout space.
     /// </param>
     /// <returns>
-    /// Desired calendar panel size in DIPs.
+    /// Desired control dimensions in DIPs.
     /// </returns>
-    protected override Size MeasureContent(Size availableSize) =>
-        new(
-            CellSize * 7.0 + 16.0,
-            HeaderHeight + WeekdayHeight + CellSize * 6.0 + FooterHeight + 8.0
-        );
+    protected override Size MeasureContent(Size availableSize)
+    {
+        if (_isPanel && _inlinePanel is not null)
+        {
+            return base.MeasureContent(availableSize);
+        }
+
+        double defaultWidth = _pickerType switch
+        {
+            NaiveDatePickerType.DateTimeRange => 370.0,
+            NaiveDatePickerType.DateRange => 270.0,
+            NaiveDatePickerType.DateTime => 220.0,
+            _ => 210.0,
+        };
+        double w = !double.IsNaN(Width) && (_hasExplicitWidth || Width > 0) ? Width : defaultWidth;
+        double h = NaiveTheme.Metrics.GetControlHeight(_pickerSize);
+        return new Size(w, h);
+    }
 
     /// <summary>
-    /// Renders the month navigation header, weekday strip, 42-day grid, and Today footer button.
+    /// Renders either the bordered inline panel frame or the trigger input bar with single/range readouts and icons.
     /// </summary>
     /// <param name="context">
     /// Target graphics context.
     /// </param>
     protected override void OnRender(IGraphicsContext context)
     {
-        _dayCells.Clear();
         NaivePalette palette = NaiveTheme.ResolvePalette(Theme);
-        double padX = 8.0;
-        double gridWidth = CellSize * 7.0;
+        NaiveThemeMetrics metrics = NaiveTheme.Metrics;
+        double radius = metrics.BorderRadius;
+        Rect rect = GetSnappedBorderBounds(Bounds);
 
-        // Month header navigation bar.
-        _prevMonthRect = new Rect(padX, 4.0, 28.0, 28.0);
-        _nextMonthRect = new Rect(padX + gridWidth - 28.0, 4.0, 28.0, 28.0);
-
-        NaiveIcons.Draw(
-            context,
-            NaiveIconKind.ChevronLeft,
-            new Rect(
-                Bounds.X + _prevMonthRect.X + 7.0,
-                Bounds.Y + _prevMonthRect.Y + 7.0,
-                14.0,
-                14.0
-            ),
-            palette.Text2
-        );
-        NaiveIcons.Draw(
-            context,
-            NaiveIconKind.ChevronRight,
-            new Rect(
-                Bounds.X + _nextMonthRect.X + 7.0,
-                Bounds.Y + _nextMonthRect.Y + 7.0,
-                14.0,
-                14.0
-            ),
-            palette.Text2
-        );
-
-        string monthTitle = $"{_viewYear:D4}-{_viewMonth:D2}";
-        NaiveTextDrawing.Draw(
-            context,
-            GetGraphicsFactory(),
-            GetDpi(),
-            GetTextRunStyle(),
-            monthTitle,
-            new Rect(Bounds.X + padX + 32.0, Bounds.Y, gridWidth - 64.0, HeaderHeight),
-            palette.Text1,
-            fontSize: 14.0,
-            fontWeight: FontWeight.Medium,
-            horizontalAlignment: TextAlignment.Center,
-            verticalAlignment: TextAlignment.Center,
-            wrapping: TextWrapping.NoWrap,
-            trimming: TextTrimming.None,
-            owner: this,
-            transient: true
-        );
-
-        // Weekday column labels.
-        for (int c = 0; c < 7; c++)
+        if (_isPanel)
         {
-            Rect wdRect = new(
-                Bounds.X + padX + c * CellSize,
-                Bounds.Y + HeaderHeight,
-                CellSize,
-                WeekdayHeight
+            context.FillRoundedRectangle(rect, radius, radius, palette.CardBackground);
+            context.DrawRoundedRectangle(
+                rect,
+                radius,
+                radius,
+                palette.IsDark ? palette.Border : palette.Divider,
+                1.0,
+                strokeInset: true
             );
+            return;
+        }
+
+        bool enabled = IsEffectivelyEnabled;
+        Color bg = enabled ? palette.InputBackground : palette.InputDisabledBackground;
+        Color accentBorder = ResolveAccentBorder(palette);
+        Color border =
+            !enabled ? palette.Divider
+            : IsOpen ? accentBorder
+            : IsMouseOver ? ResolveHoverBorder(palette)
+            : _status is NaiveStatus.Warning or NaiveStatus.Error ? accentBorder
+            : palette.Border;
+
+        if (enabled && IsOpen)
+        {
+            Rect focusRing = new(rect.X - 1.5, rect.Y - 1.5, rect.Width + 3.0, rect.Height + 3.0);
+            context.DrawRoundedRectangle(
+                focusRing,
+                radius + 1.5,
+                radius + 1.5,
+                accentBorder.WithAlpha(51),
+                2.0,
+                strokeInset: false
+            );
+        }
+
+        context.FillRoundedRectangle(rect, radius, radius, bg);
+        context.DrawRoundedRectangle(rect, radius, radius, border, 1.0, strokeInset: true);
+
+        IGraphicsFactory factory = GetGraphicsFactory();
+        uint dpi = GetDpi();
+        double fontSize = metrics.GetFontSize(_pickerSize);
+        TextRunStyle baseStyle = new()
+        {
+            FontFamily = FontFamily,
+            FontSize = fontSize,
+            Weight = FontWeight.Normal,
+        };
+
+        bool hasValue = IsRangeMode ? _selectedRange.HasValue : _selectedDateTime.HasValue;
+        double textAreaLeft = rect.X + 12.0;
+        double textAreaWidth = Math.Max(0.0, rect.Width - 40.0);
+
+        if (IsRangeMode)
+        {
+            double sepW = 24.0;
+            double halfW = Math.Max(0.0, (textAreaWidth - sepW) * 0.5);
+            string startText = _selectedRange.HasValue
+                ? FormatSingleDateTime(_selectedRange.Value.Start)
+                : _startPlaceholder;
+            string endText = _selectedRange.HasValue
+                ? FormatSingleDateTime(_selectedRange.Value.End)
+                : _endPlaceholder;
+            Color valueFg =
+                !enabled ? palette.TextDisabled
+                : _selectedRange.HasValue ? palette.Text2
+                : palette.Placeholder;
+
             NaiveTextDrawing.Draw(
                 context,
-                GetGraphicsFactory(),
-                GetDpi(),
-                GetTextRunStyle(),
-                Weekdays[c],
-                wdRect,
+                factory,
+                dpi,
+                in baseStyle,
+                startText,
+                new Rect(textAreaLeft, rect.Y, halfW, rect.Height),
+                valueFg,
+                fontSize: fontSize,
+                horizontalAlignment: TextAlignment.Left,
+                verticalAlignment: TextAlignment.Center,
+                wrapping: TextWrapping.NoWrap,
+                trimming: TextTrimming.CharacterEllipsis,
+                owner: this,
+                transient: true
+            );
+
+            NaiveTextDrawing.Draw(
+                context,
+                factory,
+                dpi,
+                in baseStyle,
+                _separator,
+                new Rect(textAreaLeft + halfW, rect.Y, sepW, rect.Height),
                 palette.Text3,
-                fontSize: 12.0,
-                fontWeight: FontWeight.Normal,
+                fontSize: fontSize,
                 horizontalAlignment: TextAlignment.Center,
                 verticalAlignment: TextAlignment.Center,
                 wrapping: TextWrapping.NoWrap,
@@ -199,116 +1063,799 @@ internal sealed class NaiveCalendarPanel : Control
                 owner: this,
                 transient: true
             );
-        }
 
-        // 6x7 day grid.
-        DateOnly firstOfMonth = new(_viewYear, _viewMonth, 1);
-        int leadingDays = (int)firstOfMonth.DayOfWeek;
-        DateOnly gridStart = firstOfMonth.AddDays(-leadingDays);
-        DateOnly today = DateOnly.FromDateTime(DateTime.Today);
-
-        double gridTop = HeaderHeight + WeekdayHeight;
-
-        for (int idx = 0; idx < 42; idx++)
-        {
-            DateOnly day = gridStart.AddDays(idx);
-            int row = idx / 7;
-            int col = idx % 7;
-            bool inMonth = day.Month == _viewMonth && day.Year == _viewYear;
-            bool isSelected = _selectedDate.HasValue && _selectedDate.Value == day;
-            bool isToday = day == today;
-            bool isHovered = idx == _hoveredDay;
-
-            Rect localCell = new(
-                padX + col * CellSize,
-                gridTop + row * CellSize,
-                CellSize,
-                CellSize
-            );
-            _dayCells.Add((localCell, day, inMonth));
-
-            Rect drawCell = new(
-                Bounds.X + localCell.X + 3.0,
-                Bounds.Y + localCell.Y + 3.0,
-                CellSize - 6.0,
-                CellSize - 6.0
-            );
-
-            if (isSelected)
-            {
-                context.FillRoundedRectangle(drawCell, 3.0, 3.0, palette.Primary);
-            }
-            else if (isHovered)
-            {
-                context.FillRoundedRectangle(drawCell, 3.0, 3.0, palette.HoverBackground);
-            }
-
-            if (isToday && !isSelected)
-            {
-                context.DrawRoundedRectangle(
-                    drawCell,
-                    3.0,
-                    3.0,
-                    palette.Primary,
-                    1.0,
-                    strokeInset: true
-                );
-            }
-
-            Color fg =
-                isSelected ? palette.PrimaryText
-                : !inMonth ? palette.TextDisabled
-                : isToday ? palette.Primary
-                : palette.Text2;
-
-            DrawEngineText(
+            NaiveTextDrawing.Draw(
                 context,
-                day.Day.ToString().AsSpan(),
-                drawCell,
+                factory,
+                dpi,
+                in baseStyle,
+                endText,
+                new Rect(textAreaLeft + halfW + sepW, rect.Y, halfW, rect.Height),
+                valueFg,
+                fontSize: fontSize,
+                horizontalAlignment: TextAlignment.Left,
+                verticalAlignment: TextAlignment.Center,
+                wrapping: TextWrapping.NoWrap,
+                trimming: TextTrimming.CharacterEllipsis,
+                owner: this,
+                transient: true
+            );
+        }
+        else
+        {
+            string display = hasValue ? GetFormattedText() : _placeholder;
+            Color fg =
+                !enabled ? palette.TextDisabled
+                : hasValue ? palette.Text2
+                : palette.Placeholder;
+            NaiveTextDrawing.Draw(
+                context,
+                factory,
+                dpi,
+                in baseStyle,
+                display,
+                new Rect(textAreaLeft, rect.Y, textAreaWidth, rect.Height),
                 fg,
-                TextAlignment.Center,
-                TextAlignment.Center,
-                TextWrapping.NoWrap,
-                TextTrimming.None,
+                fontSize: fontSize,
+                horizontalAlignment: TextAlignment.Left,
+                verticalAlignment: TextAlignment.Center,
+                wrapping: TextWrapping.NoWrap,
+                trimming: TextTrimming.CharacterEllipsis,
                 owner: this,
                 transient: true
             );
         }
 
-        // Footer divider and Today shortcut button.
-        double footerY = gridTop + CellSize * 6.0 + 4.0;
-        context.DrawLine(
-            new Point(Bounds.X, Bounds.Y + footerY),
-            new Point(Bounds.X + Bounds.Width, Bounds.Y + footerY),
-            palette.Divider,
-            1.0,
-            pixelSnap: true
-        );
-
-        _todayRect = new Rect(padX + gridWidth - 64.0, footerY + 6.0, 64.0, 26.0);
-        Rect todayDraw = new(
-            Bounds.X + _todayRect.X,
-            Bounds.Y + _todayRect.Y,
-            _todayRect.Width,
-            _todayRect.Height
-        );
-        context.DrawRoundedRectangle(todayDraw, 3.0, 3.0, palette.Border, 1.0, strokeInset: true);
-        DrawEngineText(
-            context,
-            "Today".AsSpan(),
-            todayDraw,
-            palette.Primary,
-            TextAlignment.Center,
-            TextAlignment.Center,
-            TextWrapping.NoWrap,
-            TextTrimming.None,
-            owner: this,
-            transient: true
-        );
+        // Trailing circular clear button or calendar icon.
+        bool showClear = IsClearable && hasValue && IsMouseOver && enabled;
+        if (showClear)
+        {
+            const double btnSize = 16.0;
+            double btnX = rect.Right - 9.0 - btnSize;
+            double btnY = rect.Y + (rect.Height - btnSize) * 0.5;
+            Rect btnRect = new(btnX, btnY, btnSize, btnSize);
+            _clearRect = new Rect(
+                btnX - Bounds.X - 3.0,
+                btnY - Bounds.Y - 3.0,
+                btnSize + 6.0,
+                btnSize + 6.0
+            );
+            context.FillRoundedRectangle(
+                btnRect,
+                btnSize * 0.5,
+                btnSize * 0.5,
+                palette.Text3.WithAlpha(165)
+            );
+            const double glyphSize = 10.0;
+            Rect glyphRect = new(
+                btnX + (btnSize - glyphSize) * 0.5,
+                btnY + (btnSize - glyphSize) * 0.5,
+                glyphSize,
+                glyphSize
+            );
+            Color glyphColor = palette.IsDark ? Color.FromHex("#18181C") : Color.FromHex("#FFFFFF");
+            NaiveIcons.Draw(context, NaiveIconKind.Close, glyphRect, glyphColor);
+        }
+        else
+        {
+            _clearRect = default;
+            const double iconSize = 15.0;
+            double iconX = rect.Right - 10.0 - iconSize;
+            double iconY = rect.Y + (rect.Height - iconSize) * 0.5;
+            NaiveIcons.Draw(
+                context,
+                NaiveIconKind.Calendar,
+                new Rect(iconX, iconY, iconSize, iconSize),
+                enabled ? palette.Text3 : palette.TextDisabled
+            );
+        }
     }
 
     /// <summary>
-    /// Updates hovered day index as the pointer moves across the calendar grid.
+    /// Repaints hover state when pointer enters the trigger.
+    /// </summary>
+    protected override void OnMouseEnter()
+    {
+        base.OnMouseEnter();
+        if (!_isPanel)
+        {
+            InvalidateVisual();
+        }
+    }
+
+    /// <summary>
+    /// Restores default visual state when pointer leaves the trigger.
+    /// </summary>
+    protected override void OnMouseLeave()
+    {
+        base.OnMouseLeave();
+        if (!_isPanel)
+        {
+            InvalidateVisual();
+        }
+    }
+
+    /// <summary>
+    /// Clears selection on clear icon click or toggles the calendar popup in trigger mode.
+    /// </summary>
+    /// <param name="e">
+    /// Mouse event arguments.
+    /// </param>
+    protected override void OnMouseDown(MouseEventArgs e)
+    {
+        base.OnMouseDown(e);
+        if (_isPanel || !IsEffectivelyEnabled || e.Button != MouseButton.Left)
+        {
+            return;
+        }
+
+        e.Handled = true;
+        Point pos = e.GetPosition(this);
+        if (_clearRect.Width > 0 && _clearRect.Contains(pos))
+        {
+            ClearSelection(raiseCleared: true);
+            return;
+        }
+
+        if (IsOpen)
+        {
+            Close();
+        }
+        else
+        {
+            Open();
+        }
+    }
+
+    /// <summary>
+    /// Formats a single <see cref="DateTime"/> respecting <see cref="PickerType"/> (Quarter/Week special formats)
+    /// and any explicit <see cref="Format"/> override.
+    /// </summary>
+    /// <param name="dt">
+    /// Date-time value to format.
+    /// </param>
+    /// <returns>
+    /// Formatted string.
+    /// </returns>
+    internal string FormatSingleDateTime(DateTime dt)
+    {
+        if (!string.IsNullOrEmpty(_formatOverride))
+        {
+            return dt.ToString(_formatOverride, CultureInfo.InvariantCulture);
+        }
+
+        return _pickerType switch
+        {
+            NaiveDatePickerType.DateTime or NaiveDatePickerType.DateTimeRange => dt.ToString(
+                "yyyy-MM-dd HH:mm:ss",
+                CultureInfo.InvariantCulture
+            ),
+            NaiveDatePickerType.Month => dt.ToString("yyyy-MM", CultureInfo.InvariantCulture),
+            NaiveDatePickerType.Year => dt.ToString("yyyy", CultureInfo.InvariantCulture),
+            NaiveDatePickerType.Quarter => $"{dt.Year:D4}-Q{(dt.Month - 1) / 3 + 1}",
+            NaiveDatePickerType.Week => $"{ISOWeek.GetYear(dt):D4}-W{ISOWeek.GetWeekOfYear(dt):D2}",
+            _ => dt.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+        };
+    }
+
+    /// <summary>
+    /// Clears the active single or range selection and optionally raises <see cref="Cleared"/>.
+    /// </summary>
+    /// <param name="raiseCleared">
+    /// Whether to invoke <see cref="Cleared"/>.
+    /// </param>
+    internal void ClearSelection(bool raiseCleared)
+    {
+        if (IsRangeMode)
+        {
+            SelectedRange = null;
+        }
+        else
+        {
+            SetSelectedDateTimeInternal(null);
+        }
+
+        if (raiseCleared)
+        {
+            Cleared?.Invoke();
+        }
+    }
+
+    /// <summary>
+    /// Updates <see cref="_selectedDateTime"/> and notifies both <see cref="SelectedDateChanged"/> and
+    /// <see cref="SelectedDateTimeChanged"/> without redundant invocations.
+    /// </summary>
+    /// <param name="next">
+    /// New date-time value, or <c>null</c> to clear.
+    /// </param>
+    private void SetSelectedDateTimeInternal(DateTime? next)
+    {
+        DateOnly? oldDate = _selectedDateTime.HasValue
+            ? DateOnly.FromDateTime(_selectedDateTime.Value)
+            : null;
+        DateOnly? newDate = next.HasValue ? DateOnly.FromDateTime(next.Value) : null;
+        bool dateTimeChanged = _selectedDateTime != next;
+
+        if (!dateTimeChanged)
+        {
+            return;
+        }
+
+        _selectedDateTime = next;
+        _inlinePanel?.SyncFromOwner();
+        InvalidateVisual();
+
+        if (oldDate != newDate)
+        {
+            SelectedDateChanged?.Invoke(newDate);
+        }
+
+        SelectedDateTimeChanged?.Invoke(_selectedDateTime);
+    }
+
+    /// <summary>
+    /// Reconstructs the embedded inline calendar panel when <see cref="IsPanel"/> is <c>true</c>.
+    /// </summary>
+    private void RebuildInlinePanel()
+    {
+        _inlinePanel = new NaiveDatePickerPanel(this, isInline: true);
+        Padding = new Thickness(4);
+        Content = _inlinePanel;
+    }
+
+    /// <summary>
+    /// Animates the popup reveal smoothly via VSync <see cref="AnimationClock"/>.
+    /// </summary>
+    /// <param name="surface">
+    /// Popup surface to animate.
+    /// </param>
+    /// <param name="finalMargin">
+    /// Target resting margin.
+    /// </param>
+    private void AnimatePopupReveal(NaiveDatePickerPopupSurface surface, Thickness finalMargin)
+    {
+        StopOpenAnimation();
+        if (!Application.IsRunning || !_isAttached)
+        {
+            surface.Margin = finalMargin;
+            return;
+        }
+
+        const double offsetStart = -5.0;
+        surface.Margin = new Thickness(finalMargin.Left, finalMargin.Top + offsetStart, 0, 0);
+
+        AnimationClock clock = new(TimeSpan.FromMilliseconds(140), EnterEasing)
+        {
+            TickCallback = p =>
+            {
+                double t = Math.Clamp(p, 0.0, 1.0);
+                double dy = offsetStart * (1.0 - t);
+                surface.Margin = new Thickness(finalMargin.Left, finalMargin.Top + dy, 0, 0);
+            },
+            CompletedCallback = () =>
+            {
+                surface.Margin = finalMargin;
+                _openClock = null;
+            },
+        };
+        _openClock = clock;
+        clock.Start();
+    }
+
+    /// <summary>
+    /// Stops and clears the active popup reveal clock if running.
+    /// </summary>
+    private void StopOpenAnimation()
+    {
+        if (_openClock is not null)
+        {
+            _openClock.Stop();
+            _openClock = null;
+        }
+    }
+
+    /// <summary>
+    /// Resolves the focused/validation border color for the active <see cref="Status"/>.
+    /// </summary>
+    /// <param name="palette">
+    /// Active NaiveUI color palette.
+    /// </param>
+    /// <returns>
+    /// Accent border color.
+    /// </returns>
+    private Color ResolveAccentBorder(NaivePalette palette) =>
+        _status switch
+        {
+            NaiveStatus.Warning => palette.Warning,
+            NaiveStatus.Error => palette.Error,
+            NaiveStatus.Success => palette.Success,
+            _ => palette.Primary,
+        };
+
+    /// <summary>
+    /// Resolves the pointer-hover border color for the active <see cref="Status"/>.
+    /// </summary>
+    /// <param name="palette">
+    /// Active NaiveUI color palette.
+    /// </param>
+    /// <returns>
+    /// Hover border color.
+    /// </returns>
+    private Color ResolveHoverBorder(NaivePalette palette) =>
+        _status switch
+        {
+            NaiveStatus.Warning => palette.Warning,
+            NaiveStatus.Error => palette.Error,
+            NaiveStatus.Success => palette.Success,
+            _ => palette.PrimaryHover,
+        };
+
+    /// <summary>
+    /// Resolves the default display format for <paramref name="type"/>.
+    /// </summary>
+    /// <param name="type">
+    /// Picker mode.
+    /// </param>
+    /// <returns>
+    /// Canonical NaiveUI format string.
+    /// </returns>
+    private static string GetDefaultFormat(NaiveDatePickerType type) =>
+        type switch
+        {
+            NaiveDatePickerType.DateTime or NaiveDatePickerType.DateTimeRange =>
+                "yyyy-MM-dd HH:mm:ss",
+            NaiveDatePickerType.Month => "yyyy-MM",
+            NaiveDatePickerType.Year => "yyyy",
+            NaiveDatePickerType.Quarter => "yyyy-'Q'q",
+            NaiveDatePickerType.Week => "yyyy-'W'ww",
+            _ => "yyyy-MM-dd",
+        };
+
+    /// <summary>
+    /// Resolves the default footer actions matching NaiveUI <c>n-date-picker</c> per mode.
+    /// </summary>
+    /// <param name="type">
+    /// Picker mode.
+    /// </param>
+    /// <returns>
+    /// Default footer actions flags.
+    /// </returns>
+    private static NaiveDatePickerActions GetDefaultActions(NaiveDatePickerType type) =>
+        type switch
+        {
+            NaiveDatePickerType.DateTime
+            or NaiveDatePickerType.DateRange
+            or NaiveDatePickerType.DateTimeRange => NaiveDatePickerActions.Clear
+                | NaiveDatePickerActions.Now
+                | NaiveDatePickerActions.Confirm,
+            _ => NaiveDatePickerActions.Clear | NaiveDatePickerActions.Now,
+        };
+}
+
+/// <summary>
+/// Opaque elevated popup surface hosting <see cref="NaiveDatePickerPanel"/>.
+/// </summary>
+internal sealed class NaiveDatePickerPopupSurface : UserControl
+{
+    /// <summary>
+    /// Initializes a new instance of the <see cref="NaiveDatePickerPopupSurface"/> class.
+    /// </summary>
+    /// <param name="content">
+    /// Inner date picker panel.
+    /// </param>
+    internal NaiveDatePickerPopupSurface(Element content)
+    {
+        HorizontalAlignment = HorizontalAlignment.Left;
+        VerticalAlignment = VerticalAlignment.Top;
+        Padding = new Thickness(6);
+        Content = content;
+    }
+
+    /// <summary>
+    /// Prevents clicks inside the date picker popup from bubbling to the dismissal backdrop.
+    /// </summary>
+    /// <param name="e">
+    /// Mouse event arguments.
+    /// </param>
+    protected override void OnMouseDown(MouseEventArgs e)
+    {
+        base.OnMouseDown(e);
+        e.Handled = true;
+    }
+
+    /// <summary>
+    /// Renders the opaque NaiveUI popover surface with drop shadow and Dark Mode hairline border.
+    /// </summary>
+    /// <param name="context">
+    /// Target graphics context.
+    /// </param>
+    protected override void OnRender(IGraphicsContext context)
+    {
+        NaivePalette palette = NaiveTheme.ResolvePalette(Theme);
+        double radius = NaiveTheme.Metrics.BorderRadius;
+        Rect rect = GetSnappedBorderBounds(Bounds);
+
+        context.DrawBoxShadow(rect, radius, 16.0, palette.ShadowColor, 0.0, 5.0);
+        context.FillRoundedRectangle(rect, radius, radius, palette.PopoverBackground);
+        if (palette.IsDark)
+        {
+            context.DrawRoundedRectangle(
+                rect,
+                radius,
+                radius,
+                palette.Border,
+                1.0,
+                strokeInset: true
+            );
+        }
+    }
+}
+
+/// <summary>
+/// Interactive stateless-text calendar, month/year/quarter/week grid, dual-calendar range selector,
+/// inline time stepper bar, and shortcut/action footer hosted inside <see cref="NaiveDatePicker"/>.
+/// </summary>
+internal sealed class NaiveDatePickerPanel : Control
+{
+    /// <summary>
+    /// Internal active sub-grid view mode allowing header drill-down from Days to Months and Years.
+    /// </summary>
+    private enum PanelView
+    {
+        /// <summary>
+        /// Standard 7×6 monthly day grid (single or dual calendar).
+        /// </summary>
+        Days,
+
+        /// <summary>
+        /// 3×4 month grid (<c>Jan..Dec</c>).
+        /// </summary>
+        Months,
+
+        /// <summary>
+        /// 3×4 decade year grid.
+        /// </summary>
+        Years,
+
+        /// <summary>
+        /// 2×2 quarter grid (<c>Q1..Q4</c>).
+        /// </summary>
+        Quarters,
+    }
+
+    /// <summary>
+    /// Weekday column labels starting from Sunday (default NaiveUI calendar layout).
+    /// </summary>
+    private static readonly string[] WeekdaysSundayFirst =
+    [
+        "Su",
+        "Mo",
+        "Tu",
+        "We",
+        "Th",
+        "Fr",
+        "Sa",
+    ];
+
+    /// <summary>
+    /// Weekday column labels starting from Monday (ISO-8601 week picker layout so every week sits on one unbroken row).
+    /// </summary>
+    private static readonly string[] WeekdaysMondayFirst =
+    [
+        "Mo",
+        "Tu",
+        "We",
+        "Th",
+        "Fr",
+        "Sa",
+        "Su",
+    ];
+
+    /// <summary>
+    /// Abbreviated English month labels for the 3×4 month grid.
+    /// </summary>
+    private static readonly string[] MonthNames =
+    [
+        "Jan",
+        "Feb",
+        "Mar",
+        "Apr",
+        "May",
+        "Jun",
+        "Jul",
+        "Aug",
+        "Sep",
+        "Oct",
+        "Nov",
+        "Dec",
+    ];
+
+    /// <summary>
+    /// Single day cell dimension in DIPs.
+    /// </summary>
+    private const double CellSize = 32.0;
+
+    /// <summary>
+    /// Single calendar grid width (<c>7 × 32 + 16</c> DIPs).
+    /// </summary>
+    private const double SinglePaneWidth = CellSize * 7.0 + 16.0;
+
+    /// <summary>
+    /// Top navigation header height in DIPs.
+    /// </summary>
+    private const double HeaderHeight = 36.0;
+
+    /// <summary>
+    /// Weekday label strip height in DIPs.
+    /// </summary>
+    private const double WeekdayHeight = 24.0;
+
+    /// <summary>
+    /// Grid body height matching 6 rows of 32px cells (<c>192px</c>).
+    /// </summary>
+    private const double GridBodyHeight = CellSize * 6.0;
+
+    /// <summary>
+    /// Optional inline time stepper bar height in DIPs.
+    /// </summary>
+    private const double TimeBarHeight = 38.0;
+
+    /// <summary>
+    /// Footer bar height containing shortcuts and action buttons in DIPs.
+    /// </summary>
+    private const double FooterHeight = 40.0;
+
+    /// <summary>
+    /// Owning <see cref="NaiveDatePicker"/> instance.
+    /// </summary>
+    private readonly NaiveDatePicker _owner;
+
+    /// <summary>
+    /// Whether this panel is rendered inline (<see cref="NaiveDatePicker.IsPanel"/>) rather than inside a popup.
+    /// </summary>
+    private readonly bool _isInline;
+
+    /// <summary>
+    /// Cached interactive hit zones rebuilt on each render pass in local coordinates.
+    /// </summary>
+    private readonly List<(Rect Rect, Action OnClick)> _clickTargets = [];
+
+    /// <summary>
+    /// Cached day cell hit areas for hover highlight and range preview band calculation.
+    /// </summary>
+    private readonly List<(Rect Rect, DateOnly Date, bool Disabled)> _dayHits = [];
+
+    /// <summary>
+    /// Cached month/year/quarter tile hit areas for hover highlight.
+    /// </summary>
+    private readonly List<(Rect Rect, int Key, bool Disabled)> _tileHits = [];
+
+    /// <summary>
+    /// Current active grid view mode.
+    /// </summary>
+    private PanelView _activeView;
+
+    /// <summary>
+    /// Displayed calendar year (left calendar in range mode).
+    /// </summary>
+    private int _viewYear;
+
+    /// <summary>
+    /// Displayed calendar month 1..12 (left calendar in range mode).
+    /// </summary>
+    private int _viewMonth;
+
+    /// <summary>
+    /// Pending single date-time edited inside the panel before confirmation.
+    /// </summary>
+    private DateTime? _pendingSingle;
+
+    /// <summary>
+    /// Pending range start date-time edited inside the panel.
+    /// </summary>
+    private DateTime? _pendingStart;
+
+    /// <summary>
+    /// Pending range end date-time edited inside the panel.
+    /// </summary>
+    private DateTime? _pendingEnd;
+
+    /// <summary>
+    /// Tracks whether the user has picked the first range endpoint and is hovering to pick the second.
+    /// </summary>
+    private bool _awaitingRangeEnd;
+
+    /// <summary>
+    /// Currently hovered calendar date, or <c>null</c>.
+    /// </summary>
+    private DateOnly? _hoveredDate;
+
+    /// <summary>
+    /// Currently hovered month/year/quarter tile key, or <c>-1</c>.
+    /// </summary>
+    private int _hoveredTile = -1;
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="NaiveDatePickerPanel"/> class.
+    /// </summary>
+    /// <param name="owner">
+    /// Owning date picker control.
+    /// </param>
+    /// <param name="isInline">
+    /// Whether hosted inline inside <see cref="NaiveDatePicker"/>.
+    /// </param>
+    internal NaiveDatePickerPanel(NaiveDatePicker owner, bool isInline)
+    {
+        _owner = owner;
+        _isInline = isInline;
+        FontSize = 13.0;
+        Cursor = CursorType.Hand;
+        _activeView = ResolveInitialView(owner.PickerType);
+        SyncFromOwner();
+    }
+
+    /// <summary>
+    /// Computes the preferred panel dimensions in DIPs for the active mode, time bar, and footer.
+    /// </summary>
+    /// <returns>
+    /// Preferred panel size in DIPs.
+    /// </returns>
+    internal Size ComputePreferredSize()
+    {
+        bool isDual = _owner.IsRangeMode && _activeView == PanelView.Days;
+        double width = isDual ? SinglePaneWidth * 2.0 + 1.0 : SinglePaneWidth;
+        double bodyHeight =
+            _activeView == PanelView.Days ? WeekdayHeight + GridBodyHeight : GridBodyHeight;
+        double timeHeight = _owner.HasTimePart ? TimeBarHeight : 0.0;
+        bool hasFooter =
+            _owner.Shortcuts.Count > 0 || _owner.Actions != NaiveDatePickerActions.None;
+        double footerH = hasFooter ? FooterHeight : 4.0;
+        return new Size(width, HeaderHeight + bodyHeight + timeHeight + footerH + 4.0);
+    }
+
+    /// <summary>
+    /// Synchronizes pending selection and displayed month/year with the owning <see cref="NaiveDatePicker"/>.
+    /// </summary>
+    internal void SyncFromOwner()
+    {
+        _pendingSingle = _owner.SelectedDateTime;
+        _pendingStart = _owner.SelectedRange?.Start;
+        _pendingEnd = _owner.SelectedRange?.End;
+        _awaitingRangeEnd = false;
+
+        DateTime anchor = _owner.IsRangeMode
+            ? (_pendingStart ?? DateTime.Today)
+            : (_pendingSingle ?? DateTime.Today);
+        _viewYear = anchor.Year;
+        _viewMonth = anchor.Month;
+        InvalidateVisual();
+    }
+
+    /// <summary>
+    /// Measures the panel dimensions.
+    /// </summary>
+    /// <param name="availableSize">
+    /// Available layout space.
+    /// </param>
+    /// <returns>
+    /// Desired panel size in DIPs.
+    /// </returns>
+    protected override Size MeasureContent(Size availableSize) => ComputePreferredSize();
+
+    /// <summary>
+    /// Renders navigation headers, calendar/month/year/quarter grids, optional time steppers, and footer shortcuts/actions.
+    /// </summary>
+    /// <param name="context">
+    /// Target graphics context.
+    /// </param>
+    protected override void OnRender(IGraphicsContext context)
+    {
+        _clickTargets.Clear();
+        _dayHits.Clear();
+        _tileHits.Clear();
+
+        NaivePalette palette = NaiveTheme.ResolvePalette(Theme);
+        IGraphicsFactory factory = GetGraphicsFactory();
+        uint dpi = GetDpi();
+        TextRunStyle baseStyle = new()
+        {
+            FontFamily = FontFamily,
+            FontSize = 13.0,
+            Weight = FontWeight.Normal,
+        };
+
+        bool isDual = _owner.IsRangeMode && _activeView == PanelView.Days;
+        double cursorY;
+
+        // Phase 1: Render calendar body (single/dual days, months, years, or quarters).
+        if (isDual)
+        {
+            DateOnly rightMonth = new DateOnly(_viewYear, _viewMonth, 1).AddMonths(1);
+            RenderDayPane(
+                context,
+                factory,
+                dpi,
+                in baseStyle,
+                palette,
+                0.0,
+                _viewYear,
+                _viewMonth,
+                showLeftNav: true,
+                showRightNav: false
+            );
+
+            // 1px vertical hairline dividing left and right range calendars.
+            double divX = Bounds.X + SinglePaneWidth + 0.5;
+            context.DrawLine(
+                new Point(divX, Bounds.Y + 4.0),
+                new Point(divX, Bounds.Y + HeaderHeight + WeekdayHeight + GridBodyHeight),
+                palette.Divider,
+                1.0,
+                pixelSnap: true
+            );
+
+            RenderDayPane(
+                context,
+                factory,
+                dpi,
+                in baseStyle,
+                palette,
+                SinglePaneWidth + 1.0,
+                rightMonth.Year,
+                rightMonth.Month,
+                showLeftNav: false,
+                showRightNav: true
+            );
+            cursorY = HeaderHeight + WeekdayHeight + GridBodyHeight;
+        }
+        else if (_activeView == PanelView.Days)
+        {
+            RenderDayPane(
+                context,
+                factory,
+                dpi,
+                in baseStyle,
+                palette,
+                0.0,
+                _viewYear,
+                _viewMonth,
+                showLeftNav: true,
+                showRightNav: true
+            );
+            cursorY = HeaderHeight + WeekdayHeight + GridBodyHeight;
+        }
+        else if (_activeView == PanelView.Months)
+        {
+            RenderMonthGrid(context, factory, dpi, in baseStyle, palette);
+            cursorY = HeaderHeight + GridBodyHeight;
+        }
+        else if (_activeView == PanelView.Years)
+        {
+            RenderYearGrid(context, factory, dpi, in baseStyle, palette);
+            cursorY = HeaderHeight + GridBodyHeight;
+        }
+        else
+        {
+            RenderQuarterGrid(context, factory, dpi, in baseStyle, palette);
+            cursorY = HeaderHeight + GridBodyHeight;
+        }
+
+        // Phase 2: Render optional inline time stepper bar for DateTime / DateTimeRange.
+        if (_owner.HasTimePart)
+        {
+            RenderTimeBar(context, factory, dpi, in baseStyle, palette, cursorY);
+            cursorY += TimeBarHeight;
+        }
+
+        // Phase 3: Render footer bar with shortcuts on left and action buttons on right.
+        if (_owner.Shortcuts.Count > 0 || _owner.Actions != NaiveDatePickerActions.None)
+        {
+            RenderFooterBar(context, factory, dpi, in baseStyle, palette, cursorY);
+        }
+    }
+
+    /// <summary>
+    /// Updates hovered date or tile highlights on pointer movement.
     /// </summary>
     /// <param name="e">
     /// Mouse event arguments.
@@ -317,38 +1864,61 @@ internal sealed class NaiveCalendarPanel : Control
     {
         base.OnMouseMove(e);
         Point pos = e.GetPosition(this);
-        int hit = -1;
-        for (int i = 0; i < _dayCells.Count; i++)
+
+        if (_activeView == PanelView.Days)
         {
-            if (_dayCells[i].LocalRect.Contains(pos))
+            DateOnly? hitDate = null;
+            foreach ((Rect r, DateOnly d, bool disabled) in _dayHits)
             {
-                hit = i;
-                break;
+                if (!disabled && r.Contains(pos))
+                {
+                    hitDate = d;
+                    break;
+                }
+            }
+
+            if (hitDate != _hoveredDate)
+            {
+                _hoveredDate = hitDate;
+                InvalidateVisual();
             }
         }
-
-        if (hit != _hoveredDay)
+        else
         {
-            _hoveredDay = hit;
-            InvalidateVisual();
+            int hitTile = -1;
+            foreach ((Rect r, int key, bool disabled) in _tileHits)
+            {
+                if (!disabled && r.Contains(pos))
+                {
+                    hitTile = key;
+                    break;
+                }
+            }
+
+            if (hitTile != _hoveredTile)
+            {
+                _hoveredTile = hitTile;
+                InvalidateVisual();
+            }
         }
     }
 
     /// <summary>
-    /// Clears hovered day highlight when pointer leaves the calendar.
+    /// Clears hovered date/tile highlights when the pointer leaves the panel.
     /// </summary>
     protected override void OnMouseLeave()
     {
         base.OnMouseLeave();
-        if (_hoveredDay != -1)
+        if (_hoveredDate.HasValue || _hoveredTile != -1)
         {
-            _hoveredDay = -1;
+            _hoveredDate = null;
+            _hoveredTile = -1;
             InvalidateVisual();
         }
     }
 
     /// <summary>
-    /// Handles month stepping, Today shortcut, and day selection clicks.
+    /// Dispatches clicks to navigation arrows, day/month/year/quarter tiles, time steppers, shortcuts, and actions.
     /// </summary>
     /// <param name="e">
     /// Mouse event arguments.
@@ -362,331 +1932,1661 @@ internal sealed class NaiveCalendarPanel : Control
         }
 
         Point pos = e.GetPosition(this);
-        if (_prevMonthRect.Contains(pos))
+        foreach ((Rect targetRect, Action action) in _clickTargets)
         {
-            e.Handled = true;
-            DateOnly prev = new DateOnly(_viewYear, _viewMonth, 1).AddMonths(-1);
-            _viewYear = prev.Year;
-            _viewMonth = prev.Month;
-            InvalidateVisual();
-            return;
-        }
-
-        if (_nextMonthRect.Contains(pos))
-        {
-            e.Handled = true;
-            DateOnly next = new DateOnly(_viewYear, _viewMonth, 1).AddMonths(1);
-            _viewYear = next.Year;
-            _viewMonth = next.Month;
-            InvalidateVisual();
-            return;
-        }
-
-        if (_todayRect.Contains(pos))
-        {
-            e.Handled = true;
-            _onPicked(DateOnly.FromDateTime(DateTime.Today));
-            return;
-        }
-
-        for (int i = 0; i < _dayCells.Count; i++)
-        {
-            if (_dayCells[i].LocalRect.Contains(pos))
+            if (targetRect.Contains(pos))
             {
                 e.Handled = true;
-                _onPicked(_dayCells[i].Date);
+                action();
                 return;
             }
         }
     }
-}
-
-/// <summary>
-/// NaiveUI date picker input field opening an anchored Sketch-faithful monthly calendar overlay.
-/// </summary>
-/// <remarks>
-/// Mirrors <c>数据录入/日期选择器</c> from the Sketch design library: 34px input height, <c>yyyy-MM-dd</c> readout,
-/// emerald selected day fill, clearable value, and Today shortcut.
-/// </remarks>
-public class NaiveDatePicker : Control
-{
-    /// <summary>
-    /// Active anchored calendar overlay when open.
-    /// </summary>
-    private NaiveAnchoredOverlayBackdrop? _activeOverlay;
 
     /// <summary>
-    /// Host window owning the overlay.
+    /// Renders one 7×6 monthly calendar pane (used standalone or side-by-side for range pickers).
     /// </summary>
-    private Window? _hostWindow;
-
-    /// <summary>
-    /// Cached local hit rectangle for the clear button.
-    /// </summary>
-    private Rect _clearRect;
-
-    /// <summary>
-    /// Backing field for <see cref="SelectedDate"/>.
-    /// </summary>
-    private DateOnly? _selectedDate;
-
-    /// <summary>
-    /// Backing field for <see cref="Placeholder"/>.
-    /// </summary>
-    private string _placeholder = "Select date";
-
-    /// <summary>
-    /// Occurs whenever <see cref="SelectedDate"/> changes.
-    /// </summary>
-    public event Action<DateOnly?>? SelectedDateChanged;
-
-    /// <summary>
-    /// Initializes a new instance of the <see cref="NaiveDatePicker"/> class.
-    /// </summary>
-    public NaiveDatePicker()
+    /// <param name="context">
+    /// Target graphics context.
+    /// </param>
+    /// <param name="factory">
+    /// Active graphics factory.
+    /// </param>
+    /// <param name="dpi">
+    /// Current monitor DPI.
+    /// </param>
+    /// <param name="baseStyle">
+    /// Baseline text style.
+    /// </param>
+    /// <param name="palette">
+    /// Active NaiveUI color palette.
+    /// </param>
+    /// <param name="paneOffsetX">
+    /// Local horizontal offset of this calendar pane.
+    /// </param>
+    /// <param name="year">
+    /// Calendar year.
+    /// </param>
+    /// <param name="month">
+    /// Calendar month (1..12).
+    /// </param>
+    /// <param name="showLeftNav">
+    /// Whether to render <c>«</c> (prev year) and <c>‹</c> (prev month) arrows.
+    /// </param>
+    /// <param name="showRightNav">
+    /// Whether to render <c>›</c> (next month) and <c>»</c> (next year) arrows.
+    /// </param>
+    private void RenderDayPane(
+        IGraphicsContext context,
+        IGraphicsFactory factory,
+        uint dpi,
+        in TextRunStyle baseStyle,
+        NaivePalette palette,
+        double paneOffsetX,
+        int year,
+        int month,
+        bool showLeftNav,
+        bool showRightNav
+    )
     {
-        Width = 220.0;
-        HorizontalAlignment = HorizontalAlignment.Left;
-        VerticalAlignment = VerticalAlignment.Center;
-        FontSize = 14.0;
-        Cursor = CursorType.Hand;
+        double padX = paneOffsetX + 8.0;
+        double gridWidth = CellSize * 7.0;
+
+        // Navigation buttons (Prev Year, Prev Month, Next Month, Next Year).
+        if (showLeftNav)
+        {
+            AddNavButton(
+                context,
+                factory,
+                dpi,
+                in baseStyle,
+                palette,
+                new Rect(padX, 4.0, 24.0, 28.0),
+                "«",
+                () => StepCalendarMonths(-12)
+            );
+            AddNavButton(
+                context,
+                factory,
+                dpi,
+                in baseStyle,
+                palette,
+                new Rect(padX + 24.0, 4.0, 24.0, 28.0),
+                "‹",
+                () => StepCalendarMonths(-1)
+            );
+        }
+
+        if (showRightNav)
+        {
+            AddNavButton(
+                context,
+                factory,
+                dpi,
+                in baseStyle,
+                palette,
+                new Rect(padX + gridWidth - 48.0, 4.0, 24.0, 28.0),
+                "›",
+                () => StepCalendarMonths(1)
+            );
+            AddNavButton(
+                context,
+                factory,
+                dpi,
+                in baseStyle,
+                palette,
+                new Rect(padX + gridWidth - 24.0, 4.0, 24.0, 28.0),
+                "»",
+                () => StepCalendarMonths(12)
+            );
+        }
+
+        // Clickable Year-Month header title allowing drill-down into Month grid (single calendar modes).
+        Rect titleLocal = new(padX + 52.0, 4.0, gridWidth - 104.0, 28.0);
+        if (!_owner.IsRangeMode)
+        {
+            _clickTargets.Add((titleLocal, () =>
+                {
+                    _activeView = PanelView.Months;
+                    InvalidateVisual();
+                }));
+        }
+
+        NaiveTextDrawing.Draw(
+            context,
+            factory,
+            dpi,
+            in baseStyle,
+            $"{year:D4}-{month:D2}",
+            new Rect(
+                Bounds.X + titleLocal.X,
+                Bounds.Y + titleLocal.Y,
+                titleLocal.Width,
+                titleLocal.Height
+            ),
+            palette.Text1,
+            fontSize: 14.0,
+            fontWeight: FontWeight.Medium,
+            horizontalAlignment: TextAlignment.Center,
+            verticalAlignment: TextAlignment.Center,
+            owner: this,
+            transient: true
+        );
+
+        bool isWeekMode = _owner.PickerType == NaiveDatePickerType.Week;
+        string[] weekdayLabels = isWeekMode ? WeekdaysMondayFirst : WeekdaysSundayFirst;
+
+        // Weekday column labels.
+        for (int c = 0; c < 7; c++)
+        {
+            Rect wdRect = new(
+                Bounds.X + padX + c * CellSize,
+                Bounds.Y + HeaderHeight,
+                CellSize,
+                WeekdayHeight
+            );
+            NaiveTextDrawing.Draw(
+                context,
+                factory,
+                dpi,
+                in baseStyle,
+                weekdayLabels[c],
+                wdRect,
+                palette.Text3,
+                fontSize: 12.0,
+                horizontalAlignment: TextAlignment.Center,
+                verticalAlignment: TextAlignment.Center,
+                owner: this,
+                transient: true
+            );
+        }
+
+        // Compute effective range preview bounds for DateRange / DateTimeRange.
+        (DateOnly? rangeStart, DateOnly? rangeEnd) = ResolveVisualRange();
+
+        DateOnly firstOfMonth = new(year, month, 1);
+        int leadingDays = isWeekMode
+            ? ((int)firstOfMonth.DayOfWeek + 6) % 7
+            : (int)firstOfMonth.DayOfWeek;
+        DateOnly gridStart = firstOfMonth.AddDays(-leadingDays);
+        DateOnly today = DateOnly.FromDateTime(DateTime.Today);
+        double gridTop = HeaderHeight + WeekdayHeight;
+        DateOnly? selectedSingleDate = _pendingSingle.HasValue
+            ? DateOnly.FromDateTime(_pendingSingle.Value)
+            : null;
+
+        for (int idx = 0; idx < 42; idx++)
+        {
+            DateOnly day = gridStart.AddDays(idx);
+            int row = idx / 7;
+            int col = idx % 7;
+            bool inMonth = day.Month == month && day.Year == year;
+            bool disabled = _owner.IsDateDisabled?.Invoke(day) == true;
+
+            Rect localCell = new(
+                padX + col * CellSize,
+                gridTop + row * CellSize,
+                CellSize,
+                CellSize
+            );
+            _dayHits.Add((localCell, day, disabled));
+
+            if (!disabled)
+            {
+                DateOnly capturedDay = day;
+                _clickTargets.Add((localCell, () => HandleDayClick(capturedDay)));
+            }
+
+            Rect drawCell = new(
+                Bounds.X + localCell.X + 3.0,
+                Bounds.Y + localCell.Y + 3.0,
+                CellSize - 6.0,
+                CellSize - 6.0
+            );
+
+            bool isSelectedEndpoint = false;
+            bool inRangeBand = false;
+            bool isWeekSelected = false;
+            bool isWeekHovered = false;
+
+            if (_owner.IsRangeMode && inMonth && rangeStart.HasValue)
+            {
+                if (rangeEnd.HasValue)
+                {
+                    isSelectedEndpoint = day == rangeStart.Value || day == rangeEnd.Value;
+                    inRangeBand = day > rangeStart.Value && day < rangeEnd.Value;
+                }
+                else
+                {
+                    isSelectedEndpoint = day == rangeStart.Value;
+                }
+            }
+            else if (isWeekMode)
+            {
+                if (selectedSingleDate.HasValue && IsSameIsoWeek(day, selectedSingleDate.Value))
+                {
+                    isWeekSelected = true;
+                }
+                else if (_hoveredDate.HasValue && IsSameIsoWeek(day, _hoveredDate.Value))
+                {
+                    isWeekHovered = true;
+                }
+            }
+            else if (
+                !_owner.IsRangeMode
+                && selectedSingleDate.HasValue
+                && day == selectedSingleDate.Value
+            )
+            {
+                isSelectedEndpoint = true;
+            }
+
+            // Draw continuous tinted range band or week highlight band.
+            if (inRangeBand || (isWeekSelected && !disabled))
+            {
+                Rect bandRect = new(
+                    Bounds.X + localCell.X,
+                    Bounds.Y + localCell.Y + 3.0,
+                    CellSize,
+                    CellSize - 6.0
+                );
+                Color bandFill = isWeekSelected
+                    ? palette.Primary
+                    : palette.Primary.WithAlpha(palette.IsDark ? (byte)52 : (byte)32);
+                context.FillRectangle(bandRect, bandFill);
+            }
+            else if (isWeekHovered && !disabled)
+            {
+                Rect bandRect = new(
+                    Bounds.X + localCell.X,
+                    Bounds.Y + localCell.Y + 3.0,
+                    CellSize,
+                    CellSize - 6.0
+                );
+                context.FillRectangle(bandRect, palette.HoverBackground);
+            }
+
+            if (disabled)
+            {
+                context.FillRectangle(
+                    new Rect(
+                        Bounds.X + localCell.X,
+                        Bounds.Y + localCell.Y + 3.0,
+                        CellSize,
+                        CellSize - 6.0
+                    ),
+                    palette.InputDisabledBackground
+                );
+            }
+            else if (isSelectedEndpoint)
+            {
+                context.FillRoundedRectangle(drawCell, 3.0, 3.0, palette.Primary);
+            }
+            else if (_hoveredDate == day && !isWeekMode)
+            {
+                context.FillRoundedRectangle(drawCell, 3.0, 3.0, palette.HoverBackground);
+            }
+
+            if (day == today && !isSelectedEndpoint && !isWeekSelected)
+            {
+                context.DrawRoundedRectangle(
+                    drawCell,
+                    3.0,
+                    3.0,
+                    palette.Primary,
+                    1.0,
+                    strokeInset: true
+                );
+            }
+
+            Color fg =
+                disabled ? palette.TextDisabled
+                : (isSelectedEndpoint || isWeekSelected) ? palette.PrimaryText
+                : !inMonth ? palette.TextDisabled
+                : day == today ? palette.Primary
+                : palette.Text2;
+
+            NaiveTextDrawing.Draw(
+                context,
+                factory,
+                dpi,
+                in baseStyle,
+                day.Day.ToString(CultureInfo.InvariantCulture),
+                drawCell,
+                fg,
+                fontSize: 13.0,
+                fontWeight: isSelectedEndpoint || isWeekSelected
+                    ? FontWeight.Medium
+                    : FontWeight.Normal,
+                horizontalAlignment: TextAlignment.Center,
+                verticalAlignment: TextAlignment.Center,
+                owner: this,
+                transient: true
+            );
+        }
     }
 
     /// <summary>
-    /// Gets or sets the selected date value, or <c>null</c> when cleared.
+    /// Renders the 3×4 Month selection grid (<c>Jan..Dec</c>).
     /// </summary>
-    public DateOnly? SelectedDate
+    /// <param name="context">
+    /// Target graphics context.
+    /// </param>
+    /// <param name="factory">
+    /// Active graphics factory.
+    /// </param>
+    /// <param name="dpi">
+    /// Current monitor DPI.
+    /// </param>
+    /// <param name="baseStyle">
+    /// Baseline text style.
+    /// </param>
+    /// <param name="palette">
+    /// Active NaiveUI color palette.
+    /// </param>
+    private void RenderMonthGrid(
+        IGraphicsContext context,
+        IGraphicsFactory factory,
+        uint dpi,
+        in TextRunStyle baseStyle,
+        NaivePalette palette
+    )
     {
-        get => _selectedDate;
-        set
-        {
-            if (_selectedDate != value)
+        double padX = 8.0;
+        double gridW = SinglePaneWidth - 16.0;
+        AddNavButton(
+            context,
+            factory,
+            dpi,
+            in baseStyle,
+            palette,
+            new Rect(padX, 4.0, 28.0, 28.0),
+            "«",
+            () =>
             {
-                _selectedDate = value;
+                _viewYear--;
                 InvalidateVisual();
-                SelectedDateChanged?.Invoke(_selectedDate);
+            }
+        );
+        AddNavButton(
+            context,
+            factory,
+            dpi,
+            in baseStyle,
+            palette,
+            new Rect(padX + gridW - 28.0, 4.0, 28.0, 28.0),
+            "»",
+            () =>
+            {
+                _viewYear++;
+                InvalidateVisual();
+            }
+        );
+
+        Rect titleLocal = new(padX + 36.0, 4.0, gridW - 72.0, 28.0);
+        _clickTargets.Add((titleLocal, () =>
+            {
+                _activeView = PanelView.Years;
+                InvalidateVisual();
+            }));
+        NaiveTextDrawing.Draw(
+            context,
+            factory,
+            dpi,
+            in baseStyle,
+            _viewYear.ToString(CultureInfo.InvariantCulture),
+            new Rect(
+                Bounds.X + titleLocal.X,
+                Bounds.Y + titleLocal.Y,
+                titleLocal.Width,
+                titleLocal.Height
+            ),
+            palette.Text1,
+            fontSize: 14.0,
+            fontWeight: FontWeight.Medium,
+            horizontalAlignment: TextAlignment.Center,
+            verticalAlignment: TextAlignment.Center,
+            owner: this,
+            transient: true
+        );
+
+        double tileW = gridW / 3.0;
+        double tileH = GridBodyHeight / 4.0;
+        for (int m = 1; m <= 12; m++)
+        {
+            int idx = m - 1;
+            int row = idx / 3;
+            int col = idx % 3;
+            bool selected =
+                _pendingSingle.HasValue
+                && _pendingSingle.Value.Year == _viewYear
+                && _pendingSingle.Value.Month == m;
+            bool disabled = _owner.IsDateDisabled?.Invoke(new DateOnly(_viewYear, m, 1)) == true;
+
+            Rect local = new(
+                padX + col * tileW + 6.0,
+                HeaderHeight + row * tileH + 8.0,
+                tileW - 12.0,
+                tileH - 16.0
+            );
+            _tileHits.Add((local, m, disabled));
+            if (!disabled)
+            {
+                int capturedMonth = m;
+                _clickTargets.Add((local, () => HandleMonthTileClick(capturedMonth)));
+            }
+
+            DrawGridTile(
+                context,
+                factory,
+                dpi,
+                in baseStyle,
+                palette,
+                local,
+                MonthNames[idx],
+                selected,
+                _hoveredTile == m,
+                disabled
+            );
+        }
+    }
+
+    /// <summary>
+    /// Renders the 3×4 decade Year selection grid.
+    /// </summary>
+    /// <param name="context">
+    /// Target graphics context.
+    /// </param>
+    /// <param name="factory">
+    /// Active graphics factory.
+    /// </param>
+    /// <param name="dpi">
+    /// Current monitor DPI.
+    /// </param>
+    /// <param name="baseStyle">
+    /// Baseline text style.
+    /// </param>
+    /// <param name="palette">
+    /// Active NaiveUI color palette.
+    /// </param>
+    private void RenderYearGrid(
+        IGraphicsContext context,
+        IGraphicsFactory factory,
+        uint dpi,
+        in TextRunStyle baseStyle,
+        NaivePalette palette
+    )
+    {
+        double padX = 8.0;
+        double gridW = SinglePaneWidth - 16.0;
+        int decadeStart = (_viewYear / 10) * 10;
+
+        AddNavButton(
+            context,
+            factory,
+            dpi,
+            in baseStyle,
+            palette,
+            new Rect(padX, 4.0, 28.0, 28.0),
+            "«",
+            () =>
+            {
+                _viewYear -= 10;
+                InvalidateVisual();
+            }
+        );
+        AddNavButton(
+            context,
+            factory,
+            dpi,
+            in baseStyle,
+            palette,
+            new Rect(padX + gridW - 28.0, 4.0, 28.0, 28.0),
+            "»",
+            () =>
+            {
+                _viewYear += 10;
+                InvalidateVisual();
+            }
+        );
+
+        NaiveTextDrawing.Draw(
+            context,
+            factory,
+            dpi,
+            in baseStyle,
+            $"{decadeStart} - {decadeStart + 11}",
+            new Rect(Bounds.X + padX + 36.0, Bounds.Y + 4.0, gridW - 72.0, 28.0),
+            palette.Text1,
+            fontSize: 14.0,
+            fontWeight: FontWeight.Medium,
+            horizontalAlignment: TextAlignment.Center,
+            verticalAlignment: TextAlignment.Center,
+            owner: this,
+            transient: true
+        );
+
+        double tileW = gridW / 3.0;
+        double tileH = GridBodyHeight / 4.0;
+        for (int i = 0; i < 12; i++)
+        {
+            int yr = decadeStart + i;
+            int row = i / 3;
+            int col = i % 3;
+            bool selected = _pendingSingle.HasValue && _pendingSingle.Value.Year == yr;
+            bool disabled = _owner.IsDateDisabled?.Invoke(new DateOnly(yr, 1, 1)) == true;
+
+            Rect local = new(
+                padX + col * tileW + 6.0,
+                HeaderHeight + row * tileH + 8.0,
+                tileW - 12.0,
+                tileH - 16.0
+            );
+            _tileHits.Add((local, yr, disabled));
+            if (!disabled)
+            {
+                int capturedYear = yr;
+                _clickTargets.Add((local, () => HandleYearTileClick(capturedYear)));
+            }
+
+            DrawGridTile(
+                context,
+                factory,
+                dpi,
+                in baseStyle,
+                palette,
+                local,
+                yr.ToString(CultureInfo.InvariantCulture),
+                selected,
+                _hoveredTile == yr,
+                disabled
+            );
+        }
+    }
+
+    /// <summary>
+    /// Renders the 2×2 Quarter selection grid (<c>Q1..Q4</c>).
+    /// </summary>
+    /// <param name="context">
+    /// Target graphics context.
+    /// </param>
+    /// <param name="factory">
+    /// Active graphics factory.
+    /// </param>
+    /// <param name="dpi">
+    /// Current monitor DPI.
+    /// </param>
+    /// <param name="baseStyle">
+    /// Baseline text style.
+    /// </param>
+    /// <param name="palette">
+    /// Active NaiveUI color palette.
+    /// </param>
+    private void RenderQuarterGrid(
+        IGraphicsContext context,
+        IGraphicsFactory factory,
+        uint dpi,
+        in TextRunStyle baseStyle,
+        NaivePalette palette
+    )
+    {
+        double padX = 8.0;
+        double gridW = SinglePaneWidth - 16.0;
+
+        AddNavButton(
+            context,
+            factory,
+            dpi,
+            in baseStyle,
+            palette,
+            new Rect(padX, 4.0, 28.0, 28.0),
+            "«",
+            () =>
+            {
+                _viewYear--;
+                InvalidateVisual();
+            }
+        );
+        AddNavButton(
+            context,
+            factory,
+            dpi,
+            in baseStyle,
+            palette,
+            new Rect(padX + gridW - 28.0, 4.0, 28.0, 28.0),
+            "»",
+            () =>
+            {
+                _viewYear++;
+                InvalidateVisual();
+            }
+        );
+
+        NaiveTextDrawing.Draw(
+            context,
+            factory,
+            dpi,
+            in baseStyle,
+            _viewYear.ToString(CultureInfo.InvariantCulture),
+            new Rect(Bounds.X + padX + 36.0, Bounds.Y + 4.0, gridW - 72.0, 28.0),
+            palette.Text1,
+            fontSize: 14.0,
+            fontWeight: FontWeight.Medium,
+            horizontalAlignment: TextAlignment.Center,
+            verticalAlignment: TextAlignment.Center,
+            owner: this,
+            transient: true
+        );
+
+        double tileW = gridW / 2.0;
+        double tileH = GridBodyHeight / 2.0;
+        for (int q = 1; q <= 4; q++)
+        {
+            int idx = q - 1;
+            int row = idx / 2;
+            int col = idx % 2;
+            int startMonth = (q - 1) * 3 + 1;
+            bool selected =
+                _pendingSingle.HasValue
+                && _pendingSingle.Value.Year == _viewYear
+                && ((_pendingSingle.Value.Month - 1) / 3 + 1) == q;
+            bool disabled =
+                _owner.IsDateDisabled?.Invoke(new DateOnly(_viewYear, startMonth, 1)) == true;
+
+            Rect local = new(
+                padX + col * tileW + 10.0,
+                HeaderHeight + row * tileH + 20.0,
+                tileW - 20.0,
+                tileH - 40.0
+            );
+            _tileHits.Add((local, q, disabled));
+            if (!disabled)
+            {
+                int capturedQuarter = q;
+                _clickTargets.Add((local, () => HandleQuarterTileClick(capturedQuarter)));
+            }
+
+            DrawGridTile(
+                context,
+                factory,
+                dpi,
+                in baseStyle,
+                palette,
+                local,
+                $"Q{q}",
+                selected,
+                _hoveredTile == q,
+                disabled
+            );
+        }
+    }
+
+    /// <summary>
+    /// Renders the inline time stepper strip for <c>DateTime</c> and <c>DateTimeRange</c> modes.
+    /// </summary>
+    /// <param name="context">
+    /// Target graphics context.
+    /// </param>
+    /// <param name="factory">
+    /// Active graphics factory.
+    /// </param>
+    /// <param name="dpi">
+    /// Current monitor DPI.
+    /// </param>
+    /// <param name="baseStyle">
+    /// Baseline text style.
+    /// </param>
+    /// <param name="palette">
+    /// Active NaiveUI color palette.
+    /// </param>
+    /// <param name="topY">
+    /// Local top Y offset of the time strip.
+    /// </param>
+    private void RenderTimeBar(
+        IGraphicsContext context,
+        IGraphicsFactory factory,
+        uint dpi,
+        in TextRunStyle baseStyle,
+        NaivePalette palette,
+        double topY
+    )
+    {
+        double lineY = Bounds.Y + topY + 0.5;
+        context.DrawLine(
+            new Point(Bounds.X, lineY),
+            new Point(Bounds.Right, lineY),
+            palette.Divider,
+            1.0,
+            pixelSnap: true
+        );
+
+        if (_owner.IsRangeMode)
+        {
+            DateTime startVal = _pendingStart ?? DateTime.Today;
+            DateTime endVal = _pendingEnd
+                ?? startVal.Date.AddHours(23).AddMinutes(59).AddSeconds(59);
+
+            RenderTimeStepperGroup(
+                context,
+                factory,
+                dpi,
+                in baseStyle,
+                palette,
+                8.0,
+                topY + 6.0,
+                "Start",
+                startVal,
+                dt =>
+                {
+                    _pendingStart = dt;
+                    InvalidateVisual();
+                }
+            );
+            RenderTimeStepperGroup(
+                context,
+                factory,
+                dpi,
+                in baseStyle,
+                palette,
+                SinglePaneWidth + 9.0,
+                topY + 6.0,
+                "End",
+                endVal,
+                dt =>
+                {
+                    _pendingEnd = dt;
+                    InvalidateVisual();
+                }
+            );
+        }
+        else
+        {
+            DateTime current = _pendingSingle ?? DateTime.Now;
+            RenderTimeStepperGroup(
+                context,
+                factory,
+                dpi,
+                in baseStyle,
+                palette,
+                8.0,
+                topY + 6.0,
+                "Time",
+                current,
+                dt =>
+                {
+                    _pendingSingle = dt;
+                    if (_isInline)
+                    {
+                        _owner.SelectedDateTime = dt;
+                    }
+
+                    InvalidateVisual();
+                }
+            );
+        }
+    }
+
+    /// <summary>
+    /// Renders one compact <c>HH : mm : ss</c> stepper row with clickable decrement/increment controls.
+    /// </summary>
+    /// <param name="context">
+    /// Target graphics context.
+    /// </param>
+    /// <param name="factory">
+    /// Active graphics factory.
+    /// </param>
+    /// <param name="dpi">
+    /// Current monitor DPI.
+    /// </param>
+    /// <param name="baseStyle">
+    /// Baseline text style.
+    /// </param>
+    /// <param name="palette">
+    /// Active NaiveUI color palette.
+    /// </param>
+    /// <param name="offsetX">
+    /// Local left X coordinate.
+    /// </param>
+    /// <param name="offsetY">
+    /// Local top Y coordinate.
+    /// </param>
+    /// <param name="caption">
+    /// Leading caption text.
+    /// </param>
+    /// <param name="value">
+    /// Current date-time whose time components are edited.
+    /// </param>
+    /// <param name="onChanged">
+    /// Callback receiving the adjusted <see cref="DateTime"/>.
+    /// </param>
+    private void RenderTimeStepperGroup(
+        IGraphicsContext context,
+        IGraphicsFactory factory,
+        uint dpi,
+        in TextRunStyle baseStyle,
+        NaivePalette palette,
+        double offsetX,
+        double offsetY,
+        string caption,
+        DateTime value,
+        Action<DateTime> onChanged
+    )
+    {
+        NaiveTextDrawing.Draw(
+            context,
+            factory,
+            dpi,
+            in baseStyle,
+            caption,
+            new Rect(Bounds.X + offsetX, Bounds.Y + offsetY, 36.0, 26.0),
+            palette.Text3,
+            fontSize: 12.0,
+            horizontalAlignment: TextAlignment.Left,
+            verticalAlignment: TextAlignment.Center,
+            owner: this,
+            transient: true
+        );
+
+        double x = offsetX + 40.0;
+        int[] parts = [value.Hour, value.Minute, value.Second];
+        int[] limits = [24, 60, 60];
+
+        for (int p = 0; p < 3; p++)
+        {
+            int partIdx = p;
+            int max = limits[p];
+            Rect decLocal = new(x, offsetY + 2.0, 16.0, 22.0);
+            Rect valRect = new(Bounds.X + x + 16.0, Bounds.Y + offsetY + 2.0, 22.0, 22.0);
+            Rect incLocal = new(x + 38.0, offsetY + 2.0, 16.0, 22.0);
+
+            AddMiniButton(context, factory, dpi, in baseStyle, palette, decLocal, "-", () =>
+                onChanged(AdjustTimeComponent(value, partIdx, -1, max))
+            );
+
+            NaiveTextDrawing.Draw(
+                context,
+                factory,
+                dpi,
+                in baseStyle,
+                parts[p].ToString("D2", CultureInfo.InvariantCulture),
+                valRect,
+                palette.Text1,
+                fontSize: 12.0,
+                fontWeight: FontWeight.Medium,
+                horizontalAlignment: TextAlignment.Center,
+                verticalAlignment: TextAlignment.Center,
+                owner: this,
+                transient: true
+            );
+
+            AddMiniButton(context, factory, dpi, in baseStyle, palette, incLocal, "+", () =>
+                onChanged(AdjustTimeComponent(value, partIdx, 1, max))
+            );
+
+            x += 56.0;
+            if (p < 2)
+            {
+                NaiveTextDrawing.Draw(
+                    context,
+                    factory,
+                    dpi,
+                    in baseStyle,
+                    ":",
+                    new Rect(Bounds.X + x - 2.0, Bounds.Y + offsetY + 2.0, 6.0, 22.0),
+                    palette.Text3,
+                    fontSize: 12.0,
+                    horizontalAlignment: TextAlignment.Center,
+                    verticalAlignment: TextAlignment.Center,
+                    owner: this,
+                    transient: true
+                );
+                x += 6.0;
             }
         }
     }
 
     /// <summary>
-    /// Gets or sets the placeholder text displayed when <see cref="SelectedDate"/> is <c>null</c>.
+    /// Renders the footer hairline, left-aligned shortcut pills, and right-aligned action buttons.
     /// </summary>
-    public string Placeholder
+    /// <param name="context">
+    /// Target graphics context.
+    /// </param>
+    /// <param name="factory">
+    /// Active graphics factory.
+    /// </param>
+    /// <param name="dpi">
+    /// Current monitor DPI.
+    /// </param>
+    /// <param name="baseStyle">
+    /// Baseline text style.
+    /// </param>
+    /// <param name="palette">
+    /// Active NaiveUI color palette.
+    /// </param>
+    /// <param name="topY">
+    /// Local top Y offset of the footer bar.
+    /// </param>
+    private void RenderFooterBar(
+        IGraphicsContext context,
+        IGraphicsFactory factory,
+        uint dpi,
+        in TextRunStyle baseStyle,
+        NaivePalette palette,
+        double topY
+    )
     {
-        get => _placeholder;
-        set
+        double lineY = Bounds.Y + topY + 0.5;
+        context.DrawLine(
+            new Point(Bounds.X, lineY),
+            new Point(Bounds.Right, lineY),
+            palette.Divider,
+            1.0,
+            pixelSnap: true
+        );
+
+        double btnY = topY + 7.0;
+        const double btnH = 26.0;
+
+        // Right-aligned action buttons (Confirm -> Now/Today -> Clear, placed right-to-left).
+        double rightCursor = Bounds.Width - 8.0;
+        NaiveDatePickerActions actions = _owner.Actions;
+
+        if ((actions & NaiveDatePickerActions.Confirm) != 0)
         {
-            _placeholder = value ?? string.Empty;
+            double w = 62.0;
+            rightCursor -= w;
+            AddFooterButton(
+                context,
+                factory,
+                dpi,
+                in baseStyle,
+                palette,
+                new Rect(rightCursor, btnY, w, btnH),
+                "Confirm",
+                isPrimary: true,
+                HandleConfirmClick
+            );
+            rightCursor -= 6.0;
+        }
+
+        if ((actions & NaiveDatePickerActions.Now) != 0)
+        {
+            string nowLabel = _owner.HasTimePart ? "Now" : "Today";
+            double w = 50.0;
+            rightCursor -= w;
+            AddFooterButton(
+                context,
+                factory,
+                dpi,
+                in baseStyle,
+                palette,
+                new Rect(rightCursor, btnY, w, btnH),
+                nowLabel,
+                isPrimary: false,
+                HandleNowClick
+            );
+            rightCursor -= 6.0;
+        }
+
+        if ((actions & NaiveDatePickerActions.Clear) != 0)
+        {
+            double w = 48.0;
+            rightCursor -= w;
+            AddFooterButton(
+                context,
+                factory,
+                dpi,
+                in baseStyle,
+                palette,
+                new Rect(rightCursor, btnY, w, btnH),
+                "Clear",
+                isPrimary: false,
+                () =>
+                {
+                    _pendingSingle = null;
+                    _pendingStart = null;
+                    _pendingEnd = null;
+                    _awaitingRangeEnd = false;
+                    _owner.ClearSelection(raiseCleared: true);
+                    if (!_isInline)
+                    {
+                        _owner.Close();
+                    }
+                    else
+                    {
+                        InvalidateVisual();
+                    }
+                }
+            );
+            rightCursor -= 6.0;
+        }
+
+        // Left-aligned shortcut pills inside remaining space.
+        double leftCursor = 8.0;
+        foreach (NaiveDateShortcut shortcut in _owner.Shortcuts)
+        {
+            Size measured = NaiveTextDrawing.Measure(
+                factory,
+                dpi,
+                in baseStyle,
+                shortcut.Label,
+                fontSize: 12.0
+            );
+            double chipW = Math.Ceiling(measured.Width) + 16.0;
+            if (leftCursor + chipW > rightCursor)
+            {
+                break;
+            }
+
+            NaiveDateShortcut captured = shortcut;
+            AddFooterButton(
+                context,
+                factory,
+                dpi,
+                in baseStyle,
+                palette,
+                new Rect(leftCursor, btnY, chipW, btnH),
+                shortcut.Label,
+                isPrimary: false,
+                () =>
+                {
+                    _owner.ApplyShortcut(captured, closePopup: !_isInline);
+                    SyncFromOwner();
+                }
+            );
+            leftCursor += chipW + 6.0;
+        }
+    }
+
+    /// <summary>
+    /// Draws a Month, Year, or Quarter grid tile.
+    /// </summary>
+    /// <param name="context">
+    /// Target graphics context.
+    /// </param>
+    /// <param name="factory">
+    /// Active graphics factory.
+    /// </param>
+    /// <param name="dpi">
+    /// Current monitor DPI.
+    /// </param>
+    /// <param name="baseStyle">
+    /// Baseline text style.
+    /// </param>
+    /// <param name="palette">
+    /// Active NaiveUI color palette.
+    /// </param>
+    /// <param name="local">
+    /// Local tile rectangle.
+    /// </param>
+    /// <param name="label">
+    /// Tile label text.
+    /// </param>
+    /// <param name="selected">
+    /// Whether this tile is selected.
+    /// </param>
+    /// <param name="hovered">
+    /// Whether this tile is hovered.
+    /// </param>
+    /// <param name="disabled">
+    /// Whether this tile is disabled.
+    /// </param>
+    private void DrawGridTile(
+        IGraphicsContext context,
+        IGraphicsFactory factory,
+        uint dpi,
+        in TextRunStyle baseStyle,
+        NaivePalette palette,
+        Rect local,
+        string label,
+        bool selected,
+        bool hovered,
+        bool disabled
+    )
+    {
+        Rect drawRect = new(Bounds.X + local.X, Bounds.Y + local.Y, local.Width, local.Height);
+        if (disabled)
+        {
+            context.FillRoundedRectangle(drawRect, 3.0, 3.0, palette.InputDisabledBackground);
+        }
+        else if (selected)
+        {
+            context.FillRoundedRectangle(drawRect, 3.0, 3.0, palette.Primary);
+        }
+        else if (hovered)
+        {
+            context.FillRoundedRectangle(drawRect, 3.0, 3.0, palette.HoverBackground);
+        }
+
+        Color fg =
+            disabled ? palette.TextDisabled
+            : selected ? palette.PrimaryText
+            : palette.Text2;
+
+        NaiveTextDrawing.Draw(
+            context,
+            factory,
+            dpi,
+            in baseStyle,
+            label,
+            drawRect,
+            fg,
+            fontSize: 13.0,
+            fontWeight: selected ? FontWeight.Medium : FontWeight.Normal,
+            horizontalAlignment: TextAlignment.Center,
+            verticalAlignment: TextAlignment.Center,
+            owner: this,
+            transient: true
+        );
+    }
+
+    /// <summary>
+    /// Draws a header navigation button (<c>«</c>, <c>‹</c>, <c>›</c>, <c>»</c>) and registers its click target.
+    /// </summary>
+    /// <param name="context">
+    /// Target graphics context.
+    /// </param>
+    /// <param name="factory">
+    /// Active graphics factory.
+    /// </param>
+    /// <param name="dpi">
+    /// Current monitor DPI.
+    /// </param>
+    /// <param name="baseStyle">
+    /// Baseline text style.
+    /// </param>
+    /// <param name="palette">
+    /// Active NaiveUI color palette.
+    /// </param>
+    /// <param name="local">
+    /// Local button bounds.
+    /// </param>
+    /// <param name="glyph">
+    /// Navigation symbol text.
+    /// </param>
+    /// <param name="onClick">
+    /// Click callback.
+    /// </param>
+    private void AddNavButton(
+        IGraphicsContext context,
+        IGraphicsFactory factory,
+        uint dpi,
+        in TextRunStyle baseStyle,
+        NaivePalette palette,
+        Rect local,
+        string glyph,
+        Action onClick
+    )
+    {
+        _clickTargets.Add((local, onClick));
+        NaiveTextDrawing.Draw(
+            context,
+            factory,
+            dpi,
+            in baseStyle,
+            glyph,
+            new Rect(Bounds.X + local.X, Bounds.Y + local.Y, local.Width, local.Height),
+            palette.Text2,
+            fontSize: 15.0,
+            horizontalAlignment: TextAlignment.Center,
+            verticalAlignment: TextAlignment.Center,
+            owner: this,
+            transient: true
+        );
+    }
+
+    /// <summary>
+    /// Draws a compact time stepper <c>-</c> / <c>+</c> button and registers its click target.
+    /// </summary>
+    /// <param name="context">
+    /// Target graphics context.
+    /// </param>
+    /// <param name="factory">
+    /// Active graphics factory.
+    /// </param>
+    /// <param name="dpi">
+    /// Current monitor DPI.
+    /// </param>
+    /// <param name="baseStyle">
+    /// Baseline text style.
+    /// </param>
+    /// <param name="palette">
+    /// Active NaiveUI color palette.
+    /// </param>
+    /// <param name="local">
+    /// Local button bounds.
+    /// </param>
+    /// <param name="symbol">
+    /// Button text (<c>"-"</c> or <c>"+"</c>).
+    /// </param>
+    /// <param name="onClick">
+    /// Click callback.
+    /// </param>
+    private void AddMiniButton(
+        IGraphicsContext context,
+        IGraphicsFactory factory,
+        uint dpi,
+        in TextRunStyle baseStyle,
+        NaivePalette palette,
+        Rect local,
+        string symbol,
+        Action onClick
+    )
+    {
+        _clickTargets.Add((local, onClick));
+        Rect drawRect = new(Bounds.X + local.X, Bounds.Y + local.Y, local.Width, local.Height);
+        context.FillRoundedRectangle(drawRect, 2.0, 2.0, palette.HoverBackground);
+        NaiveTextDrawing.Draw(
+            context,
+            factory,
+            dpi,
+            in baseStyle,
+            symbol,
+            drawRect,
+            palette.Text2,
+            fontSize: 12.0,
+            horizontalAlignment: TextAlignment.Center,
+            verticalAlignment: TextAlignment.Center,
+            owner: this,
+            transient: true
+        );
+    }
+
+    /// <summary>
+    /// Draws a compact footer shortcut or action button and registers its click target.
+    /// </summary>
+    /// <param name="context">
+    /// Target graphics context.
+    /// </param>
+    /// <param name="factory">
+    /// Active graphics factory.
+    /// </param>
+    /// <param name="dpi">
+    /// Current monitor DPI.
+    /// </param>
+    /// <param name="baseStyle">
+    /// Baseline text style.
+    /// </param>
+    /// <param name="palette">
+    /// Active NaiveUI color palette.
+    /// </param>
+    /// <param name="local">
+    /// Local button bounds.
+    /// </param>
+    /// <param name="text">
+    /// Button caption.
+    /// </param>
+    /// <param name="isPrimary">
+    /// Whether to fill with the primary accent color (for Confirm).
+    /// </param>
+    /// <param name="onClick">
+    /// Click callback.
+    /// </param>
+    private void AddFooterButton(
+        IGraphicsContext context,
+        IGraphicsFactory factory,
+        uint dpi,
+        in TextRunStyle baseStyle,
+        NaivePalette palette,
+        Rect local,
+        string text,
+        bool isPrimary,
+        Action onClick
+    )
+    {
+        _clickTargets.Add((local, onClick));
+        Rect drawRect = new(Bounds.X + local.X, Bounds.Y + local.Y, local.Width, local.Height);
+        if (isPrimary)
+        {
+            context.FillRoundedRectangle(drawRect, 3.0, 3.0, palette.Primary);
+        }
+        else
+        {
+            context.DrawRoundedRectangle(
+                drawRect,
+                3.0,
+                3.0,
+                palette.Border,
+                1.0,
+                strokeInset: true
+            );
+        }
+
+        NaiveTextDrawing.Draw(
+            context,
+            factory,
+            dpi,
+            in baseStyle,
+            text,
+            drawRect,
+            isPrimary ? palette.PrimaryText : palette.Text2,
+            fontSize: 12.0,
+            horizontalAlignment: TextAlignment.Center,
+            verticalAlignment: TextAlignment.Center,
+            owner: this,
+            transient: true
+        );
+    }
+
+    /// <summary>
+    /// Advances the displayed calendar month by <paramref name="deltaMonths"/>.
+    /// </summary>
+    /// <param name="deltaMonths">
+    /// Signed month delta.
+    /// </param>
+    private void StepCalendarMonths(int deltaMonths)
+    {
+        DateOnly next = new DateOnly(_viewYear, _viewMonth, 1).AddMonths(deltaMonths);
+        _viewYear = next.Year;
+        _viewMonth = next.Month;
+        InvalidateVisual();
+    }
+
+    /// <summary>
+    /// Handles clicking a calendar day cell in single, week, datetime, or range modes.
+    /// </summary>
+    /// <param name="day">
+    /// Clicked calendar date.
+    /// </param>
+    private void HandleDayClick(DateOnly day)
+    {
+        if (_owner.IsRangeMode)
+        {
+            if (!_awaitingRangeEnd || !_pendingStart.HasValue)
+            {
+                TimeOnly startTime = _pendingStart.HasValue
+                    ? TimeOnly.FromDateTime(_pendingStart.Value)
+                    : TimeOnly.MinValue;
+                _pendingStart = day.ToDateTime(startTime);
+                _pendingEnd = null;
+                _awaitingRangeEnd = true;
+                InvalidateVisual();
+                return;
+            }
+
+            TimeOnly endTime = _pendingEnd.HasValue
+                ? TimeOnly.FromDateTime(_pendingEnd.Value)
+                : new TimeOnly(23, 59, 59);
+            DateTime first = _pendingStart.Value;
+            DateTime second = day.ToDateTime(endTime);
+            (_pendingStart, _pendingEnd) = first <= second ? (first, second) : (second, first);
+            _awaitingRangeEnd = false;
+
+            if ((_owner.Actions & NaiveDatePickerActions.Confirm) == 0 || _isInline)
+            {
+                _owner.SelectedRange = (_pendingStart.Value, _pendingEnd.Value);
+                if (!_isInline && !_owner.HasTimePart)
+                {
+                    _owner.Close();
+                }
+            }
+
+            InvalidateVisual();
+            return;
+        }
+
+        TimeOnly time = _pendingSingle.HasValue
+            ? TimeOnly.FromDateTime(_pendingSingle.Value)
+            : TimeOnly.MinValue;
+        _pendingSingle = day.ToDateTime(time);
+
+        if ((_owner.Actions & NaiveDatePickerActions.Confirm) == 0 || _isInline)
+        {
+            _owner.SelectedDateTime = _pendingSingle;
+            if (!_isInline && !_owner.HasTimePart)
+            {
+                _owner.Close();
+            }
+        }
+
+        InvalidateVisual();
+    }
+
+    /// <summary>
+    /// Handles clicking a month tile in <see cref="PanelView.Months"/>.
+    /// </summary>
+    /// <param name="month">
+    /// Selected month (1..12).
+    /// </param>
+    private void HandleMonthTileClick(int month)
+    {
+        _viewMonth = month;
+        if (_owner.PickerType == NaiveDatePickerType.Month)
+        {
+            _pendingSingle = new DateTime(_viewYear, month, 1);
+            _owner.SelectedDateTime = _pendingSingle;
+            if (!_isInline)
+            {
+                _owner.Close();
+            }
+            else
+            {
+                InvalidateVisual();
+            }
+
+            return;
+        }
+
+        _activeView = PanelView.Days;
+        InvalidateVisual();
+    }
+
+    /// <summary>
+    /// Handles clicking a year tile in <see cref="PanelView.Years"/>.
+    /// </summary>
+    /// <param name="year">
+    /// Selected year.
+    /// </param>
+    private void HandleYearTileClick(int year)
+    {
+        _viewYear = year;
+        if (_owner.PickerType == NaiveDatePickerType.Year)
+        {
+            _pendingSingle = new DateTime(year, 1, 1);
+            _owner.SelectedDateTime = _pendingSingle;
+            if (!_isInline)
+            {
+                _owner.Close();
+            }
+            else
+            {
+                InvalidateVisual();
+            }
+
+            return;
+        }
+
+        _activeView =
+            _owner.PickerType == NaiveDatePickerType.Quarter
+                ? PanelView.Quarters
+                : PanelView.Months;
+        InvalidateVisual();
+    }
+
+    /// <summary>
+    /// Handles clicking a quarter tile in <see cref="PanelView.Quarters"/>.
+    /// </summary>
+    /// <param name="quarter">
+    /// Selected quarter (1..4).
+    /// </param>
+    private void HandleQuarterTileClick(int quarter)
+    {
+        int startMonth = (quarter - 1) * 3 + 1;
+        _pendingSingle = new DateTime(_viewYear, startMonth, 1);
+        _owner.SelectedDateTime = _pendingSingle;
+        if (!_isInline)
+        {
+            _owner.Close();
+        }
+        else
+        {
             InvalidateVisual();
         }
     }
 
     /// <summary>
-    /// Gets or sets the date format string used for display (defaults to <c>"yyyy-MM-dd"</c>).
+    /// Handles clicking the Today / Now footer action button.
     /// </summary>
-    public string Format { get; set; } = "yyyy-MM-dd";
+    private void HandleNowClick()
+    {
+        DateTime now = _owner.HasTimePart ? DateTime.Now : DateTime.Today;
+        if (_owner.IsRangeMode)
+        {
+            DateTime end = _owner.HasTimePart
+                ? now
+                : now.Date.AddHours(23).AddMinutes(59).AddSeconds(59);
+            _pendingStart = now;
+            _pendingEnd = end;
+            _awaitingRangeEnd = false;
+            _owner.SelectedRange = (now, end);
+        }
+        else
+        {
+            _pendingSingle = now;
+            _owner.SelectedDateTime = now;
+        }
+
+        _viewYear = now.Year;
+        _viewMonth = now.Month;
+        if (!_isInline)
+        {
+            _owner.Close();
+        }
+        else
+        {
+            InvalidateVisual();
+        }
+    }
 
     /// <summary>
-    /// Gets or sets a value indicating whether a clear icon appears when a date is selected.
+    /// Commits pending date-time or range edits and closes the popup.
     /// </summary>
-    public bool IsClearable { get; set; } = true;
+    private void HandleConfirmClick()
+    {
+        if (_owner.IsRangeMode)
+        {
+            if (_pendingStart.HasValue)
+            {
+                DateTime end = _pendingEnd ?? _pendingStart.Value;
+                _owner.SelectedRange = (_pendingStart.Value, end);
+            }
+        }
+        else if (_pendingSingle.HasValue)
+        {
+            _owner.SelectedDateTime = _pendingSingle.Value;
+        }
+
+        if (!_isInline)
+        {
+            _owner.Close();
+        }
+    }
 
     /// <summary>
-    /// Gets a value indicating whether the calendar popup is currently open.
-    /// </summary>
-    public bool IsOpen => _activeOverlay is not null;
-
-    /// <summary>
-    /// Formats <see cref="SelectedDate"/> using <see cref="Format"/>, or returns empty string when unset.
+    /// Computes normalized visual range start/end dates including live hover preview while picking the second endpoint.
     /// </summary>
     /// <returns>
-    /// Formatted date text.
+    /// Normalized start and end dates for rendering range endcaps and bands.
     /// </returns>
-    public string GetFormattedText() =>
-        _selectedDate.HasValue ? _selectedDate.Value.ToString(Format) : string.Empty;
+    private (DateOnly? Start, DateOnly? End) ResolveVisualRange()
+    {
+        if (!_pendingStart.HasValue)
+        {
+            return (null, null);
+        }
+
+        DateOnly start = DateOnly.FromDateTime(_pendingStart.Value);
+        DateOnly? end = _pendingEnd.HasValue
+            ? DateOnly.FromDateTime(_pendingEnd.Value)
+            : (_awaitingRangeEnd ? _hoveredDate : null);
+
+        if (end.HasValue && end.Value < start)
+        {
+            return (end.Value, start);
+        }
+
+        return (start, end);
+    }
 
     /// <summary>
-    /// Opens the anchored calendar popup inside the owning <see cref="Window"/>'s <see cref="OverlayLayer"/>.
+    /// Resolves the initial grid view corresponding to <paramref name="type"/>.
     /// </summary>
-    /// <param name="explicitWindow">
-    /// Optional explicit window for headless tests.
+    /// <param name="type">
+    /// Picker mode.
     /// </param>
-    public void Open(Window? explicitWindow = null)
-    {
-        if (IsOpen || !IsEffectivelyEnabled)
+    /// <returns>
+    /// Initial <see cref="PanelView"/>.
+    /// </returns>
+    private static PanelView ResolveInitialView(NaiveDatePickerType type) =>
+        type switch
         {
-            return;
-        }
-
-        Window? window = explicitWindow ?? NaiveOverlayAnchorHelper.FindWindow(this);
-        if (window is null)
-        {
-            return;
-        }
-
-        NaiveCalendarPanel calendar = new(_selectedDate, picked =>
-        {
-            Close();
-            SelectedDate = picked;
-        });
-
-        NaivePopoverSurface surface = new(calendar, isTooltipStyle: false)
-        {
-            Padding = new Thickness(6, 6, 6, 6),
-            Margin = NaiveOverlayAnchorHelper.ComputeBelowMargin(window, this, 260.0, 310.0),
+            NaiveDatePickerType.Month => PanelView.Months,
+            NaiveDatePickerType.Year => PanelView.Years,
+            NaiveDatePickerType.Quarter => PanelView.Quarters,
+            _ => PanelView.Days,
         };
 
-        _activeOverlay = new NaiveAnchoredOverlayBackdrop(surface, Close);
-        _hostWindow = window;
-        window.OverlayLayer.Add(_activeOverlay);
-        InvalidateVisual();
-    }
-
     /// <summary>
-    /// Closes the calendar popup if open.
+    /// Determines whether two dates fall within the same ISO-8601 week.
     /// </summary>
-    public void Close()
-    {
-        if (_activeOverlay is null)
-        {
-            return;
-        }
-
-        _hostWindow?.OverlayLayer.Remove(_activeOverlay);
-        _activeOverlay = null;
-        _hostWindow = null;
-        InvalidateVisual();
-    }
-
-    /// <summary>
-    /// Measures the date picker input bar to NaiveUI's 34px medium height.
-    /// </summary>
-    /// <param name="availableSize">
-    /// Available layout space.
+    /// <param name="a">
+    /// First date.
+    /// </param>
+    /// <param name="b">
+    /// Second date.
     /// </param>
     /// <returns>
-    /// Desired input size in DIPs.
+    /// <c>true</c> if both dates share the same ISO week year and week number.
     /// </returns>
-    protected override Size MeasureContent(Size availableSize)
+    private static bool IsSameIsoWeek(DateOnly a, DateOnly b)
     {
-        double w = double.IsNaN(Width) ? 220.0 : Width;
-        return new Size(w, NaiveTheme.Metrics.HeightMedium);
+        DateTime da = a.ToDateTime(TimeOnly.MinValue);
+        DateTime db = b.ToDateTime(TimeOnly.MinValue);
+        return ISOWeek.GetYear(da) == ISOWeek.GetYear(db)
+            && ISOWeek.GetWeekOfYear(da) == ISOWeek.GetWeekOfYear(db);
     }
 
     /// <summary>
-    /// Renders the input frame, formatted date or placeholder, and trailing calendar/clear icon.
+    /// Adjusts the hour, minute, or second component of <paramref name="value"/> wrapping cleanly modulo <paramref name="modulo"/>.
     /// </summary>
-    /// <param name="context">
-    /// Target graphics context.
+    /// <param name="value">
+    /// Original date-time.
     /// </param>
-    protected override void OnRender(IGraphicsContext context)
+    /// <param name="partIndex">
+    /// <c>0</c> = Hour, <c>1</c> = Minute, <c>2</c> = Second.
+    /// </param>
+    /// <param name="delta">
+    /// Signed increment.
+    /// </param>
+    /// <param name="modulo">
+    /// Component wrap modulus (<c>24</c> or <c>60</c>).
+    /// </param>
+    /// <returns>
+    /// Updated <see cref="DateTime"/>.
+    /// </returns>
+    private static DateTime AdjustTimeComponent(
+        DateTime value,
+        int partIndex,
+        int delta,
+        int modulo
+    )
     {
-        NaivePalette palette = NaiveTheme.ResolvePalette(Theme);
-        double radius = NaiveTheme.Metrics.BorderRadius;
-        Rect rect = GetSnappedBorderBounds(Bounds);
-
-        Color bg = IsEffectivelyEnabled ? palette.InputBackground : palette.InputDisabledBackground;
-        Color border =
-            !IsEffectivelyEnabled ? palette.Divider
-            : IsOpen ? palette.Primary
-            : IsMouseOver ? palette.PrimaryHover
-            : palette.Border;
-
-        context.FillRoundedRectangle(rect, radius, radius, bg);
-        context.DrawRoundedRectangle(rect, radius, radius, border, 1.0, strokeInset: true);
-
-        string display = _selectedDate.HasValue ? GetFormattedText() : _placeholder;
-        Color fg =
-            !IsEffectivelyEnabled ? palette.TextDisabled
-            : _selectedDate.HasValue ? palette.Text2
-            : palette.Placeholder;
-
-        Rect textRect = new(rect.X + 12.0, rect.Y, Math.Max(0, rect.Width - 42.0), rect.Height);
-        DrawEngineText(
-            context,
-            display.AsSpan(),
-            textRect,
-            fg,
-            TextAlignment.Left,
-            TextAlignment.Center,
-            TextWrapping.NoWrap,
-            TextTrimming.CharacterEllipsis,
-            owner: this,
-            transient: true
-        );
-
-        const double iconSize = 15.0;
-        double iconX = rect.X + rect.Width - 10.0 - iconSize;
-        double iconY = rect.Y + (rect.Height - iconSize) * 0.5;
-        Rect iconRect = new(iconX, iconY, iconSize, iconSize);
-
-        bool showClear =
-            IsClearable && _selectedDate.HasValue && IsMouseOver && IsEffectivelyEnabled;
-        if (showClear)
+        int h = value.Hour;
+        int m = value.Minute;
+        int s = value.Second;
+        if (partIndex == 0)
         {
-            _clearRect = new Rect(
-                iconX - Bounds.X - 4.0,
-                iconY - Bounds.Y - 4.0,
-                iconSize + 8.0,
-                iconSize + 8.0
-            );
-            NaiveIcons.Draw(context, NaiveIconKind.Close, iconRect, palette.Text3);
+            h = (h + delta + modulo) % modulo;
+        }
+        else if (partIndex == 1)
+        {
+            m = (m + delta + modulo) % modulo;
         }
         else
         {
-            _clearRect = default;
-            NaiveIcons.Draw(context, NaiveIconKind.Calendar, iconRect, palette.Text3);
-        }
-    }
-
-    /// <summary>
-    /// Repaints hover state (including clear icon swap) when pointer enters.
-    /// </summary>
-    protected override void OnMouseEnter()
-    {
-        base.OnMouseEnter();
-        InvalidateVisual();
-    }
-
-    /// <summary>
-    /// Restores default visual state when pointer leaves.
-    /// </summary>
-    protected override void OnMouseLeave()
-    {
-        base.OnMouseLeave();
-        InvalidateVisual();
-    }
-
-    /// <summary>
-    /// Clears the value when clicking the clear icon, or toggles the calendar overlay.
-    /// </summary>
-    /// <param name="e">
-    /// Mouse event arguments.
-    /// </param>
-    protected override void OnMouseDown(MouseEventArgs e)
-    {
-        base.OnMouseDown(e);
-        if (!IsEffectivelyEnabled || e.Button != MouseButton.Left)
-        {
-            return;
+            s = (s + delta + modulo) % modulo;
         }
 
-        e.Handled = true;
-        Point pos = e.GetPosition(this);
-        if (_clearRect.Width > 0 && _clearRect.Contains(pos))
-        {
-            SelectedDate = null;
-            return;
-        }
-
-        if (IsOpen)
-        {
-            Close();
-        }
-        else
-        {
-            Open();
-        }
+        return new DateTime(value.Year, value.Month, value.Day, h, m, s);
     }
 }

@@ -23,14 +23,133 @@ internal static class GalleryPhase4Sections
         StackPanel page = CreatePageStack();
         page.Add(new NaiveHeading("Date, Time & Cascader", 2).PrefixBar());
 
-        // DatePicker & TimePicker side-by-side.
-        NaiveText dateReadout = new NaiveText("Selected Date: 2026-12-09").SetDepth(
+        // DatePicker complete showcase matching n-date-picker.
+        NaiveText dateReadout = new NaiveText("DatePicker: 2026-12-09").SetDepth(
             NaiveTypographyDepth.Depth3
         );
-        NaiveDatePicker datePicker = new() { SelectedDate = new DateOnly(2026, 12, 9) };
-        datePicker.SelectedDateChanged += d =>
+
+        DateOnly todayDate = DateOnly.FromDateTime(DateTime.Today);
+
+        NaiveDatePicker basicDatePicker = new NaiveDatePicker(
+            NaiveDatePickerType.Date
+        ).SetShortcuts([
+            NaiveDateShortcut.ForDate("Today", () => DateTime.Today),
+            NaiveDateShortcut.ForDate("Yesterday", () => DateTime.Today.AddDays(-1)),
+        ]);
+        basicDatePicker.SelectedDate = new DateOnly(2026, 12, 9);
+        basicDatePicker.SelectedDateChanged += d =>
+            dateReadout.Text = $"Date: {(d.HasValue ? d.Value.ToString("yyyy-MM-dd") : "(none)")}";
+
+        NaiveDatePicker dateTimePicker = new NaiveDatePicker(NaiveDatePickerType.DateTime)
+            .SetPlaceholder("Select date & time")
+            .SetShortcuts([NaiveDateShortcut.ForDate("Now", () => DateTime.Now)]);
+        dateTimePicker.SelectedDateTime = new DateTime(2026, 12, 9, 14, 30, 0);
+        dateTimePicker.SelectedDateTimeChanged += dt =>
             dateReadout.Text =
-                $"Selected Date: {(d.HasValue ? d.Value.ToString("yyyy-MM-dd") : "(none)")}";
+                $"DateTime: {(dt.HasValue ? dt.Value.ToString("yyyy-MM-dd HH:mm:ss") : "(none)")}";
+
+        NaiveDatePicker rangePicker = new NaiveDatePicker(
+            NaiveDatePickerType.DateRange
+        ).SetShortcuts([
+            NaiveDateShortcut.ForRange("Last 7 Days", () =>
+                (DateTime.Today.AddDays(-6), DateTime.Today)
+            ),
+            NaiveDateShortcut.ForRange("This Month", () =>
+                (
+                    new DateTime(todayDate.Year, todayDate.Month, 1),
+                    new DateTime(
+                        todayDate.Year,
+                        todayDate.Month,
+                        DateTime.DaysInMonth(todayDate.Year, todayDate.Month)
+                    )
+                )
+            ),
+        ]);
+        rangePicker.SelectedRange = (new DateTime(2026, 12, 5), new DateTime(2026, 12, 18));
+        rangePicker.SelectedRangeChanged += r =>
+            dateReadout.Text = r.HasValue
+                ? $"DateRange: {r.Value.Start:yyyy-MM-dd} - {r.Value.End:yyyy-MM-dd}"
+                : "DateRange: (none)";
+
+        NaiveDatePicker dateTimeRangePicker = new NaiveDatePicker(
+            NaiveDatePickerType.DateTimeRange
+        );
+        dateTimeRangePicker.SelectedRange = (
+            new DateTime(2026, 12, 9, 9, 0, 0),
+            new DateTime(2026, 12, 12, 18, 0, 0)
+        );
+
+        WrapPanel primaryDateRow = CreateWrapRow();
+        primaryDateRow.Add(basicDatePicker);
+        primaryDateRow.Add(dateTimePicker);
+        primaryDateRow.Add(rangePicker);
+        primaryDateRow.Add(dateTimeRangePicker);
+
+        WrapPanel unitDateRow = CreateWrapRow();
+        NaiveDatePicker monthPicker = new NaiveDatePicker(NaiveDatePickerType.Month).SetPlaceholder(
+            "Select month"
+        );
+        monthPicker.SelectedDate = new DateOnly(2026, 12, 1);
+
+        NaiveDatePicker yearPicker = new NaiveDatePicker(NaiveDatePickerType.Year).SetPlaceholder(
+            "Select year"
+        );
+        yearPicker.SelectedDate = new DateOnly(2026, 1, 1);
+
+        NaiveDatePicker quarterPicker = new NaiveDatePicker(
+            NaiveDatePickerType.Quarter
+        ).SetPlaceholder("Select quarter");
+        quarterPicker.SelectedDate = new DateOnly(2026, 10, 1);
+
+        NaiveDatePicker weekPicker = new NaiveDatePicker(NaiveDatePickerType.Week).SetPlaceholder(
+            "Select week"
+        );
+        weekPicker.SelectedDate = new DateOnly(2026, 12, 9);
+
+        unitDateRow.Add(monthPicker);
+        unitDateRow.Add(yearPicker);
+        unitDateRow.Add(quarterPicker);
+        unitDateRow.Add(weekPicker);
+
+        WrapPanel dateStatesRow = CreateWrapRow();
+        NaiveDatePicker disabledPastPicker = new NaiveDatePicker(NaiveDatePickerType.Date)
+            .SetPlaceholder("Weekends disabled")
+            .SetDateDisabled(d => d.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday);
+
+        NaiveDatePicker smallDatePicker = new NaiveDatePicker(NaiveDatePickerType.Date)
+            .SetSize(NaiveSize.Small)
+            .SetPlaceholder("Small 28px");
+        smallDatePicker.SetWidth(160.0);
+
+        NaiveDatePicker warnDatePicker = new NaiveDatePicker(NaiveDatePickerType.Date)
+            .SetStatus(NaiveStatus.Warning)
+            .SetPlaceholder("Warning status");
+        warnDatePicker.SetWidth(160.0);
+
+        NaiveDatePicker errDatePicker = new NaiveDatePicker(NaiveDatePickerType.Date)
+            .SetStatus(NaiveStatus.Error)
+            .SetPlaceholder("Error status");
+        errDatePicker.SetWidth(160.0);
+
+        NaiveDatePicker disabledDatePicker = new NaiveDatePicker(
+            NaiveDatePickerType.Date
+        ).Disabled();
+        disabledDatePicker.SelectedDate = new DateOnly(2026, 12, 9);
+        disabledDatePicker.SetWidth(160.0);
+
+        dateStatesRow.Add(disabledPastPicker);
+        dateStatesRow.Add(smallDatePicker);
+        dateStatesRow.Add(warnDatePicker);
+        dateStatesRow.Add(errDatePicker);
+        dateStatesRow.Add(disabledDatePicker);
+
+        NaiveDatePicker inlinePanel = new NaiveDatePicker(NaiveDatePickerType.Date)
+            .AsPanel()
+            .SetShortcuts([NaiveDateShortcut.ForDate("Today", () => DateTime.Today)]);
+        inlinePanel.SelectedDate = new DateOnly(2026, 12, 9);
+        inlinePanel.SelectedDateChanged += d =>
+            dateReadout.Text =
+                $"Inline Panel: {(d.HasValue ? d.Value.ToString("yyyy-MM-dd") : "(none)")}";
 
         NaiveText timeReadout = new NaiveText("Selected Time: 12:30:00").SetDepth(
             NaiveTypographyDepth.Depth3
@@ -40,15 +159,22 @@ internal static class GalleryPhase4Sections
             timeReadout.Text =
                 $"Selected Time: {(t.HasValue ? t.Value.ToString("HH:mm:ss") : "(none)")}";
 
-        WrapPanel pickerRow = CreateWrapRow();
-        pickerRow.Add(datePicker);
-        pickerRow.Add(timePicker);
+        WrapPanel panelAndTimeRow = CreateWrapRow();
+        panelAndTimeRow.Add(inlinePanel);
+        StackPanel timeCol = new() { Orientation = Orientation.Vertical, Spacing = 8.0 };
+        timeCol.Add(new NaiveText("NaiveTimePicker").SetDepth(NaiveTypographyDepth.Depth2));
+        timeCol.Add(timePicker);
+        timeCol.Add(timeReadout);
+        panelAndTimeRow.Add(timeCol);
 
-        StackPanel dtStack = new() { Orientation = Orientation.Vertical, Spacing = 10.0 };
-        dtStack.Add(pickerRow);
+        StackPanel dtStack = new() { Orientation = Orientation.Vertical, Spacing = 12.0 };
+        dtStack.Add(primaryDateRow);
+        dtStack.Add(unitDateRow);
+        dtStack.Add(dateStatesRow);
         dtStack.Add(dateReadout);
-        dtStack.Add(timeReadout);
-        page.Add(new NaiveCard("NaiveDatePicker & NaiveTimePicker").Body(dtStack));
+        dtStack.Add(new NaiveDivider("Inline Panel & TimePicker"));
+        dtStack.Add(panelAndTimeRow);
+        page.Add(new NaiveCard("NaiveDatePicker Complete Variants (n-date-picker)").Body(dtStack));
 
         // Cascader complete showcase matching n-cascader.
         NaiveText cascaderReadout = new NaiveText("Selected: (none)").SetDepth(

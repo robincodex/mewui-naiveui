@@ -254,6 +254,9 @@ public class NaiveFormItem : UserControl
             case NaiveCascader cascader:
                 cascader.Status = targetStatus;
                 break;
+            case NaiveDatePicker datePicker:
+                datePicker.Status = targetStatus;
+                break;
         }
     }
 

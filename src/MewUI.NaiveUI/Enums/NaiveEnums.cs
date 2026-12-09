@@ -469,3 +469,76 @@ public enum NaiveCascaderCheckStrategy
     /// </summary>
     Child,
 }
+
+/// <summary>
+/// Defines selection modes supported by <c>NaiveDatePicker</c>, mirroring NaiveUI's <c>n-date-picker</c> <c>type</c> prop.
+/// </summary>
+public enum NaiveDatePickerType
+{
+    /// <summary>
+    /// Single calendar date selector (<c>yyyy-MM-dd</c>).
+    /// </summary>
+    Date,
+
+    /// <summary>
+    /// Single date and time selector (<c>yyyy-MM-dd HH:mm:ss</c>).
+    /// </summary>
+    DateTime,
+
+    /// <summary>
+    /// Dual-calendar start/end date range selector.
+    /// </summary>
+    DateRange,
+
+    /// <summary>
+    /// Dual-calendar start/end date and time range selector.
+    /// </summary>
+    DateTimeRange,
+
+    /// <summary>
+    /// Month grid selector (<c>yyyy-MM</c>).
+    /// </summary>
+    Month,
+
+    /// <summary>
+    /// Decade year grid selector (<c>yyyy</c>).
+    /// </summary>
+    Year,
+
+    /// <summary>
+    /// Four-quarter selector (<c>yyyy-Q1..Q4</c>).
+    /// </summary>
+    Quarter,
+
+    /// <summary>
+    /// ISO week row selector (<c>yyyy-Www</c>).
+    /// </summary>
+    Week,
+}
+
+/// <summary>
+/// Defines footer action buttons shown at the bottom of a <c>NaiveDatePicker</c> panel.
+/// </summary>
+[Flags]
+public enum NaiveDatePickerActions
+{
+    /// <summary>
+    /// Hides all footer action buttons.
+    /// </summary>
+    None = 0,
+
+    /// <summary>
+    /// Displays the Clear button resetting the active selection.
+    /// </summary>
+    Clear = 1 << 0,
+
+    /// <summary>
+    /// Displays the Today / Now quick-select button.
+    /// </summary>
+    Now = 1 << 1,
+
+    /// <summary>
+    /// Displays the primary Confirm button committing pending date-time or range edits.
+    /// </summary>
+    Confirm = 1 << 2,
+}
