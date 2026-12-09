@@ -260,6 +260,9 @@ public class NaiveFormItem : UserControl
             case NaiveTimePicker timePicker:
                 timePicker.Status = targetStatus;
                 break;
+            case NaiveTransfer transfer:
+                transfer.Status = targetStatus;
+                break;
         }
     }
 

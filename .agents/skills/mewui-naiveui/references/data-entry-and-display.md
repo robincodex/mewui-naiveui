@@ -240,15 +240,20 @@ var readonlyRate = new NaiveRate(4.5, 5).Half().ReadOnly();
 
 ### `NaiveTransfer`
 
-Dual-pane Source ↔ Target selection box with select-all headers and optional search filtering.
+Modern NaiveUI `<n-transfer>` unified dual-pane control with immediate Source-checkbox synchronization, trailing Target remove (`×`) buttons, `Select all` / `Unselect all` & `Clear` header actions, independent `SourceFilterable` / `TargetFilterable` search inputs, custom `Filter` predicate, `RenderSourceLabel` / `RenderTargetLabel` / `RenderSourceList` (for Tree Transfer), sizes (`Small`/`Medium`/`Large`), `Disabled`, and `NaiveFormItem` validation status.
 
 ```csharp
-var transfer = new NaiveTransfer
-{
-    SourceTitle = "Available",
-    TargetTitle = "Selected",
-}
-    .Filterable()
+var transfer = new NaiveTransfer()
+    .SetTitles("Source", "Selected")
+    .SetSourceFilterable()
+    .SetTargetFilterable()
+    .SetRenderTargetLabel(item =>
+    {
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        row.Add(new NaiveAvatar(item.Label[..1]).Size(22).Round());
+        row.Add(new NaiveText(item.Label));
+        return row;
+    })
     .SetItems(
         [
             new NaiveTransferItem("k1", "Alpha"),

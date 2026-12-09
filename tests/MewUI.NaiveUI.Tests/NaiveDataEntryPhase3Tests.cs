@@ -62,6 +62,77 @@ public sealed class NaiveDataEntryPhase3Tests
     }
 
     /// <summary>
+    /// Ensures modernized <see cref="NaiveTransfer"/> supports immediate toggle/remove, select-all/clear,
+    /// disabled item protection, independent filters, custom renderers, sizes, and <see cref="NaiveForm"/> validation.
+    /// </summary>
+    [Fact]
+    public void NaiveTransfer_ModernWebInteractionDisabledProtectionAndFormValidation()
+    {
+        IReadOnlyCollection<string>? observed = null;
+        NaiveTransfer transfer = new NaiveTransfer()
+            .SetTitles("Source", "Selected")
+            .SetSourceFilterable()
+            .SetTargetFilterable()
+            .SetSize(NaiveSize.Small)
+            .SetHeaderActionTexts("Select All", "Unselect All", "Clear All")
+            .SetItems(
+                [
+                    new NaiveTransferItem("a", "Alpha"),
+                    new NaiveTransferItem("b", "Beta"),
+                    new NaiveTransferItem("c", "Gamma", Disabled: true),
+                ],
+                initialTargetKeys: ["c"]
+            );
+        transfer.TargetKeysChanged += keys => observed = [.. keys];
+
+        Assert.Equal("Source", transfer.SourceTitle);
+        Assert.Equal("Selected", transfer.TargetTitle);
+        Assert.True(transfer.SourceFilterable);
+        Assert.True(transfer.TargetFilterable);
+        Assert.Equal(NaiveSize.Small, transfer.TransferSize);
+
+        // ToggleItem adds immediately and ignores disabled items.
+        transfer.ToggleItem("a");
+        Assert.Contains("a", transfer.TargetKeys);
+        Assert.NotNull(observed);
+        Assert.Equal(2, transfer.TargetKeys.Count);
+
+        transfer.ToggleItem("c"); // Disabled item cannot be toggled off.
+        Assert.Contains("c", transfer.TargetKeys);
+
+        // SelectAll selects all remaining enabled items.
+        transfer.SelectAll();
+        Assert.Equal(3, transfer.TargetKeys.Count);
+
+        // ClearTarget removes enabled items while preserving disabled items.
+        transfer.ClearTarget();
+        Assert.Single(transfer.TargetKeys);
+        Assert.Contains("c", transfer.TargetKeys);
+
+        // RemoveTargetItem removes an enabled item immediately.
+        transfer.ToggleItem("b");
+        Assert.Contains("b", transfer.TargetKeys);
+        transfer.RemoveTargetItem("b");
+        Assert.DoesNotContain("b", transfer.TargetKeys);
+
+        // NaiveFormItem wires validation status onto NaiveTransfer.
+        NaiveTransfer requiredTransfer = new NaiveTransfer().SetItems([
+            new NaiveTransferItem("k1", "One"),
+        ]);
+        NaiveFormItem formItem = new("Roles", requiredTransfer, required: true, validator: () =>
+            requiredTransfer.TargetKeys.Count > 0 ? null : "Select at least one"
+        );
+        NaiveForm form = new NaiveForm().AddItem(formItem);
+
+        Assert.False(form.Validate());
+        Assert.Equal(NaiveStatus.Error, requiredTransfer.Status);
+
+        requiredTransfer.ToggleItem("k1");
+        Assert.True(form.Validate());
+        Assert.Equal(NaiveStatus.Default, requiredTransfer.Status);
+    }
+
+    /// <summary>
     /// Ensures <see cref="NaiveDynamicInput"/> respects MinCount and MaxCount while adding and removing entries.
     /// </summary>
     [Fact]

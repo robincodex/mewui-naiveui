@@ -246,12 +246,13 @@ internal static class GalleryPhase3Sections
         rateStack.Add(new NaiveRate(4.5, 5).Half().SetColor(Color.FromHex("#18A058")).ReadOnly());
         page.Add(new NaiveCard("NaiveRate").Body(rateStack));
 
-        // Transfer demo.
+        // Transfer demos matching NaiveUI web n-transfer.
         NaiveText transferReadout = new NaiveText("Target Keys: [opt-2, opt-5]").SetDepth(
             NaiveTypographyDepth.Depth3
         );
         NaiveTransfer transfer = new NaiveTransfer()
-            .Filterable()
+            .SetSourceFilterable()
+            .SetTargetFilterable()
             .SetItems(
                 [
                     new NaiveTransferItem("opt-1", "NaiveButton"),
@@ -260,17 +261,69 @@ internal static class GalleryPhase3Sections
                     new NaiveTransferItem("opt-4", "NaiveDrawer"),
                     new NaiveTransferItem("opt-5", "NaiveNotification"),
                     new NaiveTransferItem("opt-6", "NaiveTransfer"),
-                    new NaiveTransferItem("opt-7", "Disabled Option", Disabled: true),
+                    new NaiveTransferItem("opt-7", "NaiveDatePicker"),
+                    new NaiveTransferItem("opt-8", "NaiveTimePicker"),
+                    new NaiveTransferItem("opt-9", "Disabled Option", Disabled: true),
                 ],
                 initialTargetKeys: ["opt-2", "opt-5"]
             );
         transfer.TargetKeysChanged += keys =>
-            transferReadout.Text = $"Target Keys: [{string.Join(", ", keys.OrderBy(k => k))}]";
+            transferReadout.Text = $"Target Keys: [{string.Join(", ", keys)}]";
 
-        StackPanel transferStack = new() { Orientation = Orientation.Vertical, Spacing = 10.0 };
+        // Custom target label with Avatar + Name (NaiveUI web "Custom Label" demo).
+        NaiveTransfer customLabelTransfer = new NaiveTransfer { Width = 520.0, Height = 260.0 }
+            .SetTitles("Team", "Assignees")
+            .SetSourceFilterable()
+            .SetRenderTargetLabel(item =>
+            {
+                string initials = item.Data as string ?? item.Label[..1];
+                StackPanel row = new()
+                {
+                    Orientation = Orientation.Horizontal,
+                    Spacing = 8.0,
+                    VerticalAlignment = VerticalAlignment.Center,
+                };
+                row.Add(new NaiveAvatar(initials).Size(22.0).Round());
+                row.Add(new NaiveText(item.Label) { VerticalAlignment = VerticalAlignment.Center });
+                return row;
+            })
+            .SetItems(
+                [
+                    new NaiveTransferItem("u1", "Ada Lovelace") { Data = "AL" },
+                    new NaiveTransferItem("u2", "Grace Hopper") { Data = "GH" },
+                    new NaiveTransferItem("u3", "Linus Torvalds") { Data = "LT" },
+                    new NaiveTransferItem("u4", "Margaret Hamilton") { Data = "MH" },
+                    new NaiveTransferItem("u5", "Ken Thompson", Disabled: true) { Data = "KT" },
+                ],
+                initialTargetKeys: ["u1", "u2"]
+            );
+
+        // Compact Small size & Disabled preview.
+        NaiveTransfer smallTransfer = new NaiveTransfer { Width = 420.0, Height = 200.0 }
+            .SetSize(NaiveSize.Small)
+            .SetItems(
+                [
+                    new NaiveTransferItem("s1", "Design Tokens"),
+                    new NaiveTransferItem("s2", "Dark Mode Palette"),
+                    new NaiveTransferItem("s3", "NativeAOT Trimming"),
+                    new NaiveTransferItem("s4", "VSync Animations"),
+                ],
+                initialTargetKeys: ["s1", "s3"]
+            );
+
+        StackPanel transferStack = new() { Orientation = Orientation.Vertical, Spacing = 14.0 };
+        transferStack.Add(
+            new NaiveText(
+                "Basic & Filterable (Check source items to add immediately; click × on target items to remove):"
+            ).SetDepth(NaiveTypographyDepth.Depth3)
+        );
         transferStack.Add(transfer);
         transferStack.Add(transferReadout);
-        page.Add(new NaiveCard("NaiveTransfer (Filterable Dual Pane)").Body(transferStack));
+        transferStack.Add(new NaiveDivider("Custom Target Label (RenderTargetLabel)"));
+        transferStack.Add(customLabelTransfer);
+        transferStack.Add(new NaiveDivider("Small Size"));
+        transferStack.Add(smallTransfer);
+        page.Add(new NaiveCard("NaiveTransfer (NaiveUI Web Style)").Body(transferStack));
 
         // DynamicInput demo.
         NaiveText dynamicReadout = new NaiveText("Entries (2): Alpha, Beta").SetDepth(
