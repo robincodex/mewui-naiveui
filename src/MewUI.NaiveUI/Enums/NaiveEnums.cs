@@ -542,3 +542,30 @@ public enum NaiveDatePickerActions
     /// </summary>
     Confirm = 1 << 2,
 }
+
+/// <summary>
+/// Defines footer action buttons shown at the bottom of a <c>NaiveTimePicker</c> popup panel.
+/// </summary>
+[Flags]
+public enum NaiveTimePickerActions
+{
+    /// <summary>
+    /// Hides all footer action buttons (column clicks commit immediately).
+    /// </summary>
+    None = 0,
+
+    /// <summary>
+    /// Displays the Clear button resetting the selected time.
+    /// </summary>
+    Clear = 1 << 0,
+
+    /// <summary>
+    /// Displays the Now button selecting the current local time.
+    /// </summary>
+    Now = 1 << 1,
+
+    /// <summary>
+    /// Displays the primary Confirm button committing pending column changes.
+    /// </summary>
+    Confirm = 1 << 2,
+}

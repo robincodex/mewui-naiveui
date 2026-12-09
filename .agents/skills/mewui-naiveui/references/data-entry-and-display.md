@@ -129,17 +129,22 @@ var inlinePanel = new NaiveDatePicker(NaiveDatePickerType.Date).AsPanel();
 
 ### `NaiveTimePicker`
 
-34px NaiveUI input anchored to a 3-column Hour / Minute / Second selector with `Now` and `OK` actions.
+Full NaiveUI `<n-time-picker>` parity with stateless scrollable Hour / Minute / Second / AM-PM columns (auto-scrolling to active selection on open), 12-hour mode (`Use12Hours`), format-driven visible columns (`"HH:mm"` renders 2 columns), custom step intervals or explicit option lists (`SetSteps` / `Hours` / `Minutes` / `Seconds`), per-unit disabled callbacks (`SetDisabledTime`), customizable `Actions` (`Clear` / `Now` / `Confirm`), sizes, and validation statuses (auto-wired with `NaiveFormItem`).
 
 ```csharp
-var timePicker = new NaiveTimePicker
-{
-    SelectedTime = new TimeOnly(14, 30, 0),
-    Placeholder = "Select time",
-    Format = "HH:mm:ss",
-    IsClearable = true,
-};
+var timePicker = new NaiveTimePicker()
+    .SetSteps(hourStep: 1, minuteStep: 15, secondStep: 30)
+    .SetActions(NaiveTimePickerActions.Clear | NaiveTimePickerActions.Now | NaiveTimePickerActions.Confirm)
+    .SetDisabledTime(
+        isHourDisabled: h => h < 9 || h > 18,
+        isMinuteDisabled: (m, h) => h == 18 && m > 0
+    );
+timePicker.SelectedTime = new TimeOnly(14, 30, 0);
 timePicker.SelectedTimeChanged += time => { /* TimeOnly? */ };
+
+// 12-hour AM/PM mode
+var amPmPicker = new NaiveTimePicker().SetUse12Hours();
+amPmPicker.SelectedTime = new TimeOnly(14, 15, 0); // Formats as "02:15:00 PM"
 ```
 
 ### `NaiveCascader`

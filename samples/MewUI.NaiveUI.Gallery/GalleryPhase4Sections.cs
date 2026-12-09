@@ -151,30 +151,96 @@ internal static class GalleryPhase4Sections
             dateReadout.Text =
                 $"Inline Panel: {(d.HasValue ? d.Value.ToString("yyyy-MM-dd") : "(none)")}";
 
-        NaiveText timeReadout = new NaiveText("Selected Time: 12:30:00").SetDepth(
-            NaiveTypographyDepth.Depth3
-        );
-        NaiveTimePicker timePicker = new() { SelectedTime = new TimeOnly(12, 30, 0) };
-        timePicker.SelectedTimeChanged += t =>
-            timeReadout.Text =
-                $"Selected Time: {(t.HasValue ? t.Value.ToString("HH:mm:ss") : "(none)")}";
-
-        WrapPanel panelAndTimeRow = CreateWrapRow();
-        panelAndTimeRow.Add(inlinePanel);
-        StackPanel timeCol = new() { Orientation = Orientation.Vertical, Spacing = 8.0 };
-        timeCol.Add(new NaiveText("NaiveTimePicker").SetDepth(NaiveTypographyDepth.Depth2));
-        timeCol.Add(timePicker);
-        timeCol.Add(timeReadout);
-        panelAndTimeRow.Add(timeCol);
-
         StackPanel dtStack = new() { Orientation = Orientation.Vertical, Spacing = 12.0 };
         dtStack.Add(primaryDateRow);
         dtStack.Add(unitDateRow);
         dtStack.Add(dateStatesRow);
         dtStack.Add(dateReadout);
-        dtStack.Add(new NaiveDivider("Inline Panel & TimePicker"));
-        dtStack.Add(panelAndTimeRow);
+        dtStack.Add(new NaiveDivider("Inline Panel Mode"));
+        dtStack.Add(inlinePanel);
         page.Add(new NaiveCard("NaiveDatePicker Complete Variants (n-date-picker)").Body(dtStack));
+
+        // TimePicker complete showcase matching n-time-picker.
+        NaiveText timeReadout = new NaiveText("Selected Time: 12:30:00").SetDepth(
+            NaiveTypographyDepth.Depth3
+        );
+
+        NaiveTimePicker basicTime = new NaiveTimePicker().SetActions(
+            NaiveTimePickerActions.Clear
+                | NaiveTimePickerActions.Now
+                | NaiveTimePickerActions.Confirm
+        );
+        basicTime.SelectedTime = new TimeOnly(12, 30, 0);
+        basicTime.SelectedTimeChanged += t =>
+            timeReadout.Text =
+                $"24-Hour Time: {(t.HasValue ? t.Value.ToString("HH:mm:ss") : "(none)")}";
+
+        NaiveTimePicker twelveHourTime = new NaiveTimePicker()
+            .SetUse12Hours()
+            .SetPlaceholder("12-hour AM/PM");
+        twelveHourTime.SelectedTime = new TimeOnly(14, 15, 0);
+        twelveHourTime.SelectedTimeChanged += t =>
+            timeReadout.Text =
+                $"12-Hour Time: {(t.HasValue ? twelveHourTime.GetFormattedText() : "(none)")}";
+
+        NaiveTimePicker hmOnlyTime = new NaiveTimePicker()
+            .SetFormat("HH:mm")
+            .SetPlaceholder("HH:mm (2 columns)")
+            .SetActions(NaiveTimePickerActions.Now);
+        hmOnlyTime.SelectedTime = new TimeOnly(9, 45, 0);
+
+        NaiveTimePicker steppedTime = new NaiveTimePicker()
+            .SetSteps(hourStep: 1, minuteStep: 15, secondStep: 30)
+            .SetPlaceholder("15m / 30s steps");
+        steppedTime.SelectedTime = new TimeOnly(10, 30, 0);
+
+        NaiveTimePicker restrictedTime = new NaiveTimePicker()
+            .SetPlaceholder("Business hours (09:00-18:00)")
+            .SetDisabledTime(
+                isHourDisabled: h => h < 9 || h > 18,
+                isMinuteDisabled: (m, h) => h == 18 && m > 0
+            );
+        restrictedTime.Width = 220.0;
+
+        WrapPanel timePrimaryRow = CreateWrapRow();
+        timePrimaryRow.Add(basicTime);
+        timePrimaryRow.Add(twelveHourTime);
+        timePrimaryRow.Add(hmOnlyTime);
+        timePrimaryRow.Add(steppedTime);
+        timePrimaryRow.Add(restrictedTime);
+
+        WrapPanel timeStatesRow = CreateWrapRow();
+        NaiveTimePicker smallTime = new NaiveTimePicker()
+            .SetSize(NaiveSize.Small)
+            .SetPlaceholder("Small 28px");
+        smallTime.Width = 160.0;
+
+        NaiveTimePicker warnTime = new NaiveTimePicker()
+            .SetStatus(NaiveStatus.Warning)
+            .SetPlaceholder("Warning status");
+        warnTime.Width = 160.0;
+
+        NaiveTimePicker errTime = new NaiveTimePicker()
+            .SetStatus(NaiveStatus.Error)
+            .SetPlaceholder("Error status");
+        errTime.Width = 160.0;
+
+        NaiveTimePicker disabledTime = new NaiveTimePicker().Disabled();
+        disabledTime.SelectedTime = new TimeOnly(12, 30, 0);
+        disabledTime.Width = 160.0;
+
+        timeStatesRow.Add(smallTime);
+        timeStatesRow.Add(warnTime);
+        timeStatesRow.Add(errTime);
+        timeStatesRow.Add(disabledTime);
+
+        StackPanel timeStack = new() { Orientation = Orientation.Vertical, Spacing = 12.0 };
+        timeStack.Add(timePrimaryRow);
+        timeStack.Add(timeStatesRow);
+        timeStack.Add(timeReadout);
+        page.Add(
+            new NaiveCard("NaiveTimePicker Complete Variants (n-time-picker)").Body(timeStack)
+        );
 
         // Cascader complete showcase matching n-cascader.
         NaiveText cascaderReadout = new NaiveText("Selected: (none)").SetDepth(

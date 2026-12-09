@@ -135,4 +135,49 @@ public sealed class NaivePickersTests
         Assert.False(picker.IsOpen);
         Assert.Equal(0, window.OverlayLayer.Count);
     }
+
+    /// <summary>
+    /// Ensures <see cref="NaiveTimePicker"/> supports 12-hour AM/PM formatting, step intervals,
+    /// explicit option lists, disabled-unit predicates, and <see cref="NaiveForm"/> validation.
+    /// </summary>
+    [Fact]
+    public void NaiveTimePicker_12HourStepsDisabledAndFormValidation()
+    {
+        NaiveTimePicker amPm = new NaiveTimePicker().SetUse12Hours();
+        amPm.SelectedTime = new TimeOnly(14, 15, 0);
+        Assert.Equal("02:15:00 PM", amPm.GetFormattedText());
+        Assert.Equal(12, amPm.GetHourOptions().Count);
+        Assert.Equal(12, amPm.GetHourOptions()[0]);
+
+        NaiveTimePicker stepped = new NaiveTimePicker()
+            .SetSteps(hourStep: 2, minuteStep: 15, secondStep: 30)
+            .SetFormat("HH:mm");
+        Assert.Equal(12, stepped.GetHourOptions().Count);
+        Assert.Equal([0, 15, 30, 45], stepped.GetMinuteOptions());
+        Assert.Equal([0, 30], stepped.GetSecondOptions());
+        stepped.SelectedTime = new TimeOnly(9, 45, 0);
+        Assert.Equal("09:45", stepped.GetFormattedText());
+
+        stepped.Hours = [9, 12, 18];
+        Assert.Equal([9, 12, 18], stepped.GetHourOptions());
+
+        // NaiveFormItem applies and clears NaiveTimePicker.Status on validation.
+        NaiveTimePicker validated = new NaiveTimePicker().SetDisabledTime(isHourDisabled: h =>
+            h < 9 || h > 18
+        );
+        Assert.True(validated.IsHourDisabled!(8));
+        Assert.False(validated.IsHourDisabled!(10));
+
+        NaiveFormItem formItem = new("Meeting Time", validated, required: true, validator: () =>
+            validated.SelectedTime.HasValue ? null : "Required"
+        );
+        NaiveForm form = new NaiveForm().AddItem(formItem);
+
+        Assert.False(form.Validate());
+        Assert.Equal(NaiveStatus.Error, validated.Status);
+
+        validated.SelectedTime = new TimeOnly(10, 0, 0);
+        Assert.True(form.Validate());
+        Assert.Equal(NaiveStatus.Default, validated.Status);
+    }
 }

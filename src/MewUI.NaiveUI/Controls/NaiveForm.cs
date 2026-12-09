@@ -257,6 +257,9 @@ public class NaiveFormItem : UserControl
             case NaiveDatePicker datePicker:
                 datePicker.Status = targetStatus;
                 break;
+            case NaiveTimePicker timePicker:
+                timePicker.Status = targetStatus;
+                break;
         }
     }
 
