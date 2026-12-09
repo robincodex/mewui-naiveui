@@ -4,22 +4,36 @@ All controls live in `MewUI.NaiveUI.Controls`.
 
 ## General Controls
 
-### `NaiveButton`
+### `NaiveButton` & `NaiveButtonGroup`
 
-Derives from `Aprillz.MewUI.Controls.Button` and adds dashed borders, soft secondary fills, leading vector icons, and animated 60fps loading spinners.
+Derives from `Aprillz.MewUI.Controls.Button` with full NaiveUI `<n-button>` parity: Solid, Secondary, Tertiary (`Tertiary()`), Quaternary, Ghost, Dashed, inline Text (`AsText()`), Strong weight (`Strong()`), Block full-width (`Block()`), custom colors (`SetColor(bg, textColor?)`), left/right icon placement (`SetIconPlacement(...)`), Round/Circle shapes, smooth VSync loading slot expansion (`Loading()`, blocking clicks while loading), expanding click wave ring (`EnableWave = true`), and joined `NaiveButtonGroup` (horizontal or vertical).
 
 ```csharp
-// Solid, Secondary, Dashed, Ghost, Quaternary
+// Solid, Secondary, Tertiary, Quaternary, Ghost, Dashed, Text
 var primary   = new NaiveButton("Save").Type(NaiveButtonType.Primary).Size(NaiveSize.Medium);
-var secondary = new NaiveButton("Info").Type(NaiveButtonType.Info).Secondary();
+var secondary = new NaiveButton("Info").Type(NaiveButtonType.Info).Strong().Secondary();
+var tertiary  = new NaiveButton("Subtle").Type(NaiveButtonType.Success).Strong().Tertiary();
 var dashed    = new NaiveButton("Add Row").Type(NaiveButtonType.Primary).Dashed().SetIcon(NaiveIconKind.Plus);
 var ghost     = new NaiveButton("Ghost").Type(NaiveButtonType.Warning).Ghost();
 var flat      = new NaiveButton("Cancel").Quaternary();
+var link      = new NaiveButton("Learn More").Type(NaiveButtonType.Primary).AsText();
 var circle    = new NaiveButton().Type(NaiveButtonType.Success).SetIcon(NaiveIconKind.Check).Circle();
 
-// Animated spinning loading button
+// Right-placed icon, custom colors, full-width block
+var nextBtn   = new NaiveButton("Next").SetIcon(NaiveIconKind.ChevronRight).SetIconPlacement(NaiveIconPlacement.Right);
+var violetBtn = new NaiveButton("#8A2BE2").SetColor(Color.FromHex("#8A2BE2")).Round();
+var blockBtn  = new NaiveButton("Full Width").Type(NaiveButtonType.Primary).Block();
+
+// Smooth animated loading button (automatically blocks clicks while loading)
 var saving = new NaiveButton("Saving...").Type(NaiveButtonType.Primary).Loading();
 saving.Click += () => saving.IsLoading = !saving.IsLoading;
+
+// Joined horizontal or vertical button group
+var group = new NaiveButtonGroup()
+    .Size(NaiveSize.Small)
+    .Add(new NaiveButton("Left"))
+    .Add(new NaiveButton("Center"))
+    .Add(new NaiveButton("Right"));
 ```
 
 ### `NaiveIcon` & `NaiveIcons`

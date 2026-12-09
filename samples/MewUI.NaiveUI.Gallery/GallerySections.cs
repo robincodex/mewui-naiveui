@@ -131,23 +131,96 @@ internal static class GallerySections
         nativeRow.Add(new Button().Content("Text Link").NaiveText());
         page.Add(new NaiveCard("Built-in MewUI Button + NaiveStyleSheet").Body(nativeRow));
 
-        // NaiveButton solid, secondary, dashed, and ghost rows.
+        // NaiveButton full NaiveUI web showcase: Basic, Secondary/Tertiary/Quaternary, Dashed/Ghost/Text, Custom Color, Icons, Block, Loading, and ButtonGroup.
         StackPanel variantStack = new() { Orientation = Orientation.Vertical, Spacing = 12.0 };
 
-        WrapPanel secondaryRow = CreateWrapRow();
-        secondaryRow.Add(new NaiveButton("Secondary").Secondary());
-        secondaryRow.Add(new NaiveButton("Primary").Type(NaiveButtonType.Primary).Secondary());
-        secondaryRow.Add(new NaiveButton("Info").Type(NaiveButtonType.Info).Secondary());
-        secondaryRow.Add(new NaiveButton("Success").Type(NaiveButtonType.Success).Secondary());
-        secondaryRow.Add(new NaiveButton("Warning").Type(NaiveButtonType.Warning).Secondary());
-        secondaryRow.Add(new NaiveButton("Error").Type(NaiveButtonType.Error).Secondary());
+        WrapPanel basicNaiveRow = CreateWrapRow();
+        basicNaiveRow.Add(new NaiveButton("Default"));
+        basicNaiveRow.Add(new NaiveButton("Tertiary").Type(NaiveButtonType.Tertiary));
+        basicNaiveRow.Add(new NaiveButton("Primary").Type(NaiveButtonType.Primary));
+        basicNaiveRow.Add(new NaiveButton("Info").Type(NaiveButtonType.Info));
+        basicNaiveRow.Add(new NaiveButton("Success").Type(NaiveButtonType.Success));
+        basicNaiveRow.Add(new NaiveButton("Warning").Type(NaiveButtonType.Warning));
+        basicNaiveRow.Add(new NaiveButton("Error").Type(NaiveButtonType.Error));
 
-        WrapPanel dashedRow = CreateWrapRow();
-        dashedRow.Add(new NaiveButton("Dashed").Dashed());
-        dashedRow.Add(new NaiveButton("Primary").Type(NaiveButtonType.Primary).Dashed());
-        dashedRow.Add(new NaiveButton("Info").Type(NaiveButtonType.Info).Dashed());
-        dashedRow.Add(new NaiveButton("Warning").Type(NaiveButtonType.Warning).Dashed());
-        dashedRow.Add(new NaiveButton("Error").Type(NaiveButtonType.Error).Dashed());
+        WrapPanel secondaryRow = CreateWrapRow();
+        secondaryRow.Add(new NaiveButton("Secondary").Strong().Secondary());
+        secondaryRow.Add(
+            new NaiveButton("Primary").Type(NaiveButtonType.Primary).Strong().Secondary()
+        );
+        secondaryRow.Add(new NaiveButton("Info").Type(NaiveButtonType.Info).Strong().Secondary());
+        secondaryRow.Add(
+            new NaiveButton("Success").Type(NaiveButtonType.Success).Strong().Secondary()
+        );
+        secondaryRow.Add(
+            new NaiveButton("Warning").Type(NaiveButtonType.Warning).Strong().Secondary()
+        );
+        secondaryRow.Add(new NaiveButton("Error").Type(NaiveButtonType.Error).Strong().Secondary());
+
+        WrapPanel tertiaryRow = CreateWrapRow();
+        tertiaryRow.Add(new NaiveButton("Tertiary").Strong().Tertiary());
+        tertiaryRow.Add(
+            new NaiveButton("Primary").Type(NaiveButtonType.Primary).Strong().Tertiary()
+        );
+        tertiaryRow.Add(new NaiveButton("Info").Type(NaiveButtonType.Info).Strong().Tertiary());
+        tertiaryRow.Add(
+            new NaiveButton("Success").Type(NaiveButtonType.Success).Strong().Tertiary()
+        );
+        tertiaryRow.Add(
+            new NaiveButton("Warning").Type(NaiveButtonType.Warning).Strong().Tertiary()
+        );
+        tertiaryRow.Add(new NaiveButton("Error").Type(NaiveButtonType.Error).Strong().Tertiary());
+
+        WrapPanel quaternaryAndTextRow = CreateWrapRow();
+        quaternaryAndTextRow.Add(new NaiveButton("Quaternary").Quaternary());
+        quaternaryAndTextRow.Add(
+            new NaiveButton("Primary").Type(NaiveButtonType.Primary).Quaternary()
+        );
+        quaternaryAndTextRow.Add(new NaiveButton("Info").Type(NaiveButtonType.Info).Quaternary());
+        quaternaryAndTextRow.Add(new NaiveButton("Text Default").AsText());
+        quaternaryAndTextRow.Add(
+            new NaiveButton("Text Primary")
+                .Type(NaiveButtonType.Primary)
+                .AsText()
+                .SetIcon(NaiveIconKind.Info)
+        );
+        quaternaryAndTextRow.Add(
+            new NaiveButton("Text Error").Type(NaiveButtonType.Error).AsText().Strong()
+        );
+
+        WrapPanel dashedAndGhostRow = CreateWrapRow();
+        dashedAndGhostRow.Add(new NaiveButton("Dashed").Dashed());
+        dashedAndGhostRow.Add(new NaiveButton("Primary").Type(NaiveButtonType.Primary).Dashed());
+        dashedAndGhostRow.Add(new NaiveButton("Info").Type(NaiveButtonType.Info).Dashed());
+        dashedAndGhostRow.Add(
+            new NaiveButton("Ghost Primary").Type(NaiveButtonType.Primary).Ghost()
+        );
+        dashedAndGhostRow.Add(
+            new NaiveButton("Ghost Warning").Type(NaiveButtonType.Warning).Ghost()
+        );
+        dashedAndGhostRow.Add(new NaiveButton("Ghost Error").Type(NaiveButtonType.Error).Ghost());
+
+        WrapPanel customColorRow = CreateWrapRow();
+        customColorRow.Add(
+            new NaiveButton("#8A2BE2")
+                .SetColor(Color.FromHex("#8A2BE2"))
+                .SetIcon(NaiveIconKind.Star)
+        );
+        customColorRow.Add(new NaiveButton("#FF69B4").SetColor(Color.FromHex("#FF69B4")).Round());
+        customColorRow.Add(
+            new NaiveButton("Ghost Violet").SetColor(Color.FromHex("#8A2BE2")).Ghost()
+        );
+        customColorRow.Add(
+            new NaiveButton("Secondary Violet")
+                .SetColor(Color.FromHex("#8A2BE2"))
+                .Secondary()
+                .Strong()
+        );
+        customColorRow.Add(
+            new NaiveButton("Custom Text")
+                .SetColor(Color.FromHex("#FDE047"), Color.FromHex("#713F12"))
+                .Strong()
+        );
 
         WrapPanel sizesRow = CreateWrapRow();
         sizesRow.Add(
@@ -166,7 +239,14 @@ internal static class GallerySections
         WrapPanel shapesRow = CreateWrapRow();
         shapesRow.Add(new NaiveButton("Round Pill").Type(NaiveButtonType.Primary).Round());
         shapesRow.Add(
-            new NaiveButton("Search").Type(NaiveButtonType.Info).SetIcon(NaiveIconKind.Search)
+            new NaiveButton("Icon Left").Type(NaiveButtonType.Info).SetIcon(NaiveIconKind.Search)
+        );
+        shapesRow.Add(
+            new NaiveButton("Icon Right")
+                .Type(NaiveButtonType.Success)
+                .Secondary()
+                .SetIcon(NaiveIconKind.ChevronRight)
+                .SetIconPlacement(NaiveIconPlacement.Right)
         );
         shapesRow.Add(
             new NaiveButton().Type(NaiveButtonType.Success).SetIcon(NaiveIconKind.Plus).Circle()
@@ -177,9 +257,8 @@ internal static class GallerySections
 
         shapesRow.Add(new NaiveButton("Loading...").Type(NaiveButtonType.Primary).Loading());
         NaiveButton asyncLoadBtn = new NaiveButton("Click to Load (2s)")
-            .Type(NaiveButtonType.Info)
-            .Secondary()
-            .SetIcon(NaiveIconKind.Check);
+            .Type(NaiveButtonType.Primary)
+            .Secondary();
         asyncLoadBtn.Click += () =>
         {
             if (asyncLoadBtn.IsLoading)
@@ -200,12 +279,53 @@ internal static class GallerySections
         };
         shapesRow.Add(asyncLoadBtn);
 
+        variantStack.Add(basicNaiveRow);
         variantStack.Add(secondaryRow);
-        variantStack.Add(dashedRow);
+        variantStack.Add(tertiaryRow);
+        variantStack.Add(quaternaryAndTextRow);
+        variantStack.Add(dashedAndGhostRow);
+        variantStack.Add(customColorRow);
         variantStack.Add(sizesRow);
         variantStack.Add(shapesRow);
+        variantStack.Add(
+            new NaiveButton("Block Full-Width Primary Button (Click for Wave)")
+                .Type(NaiveButtonType.Primary)
+                .Block()
+        );
 
-        page.Add(new NaiveCard("NaiveButton Extended Variants").Body(variantStack));
+        page.Add(new NaiveCard("NaiveButton Complete Variants (n-button)").Body(variantStack));
+
+        // NaiveButtonGroup showcase (Horizontal, Round, and Vertical joined groups).
+        WrapPanel groupRow = CreateWrapRow();
+        groupRow.Add(
+            new NaiveButtonGroup()
+                .Add(new NaiveButton("Left").SetIcon(NaiveIconKind.ChevronLeft))
+                .Add(new NaiveButton("Middle"))
+                .Add(
+                    new NaiveButton("Right")
+                        .SetIcon(NaiveIconKind.ChevronRight)
+                        .SetIconPlacement(NaiveIconPlacement.Right)
+                )
+        );
+        groupRow.Add(
+            new NaiveButtonGroup()
+                .Size(NaiveSize.Small)
+                .Add(new NaiveButton("Live").Type(NaiveButtonType.Primary).Round())
+                .Add(new NaiveButton("Staging").Type(NaiveButtonType.Primary).Ghost().Round())
+                .Add(new NaiveButton("Archive").Type(NaiveButtonType.Primary).Ghost().Round())
+        );
+        groupRow.Add(
+            new NaiveButtonGroup()
+                .Vertical()
+                .Size(NaiveSize.Small)
+                .Add(new NaiveButton("Top Action"))
+                .Add(new NaiveButton("Middle Action"))
+                .Add(new NaiveButton("Bottom Action"))
+        );
+
+        page.Add(
+            new NaiveCard("NaiveButtonGroup (Horizontal & Vertical Joined Groups)").Body(groupRow)
+        );
         return page;
     }
 

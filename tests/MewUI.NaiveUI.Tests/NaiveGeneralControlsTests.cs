@@ -203,4 +203,58 @@ public sealed class NaiveGeneralControlsTests
         Assert.True(medium.IsChecked);
         medium.Dispose();
     }
+
+    /// <summary>
+    /// Ensures <see cref="NaiveButton"/> fluent variants (Strong, Tertiary, Text, Block, IconPlacement, CustomColor, Wave)
+    /// and <see cref="NaiveButtonGroup"/> configure layout, borders, and properties consistently.
+    /// </summary>
+    [Fact]
+    public void NaiveButton_ExtendedVariantsAndButtonGroupConfigureProperly()
+    {
+        Color violet = Color.FromHex("#8A2BE2");
+        Color goldText = Color.FromHex("#FDE047");
+
+        NaiveButton btn = new NaiveButton("Deploy")
+            .Type(NaiveButtonType.Primary)
+            .Strong()
+            .Tertiary()
+            .Block()
+            .SetIcon(NaiveIconKind.ChevronRight)
+            .SetIconPlacement(NaiveIconPlacement.Right)
+            .SetColor(violet, goldText)
+            .Wave(false);
+
+        Assert.True(btn.IsStrong);
+        Assert.True(btn.IsTertiary);
+        Assert.True(btn.IsBlock);
+        Assert.Equal(HorizontalAlignment.Stretch, btn.HorizontalAlignment);
+        Assert.Equal(NaiveIconPlacement.Right, btn.IconPlacement);
+        Assert.Equal(violet, btn.CustomColor);
+        Assert.Equal(goldText, btn.CustomTextColor);
+        Assert.False(btn.EnableWave);
+
+        NaiveButton textBtn = new NaiveButton("Inline Link").AsText();
+        Assert.True(textBtn.IsText);
+        textBtn.Measure(new Size(300.0, 100.0));
+        Assert.True(textBtn.DesiredSize.Height < 34.0);
+
+        NaiveButton b1 = new("One");
+        NaiveButton b2 = new("Two");
+        NaiveButton b3 = new("Three");
+        NaiveButtonGroup group = new NaiveButtonGroup()
+            .Size(NaiveSize.Small)
+            .AddRange([b1, b2, b3]);
+
+        Assert.Equal(3, group.Buttons.Count);
+        Assert.Equal(NaiveSize.Small, b1.ButtonSize);
+        Assert.Equal(NaiveSize.Small, b3.ButtonSize);
+        Assert.Equal(0.0, b1.Margin.Left);
+        Assert.Equal(-1.0, b2.Margin.Left);
+        Assert.Equal(-1.0, b3.Margin.Left);
+
+        group.Vertical();
+        Assert.Equal(Orientation.Vertical, group.Orientation);
+        Assert.Equal(-1.0, b2.Margin.Top);
+        Assert.Equal(HorizontalAlignment.Stretch, b2.HorizontalAlignment);
+    }
 }

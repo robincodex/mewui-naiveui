@@ -120,6 +120,22 @@ public enum NaiveTitlePlacement
 }
 
 /// <summary>
+/// Defines icon placement relative to label text in <c>NaiveButton</c>.
+/// </summary>
+public enum NaiveIconPlacement
+{
+    /// <summary>
+    /// Places the icon or loading spinner to the left of the label text.
+    /// </summary>
+    Left,
+
+    /// <summary>
+    /// Places the icon or loading spinner to the right of the label text.
+    /// </summary>
+    Right,
+}
+
+/// <summary>
 /// Defines visual geometry modes for <c>NaiveProgress</c>.
 /// </summary>
 public enum NaiveProgressType
