@@ -136,6 +136,27 @@ public enum NaiveIconPlacement
 }
 
 /// <summary>
+/// Defines divider segmentation modes between sections of a <c>NaiveCard</c>.
+/// </summary>
+public enum NaiveCardSegmentMode
+{
+    /// <summary>
+    /// Renders no divider between sections.
+    /// </summary>
+    None,
+
+    /// <summary>
+    /// Renders a full-bleed edge-to-edge hairline divider spanning the entire card width.
+    /// </summary>
+    Hard,
+
+    /// <summary>
+    /// Renders a horizontally inset hairline divider aligned with the card's inner content padding.
+    /// </summary>
+    Soft,
+}
+
+/// <summary>
 /// Defines visual geometry modes for <c>NaiveProgress</c>.
 /// </summary>
 public enum NaiveProgressType

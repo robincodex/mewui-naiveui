@@ -1,5 +1,6 @@
 using Aprillz.MewUI;
 using Aprillz.MewUI.Controls;
+using Aprillz.MewUI.Rendering;
 using MewUI.NaiveUI.Controls;
 
 namespace MewUI.NaiveUI.Gallery;
@@ -77,6 +78,7 @@ internal static class GallerySections
         page.Add(
             new NaiveCard("Quick Interactive Check")
                 .Hoverable()
+                .Segmented(footer: NaiveCardSegmentMode.Soft)
                 .Body(quickActions)
                 .SetFooter(
                     new NaiveText(
@@ -417,19 +419,107 @@ internal static class GallerySections
     {
         StackPanel page = CreatePageStack();
         page.Add(new NaiveHeading("Cards & Dividers", 2).PrefixBar());
+        page.Add(
+            new NaiveText(
+                "NaiveCard mirrors NaiveUI n-card with Cover, Custom Header, HeaderExtra, Closable, Hard/Soft Segmented dividers, Tinted Action bar, Embedded surfaces, and smooth Hover elevation."
+            ).SetDepth(NaiveTypographyDepth.Depth3)
+        );
 
-        NaiveCard hoverCard = new NaiveCard("Hoverable Closable Card")
+        // 1. Segmented Card with HeaderExtra, Closable, Soft Footer divider, and full-bleed tinted Action bar.
+        StackPanel actionRow = new()
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 8.0,
+            HorizontalAlignment = HorizontalAlignment.Right,
+        };
+        actionRow.Add(new NaiveButton("Cancel").Size(NaiveSize.Small).Quaternary());
+        actionRow.Add(
+            new NaiveButton("Publish").Type(NaiveButtonType.Primary).Size(NaiveSize.Small)
+        );
+
+        NaiveCard fullCard = new NaiveCard("Segmented Card with Action Bar")
             .Hoverable()
             .Closable()
-            .SetHeaderExtra(new NaiveTag("Extra", NaiveStatus.Info).SetSize(NaiveSize.Small))
+            .Segmented(
+                content: NaiveCardSegmentMode.Hard,
+                footer: NaiveCardSegmentMode.Soft,
+                action: NaiveCardSegmentMode.Hard
+            )
+            .SetHeaderExtra(
+                new NaiveTag("Featured", NaiveStatus.Success).SetSize(NaiveSize.Small).Round()
+            )
             .Body(
                 new NaiveText(
-                    "Hover over this card to preview NaiveUI elevation shadow, or click the close icon in the header."
+                    "Hard content divider runs edge-to-edge under the header; Soft footer divider aligns with horizontal content padding; Action renders on a subtle tinted bottom bar."
                 )
             )
-            .SetFooter(new NaiveText("Card Footer Slot").SetDepth(NaiveTypographyDepth.Depth3));
-        hoverCard.Closed += () => NaiveMessage.Info(owner, "Card close button clicked.");
-        page.Add(hoverCard);
+            .SetFooter(
+                new NaiveText("Updated 2 minutes ago · Soft segmented footer").SetDepth(
+                    NaiveTypographyDepth.Depth3
+                )
+            )
+            .SetAction(actionRow);
+        fullCard.Closed += () => NaiveMessage.Info(owner, "Card close button clicked.");
+        page.Add(fullCard);
+
+        // 2. Cover Card + Embedded Card side-by-side.
+        WrapPanel cardGalleryRow = CreateWrapRow();
+
+        NaiveCard coverCard = new NaiveCard("Card with Cover")
+            .Hoverable()
+            .SetSize(NaiveSize.Small)
+            .SetCover(new GalleryCardCoverBanner("NaiveUI Cover", "Full-bleed top media slot"))
+            .Body(
+                new NaiveText(
+                    "The Cover slot sits flush against the top border with zero outer padding."
+                ).SetDepth(NaiveTypographyDepth.Depth2)
+            )
+            .SetAction(new NaiveButton("Explore").Type(NaiveButtonType.Primary).AsText().Strong());
+        coverCard.Width = 300.0;
+        cardGalleryRow.Add(coverCard);
+
+        NaiveCard embeddedInner = new NaiveCard("Embedded Nested Card")
+            .Embedded()
+            .Bordered(false)
+            .SetSize(NaiveSize.Small)
+            .Body(
+                new NaiveText(
+                    "Embedded mode uses a subtle tinted surface ideal for nesting inside another card."
+                ).SetDepth(NaiveTypographyDepth.Depth2)
+            );
+
+        StackPanel customHeaderTitle = new()
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 8.0,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        customHeaderTitle.Add(
+            new NaiveIcon(NaiveIconKind.Star, 18.0).SetColor(Color.FromHex("#F0A020"))
+        );
+        customHeaderTitle.Add(new NaiveHeading("Custom Header & Embedded", 3));
+
+        NaiveCard hostCard = new NaiveCard()
+            .SetHeader(customHeaderTitle)
+            .SetSize(NaiveSize.Medium)
+            .Body(embeddedInner);
+        hostCard.Width = 420.0;
+        cardGalleryRow.Add(hostCard);
+
+        page.Add(cardGalleryRow);
+
+        // 3. Size comparison (Small / Medium / Large).
+        WrapPanel sizeCardsRow = CreateWrapRow();
+        foreach (NaiveSize sz in new[] { NaiveSize.Small, NaiveSize.Medium, NaiveSize.Large })
+        {
+            NaiveCard sc = new NaiveCard($"{sz} Card")
+                .SetSize(sz)
+                .Body(new NaiveText($"Padding & typography tuned for NaiveSize.{sz}."));
+            sc.Width = 235.0;
+            sizeCardsRow.Add(sc);
+        }
+
+        page.Add(sizeCardsRow);
 
         StackPanel dividerStack = new() { Orientation = Orientation.Vertical, Spacing = 6.0 };
         dividerStack.Add(new NaiveText("Standard Hairline Divider"));
@@ -1094,5 +1184,93 @@ internal static class GallerySections
     {
         configure(target);
         return target;
+    }
+
+    /// <summary>
+    /// Decorative vector banner used to demonstrate the full-bleed <see cref="NaiveCard.Cover"/> slot in the Gallery.
+    /// </summary>
+    private sealed class GalleryCardCoverBanner : UserControl
+    {
+        /// <summary>
+        /// Banner headline text block.
+        /// </summary>
+        private readonly TextBlock _headline;
+
+        /// <summary>
+        /// Banner subtitle text block.
+        /// </summary>
+        private readonly TextBlock _subtitle;
+
+        /// <summary>
+        /// Initializes a new instance of the <see cref="GalleryCardCoverBanner"/> class.
+        /// </summary>
+        /// <param name="title">
+        /// Cover banner headline.
+        /// </param>
+        /// <param name="subtitle">
+        /// Cover banner subtitle.
+        /// </param>
+        internal GalleryCardCoverBanner(string title, string subtitle)
+        {
+            HorizontalAlignment = HorizontalAlignment.Stretch;
+            Height = 116.0;
+            Padding = new Thickness(18, 16, 18, 16);
+
+            _headline = new TextBlock
+            {
+                Text = title,
+                FontSize = 18.0,
+                FontWeight = FontWeight.SemiBold,
+                Foreground = Color.FromHex("#FFFFFF"),
+            };
+
+            _subtitle = new TextBlock
+            {
+                Text = subtitle,
+                FontSize = 12.0,
+                Foreground = Color.FromArgb(220, 255, 255, 255),
+            };
+
+            StackPanel stack = new()
+            {
+                Orientation = Orientation.Vertical,
+                Spacing = 4.0,
+                VerticalAlignment = VerticalAlignment.Bottom,
+            };
+            stack.Add(_headline);
+            stack.Add(_subtitle);
+            Content = stack;
+        }
+
+        /// <summary>
+        /// Draws a layered emerald-teal geometric cover graphic flush with the card top edge.
+        /// </summary>
+        /// <param name="context">
+        /// Target graphics context.
+        /// </param>
+        protected override void OnRender(IGraphicsContext context)
+        {
+            NaivePalette palette = NaiveTheme.ResolvePalette(Theme);
+            Color baseColor = palette.IsDark ? Color.FromHex("#1F5F4B") : Color.FromHex("#18A058");
+            Color accentBubble = palette.IsDark
+                ? Color.FromArgb(46, 99, 226, 183)
+                : Color.FromArgb(52, 255, 255, 255);
+            Color secondaryBubble = palette.IsDark
+                ? Color.FromArgb(30, 112, 192, 232)
+                : Color.FromArgb(36, 32, 128, 240);
+
+            context.Save();
+            context.SetClip(Bounds);
+            context.FillRectangle(Bounds, baseColor);
+            context.FillEllipse(
+                new Rect(Bounds.Right - 96.0, Bounds.Y - 24.0, 120.0, 120.0),
+                accentBubble
+            );
+            context.FillEllipse(
+                new Rect(Bounds.Right - 148.0, Bounds.Y + 42.0, 88.0, 88.0),
+                secondaryBubble
+            );
+            context.Restore();
+        }
     }
 }

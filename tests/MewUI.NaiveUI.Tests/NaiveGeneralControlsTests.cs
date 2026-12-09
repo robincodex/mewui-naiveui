@@ -112,6 +112,27 @@ public sealed class NaiveGeneralControlsTests
         Assert.True(card.IsClosable);
         Assert.Same(body, card.CardContent);
         Assert.Same(footer, card.Footer);
+
+        NaiveText cover = new("Cover");
+        NaiveText customHeader = new("Custom Header");
+        NaiveButton action = new("Action");
+        card.SetCover(cover)
+            .SetHeader(customHeader)
+            .SetAction(action)
+            .Embedded()
+            .Segmented(
+                content: NaiveCardSegmentMode.Hard,
+                footer: NaiveCardSegmentMode.Soft,
+                action: NaiveCardSegmentMode.Hard
+            );
+
+        Assert.Same(cover, card.Cover);
+        Assert.Same(customHeader, card.Header);
+        Assert.Same(action, card.ActionContent);
+        Assert.True(card.IsEmbedded);
+        Assert.Equal(NaiveCardSegmentMode.Hard, card.SegmentedOptions.Content);
+        Assert.Equal(NaiveCardSegmentMode.Soft, card.SegmentedOptions.Footer);
+        Assert.Equal(NaiveCardSegmentMode.Hard, card.SegmentedOptions.Action);
     }
 
     /// <summary>

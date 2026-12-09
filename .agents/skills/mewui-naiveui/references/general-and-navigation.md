@@ -75,14 +75,26 @@ filterTag.CheckedChanged += isChecked => { /* filter */ };
 
 ### `NaiveCard`
 
+Full NaiveUI `<n-card>` parity: full-bleed `Cover`, custom `Header` / `Title`, `HeaderExtra`, `Closable`, `Body`, `Footer`, tinted bottom `Action` bar, independent `Hard` / `Soft` `Segmented` dividers, `Embedded` nested surface mode, `Bordered`, and VSync animated `Hoverable` elevation.
+
 ```csharp
 var card = new NaiveCard("Project Summary")
-    .SetSize(NaiveSize.Medium) // Small, Medium, Large
-    .Hoverable()               // Subtle NaiveUI elevation shadow on hover
+    .SetSize(NaiveSize.Medium) // Tiny, Small, Medium, Large
+    .Hoverable()               // Smooth animated NaiveUI elevation shadow on hover
     .Closable()
+    .Segmented(
+        content: NaiveCardSegmentMode.Hard,
+        footer: NaiveCardSegmentMode.Soft,
+        action: NaiveCardSegmentMode.Hard
+    )
+    .SetCover(bannerElement)   // Full-bleed top cover slot
     .SetHeaderExtra(new NaiveTag("v0.1", NaiveStatus.Info).SetSize(NaiveSize.Small))
     .Body(new NaiveText("Card body content."))
-    .SetFooter(new NaiveText("Updated just now").SetDepth(NaiveTypographyDepth.Depth3));
+    .SetFooter(new NaiveText("Updated just now").SetDepth(NaiveTypographyDepth.Depth3))
+    .SetAction(actionButtonsRow);
+
+// Embedded card nested inside another container
+var nested = new NaiveCard("Embedded").Embedded().Bordered(false).Body(content);
 
 card.Closed += () => card.IsVisible = false;
 ```
