@@ -83,6 +83,16 @@ public class NaiveIcon : Control
         );
 
     /// <summary>
+    /// Identifies the <see cref="IsSpinning"/> property.
+    /// </summary>
+    public static readonly MewProperty<bool?> IsSpinningProperty =
+        MewProperty<bool?>.Register<NaiveIcon>(
+            nameof(IsSpinning),
+            null,
+            MewPropertyOptions.AffectsRender
+        );
+
+    /// <summary>
     /// Initializes a new instance of the <see cref="NaiveIcon"/> class.
     /// </summary>
     public NaiveIcon()
@@ -171,6 +181,35 @@ public class NaiveIcon : Control
     }
 
     /// <summary>
+    /// Gets or sets whether the icon continuously rotates. When <c>null</c>, <see cref="NaiveIconKind.Loading"/> spins automatically.
+    /// </summary>
+    public bool? IsSpinning
+    {
+        get => GetValue(IsSpinningProperty);
+        set => SetValue(IsSpinningProperty, value);
+    }
+
+    /// <summary>
+    /// Gets a value indicating whether continuous spin animation is effectively active for this icon.
+    /// </summary>
+    public bool EffectiveIsSpinning => IsSpinning ?? (Kind == NaiveIconKind.Loading);
+
+    /// <summary>
+    /// Configures <see cref="IsSpinning"/> fluently.
+    /// </summary>
+    /// <param name="spinning">
+    /// Whether the icon should spin continuously.
+    /// </param>
+    /// <returns>
+    /// The current <see cref="NaiveIcon"/> instance.
+    /// </returns>
+    public NaiveIcon Spin(bool spinning = true)
+    {
+        IsSpinning = spinning;
+        return this;
+    }
+
+    /// <summary>
     /// Sets <see cref="Kind"/> fluently.
     /// </summary>
     /// <param name="kind">
@@ -254,6 +293,52 @@ public class NaiveIcon : Control
     }
 
     /// <summary>
+    /// Synchronizes spin clock registration when <see cref="Kind"/> or <see cref="IsSpinning"/> changes.
+    /// </summary>
+    /// <param name="property">
+    /// Changed property metadata.
+    /// </param>
+    protected override void OnMewPropertyChanged(MewProperty property)
+    {
+        base.OnMewPropertyChanged(property);
+        if (property == KindProperty || property == IsSpinningProperty)
+        {
+            UpdateSpinSubscription();
+        }
+    }
+
+    /// <summary>
+    /// Starts or stops spin clock subscription as the icon attaches to or detaches from a visual tree.
+    /// </summary>
+    /// <param name="oldRoot">
+    /// Previous visual root.
+    /// </param>
+    /// <param name="newRoot">
+    /// New visual root.
+    /// </param>
+    protected override void OnVisualRootChanged(Element? oldRoot, Element? newRoot)
+    {
+        base.OnVisualRootChanged(oldRoot, newRoot);
+        if (newRoot is null)
+        {
+            NaiveSpinClock.Unsubscribe(this);
+        }
+        else
+        {
+            UpdateSpinSubscription();
+        }
+    }
+
+    /// <summary>
+    /// Ensures spin clock subscription is released on disposal.
+    /// </summary>
+    protected override void OnDispose()
+    {
+        NaiveSpinClock.Unsubscribe(this);
+        base.OnDispose();
+    }
+
+    /// <summary>
     /// Renders the vector icon path inside the control bounds.
     /// </summary>
     /// <param name="context">
@@ -276,6 +361,7 @@ public class NaiveIcon : Control
         double y =
             Bounds.Y + Padding.Top + (Bounds.Height - Padding.Top - Padding.Bottom - side) * 0.5;
         Rect dest = new(x, y, side, side);
+        double rotation = EffectiveIsSpinning ? NaiveSpinClock.GetAngleRadians() : 0.0;
 
         if (!string.IsNullOrWhiteSpace(PathData))
         {
@@ -286,11 +372,27 @@ public class NaiveIcon : Control
                 color,
                 IsFilled ?? true,
                 ViewBoxSize,
-                StrokeWidth
+                StrokeWidth,
+                rotation
             );
             return;
         }
 
-        NaiveIcons.Draw(context, Kind, dest, color);
+        NaiveIcons.Draw(context, Kind, dest, color, rotation);
+    }
+
+    /// <summary>
+    /// Registers or unregisters this icon with <see cref="NaiveSpinClock"/> based on <see cref="EffectiveIsSpinning"/>.
+    /// </summary>
+    private void UpdateSpinSubscription()
+    {
+        if (EffectiveIsSpinning)
+        {
+            NaiveSpinClock.Subscribe(this);
+        }
+        else
+        {
+            NaiveSpinClock.Unsubscribe(this);
+        }
     }
 }

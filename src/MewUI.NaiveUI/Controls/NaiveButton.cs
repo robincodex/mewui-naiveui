@@ -413,6 +413,52 @@ public class NaiveButton : Button
     }
 
     /// <summary>
+    /// Synchronizes spin clock registration whenever <see cref="IsLoading"/> changes.
+    /// </summary>
+    /// <param name="property">
+    /// Changed property metadata.
+    /// </param>
+    protected override void OnMewPropertyChanged(MewProperty property)
+    {
+        base.OnMewPropertyChanged(property);
+        if (property == IsLoadingProperty)
+        {
+            UpdateSpinSubscription();
+        }
+    }
+
+    /// <summary>
+    /// Starts or stops spin clock subscription as the button attaches to or detaches from a visual tree.
+    /// </summary>
+    /// <param name="oldRoot">
+    /// Previous visual root.
+    /// </param>
+    /// <param name="newRoot">
+    /// New visual root.
+    /// </param>
+    protected override void OnVisualRootChanged(Element? oldRoot, Element? newRoot)
+    {
+        base.OnVisualRootChanged(oldRoot, newRoot);
+        if (newRoot is null)
+        {
+            NaiveSpinClock.Unsubscribe(this);
+        }
+        else
+        {
+            UpdateSpinSubscription();
+        }
+    }
+
+    /// <summary>
+    /// Releases spin clock subscription when the button is disposed.
+    /// </summary>
+    protected override void OnDispose()
+    {
+        NaiveSpinClock.Unsubscribe(this);
+        base.OnDispose();
+    }
+
+    /// <summary>
     /// Measures button dimensions according to <see cref="ButtonSize"/>, label text, icon, and shape flags.
     /// </summary>
     /// <param name="availableSize">
@@ -639,6 +685,7 @@ public class NaiveButton : Button
         bool hasIcon = activeIcon != NaiveIconKind.None;
         bool hasText = !string.IsNullOrEmpty(Text);
         double iconSize = Math.Max(12.0, FontSize);
+        double rotation = IsLoading ? NaiveSpinClock.GetAngleRadians() : 0.0;
 
         if (hasIcon && !hasText)
         {
@@ -648,7 +695,7 @@ public class NaiveButton : Button
                 iconSize,
                 iconSize
             );
-            NaiveIcons.Draw(context, activeIcon, iconRect, foreground);
+            NaiveIcons.Draw(context, activeIcon, iconRect, foreground, rotation);
             return;
         }
 
@@ -687,7 +734,7 @@ public class NaiveButton : Button
                 iconSize,
                 iconSize
             );
-            NaiveIcons.Draw(context, activeIcon, iconRect, foreground);
+            NaiveIcons.Draw(context, activeIcon, iconRect, foreground, rotation);
 
             Rect textRect = new(startX + iconSize + gap, rect.Y, textSize.Width + 2.0, rect.Height);
             DrawEngineText(
@@ -702,6 +749,21 @@ public class NaiveButton : Button
                 owner: this,
                 transient: true
             );
+        }
+    }
+
+    /// <summary>
+    /// Registers or unregisters this button with <see cref="NaiveSpinClock"/> based on <see cref="IsLoading"/>.
+    /// </summary>
+    private void UpdateSpinSubscription()
+    {
+        if (IsLoading)
+        {
+            NaiveSpinClock.Subscribe(this);
+        }
+        else
+        {
+            NaiveSpinClock.Unsubscribe(this);
         }
     }
 }

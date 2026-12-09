@@ -131,4 +131,21 @@ public sealed class NaiveGeneralControlsTests
         Assert.Equal(start, gradient.StartColor);
         Assert.Equal(end, gradient.EndColor);
     }
+
+    /// <summary>
+    /// Ensures <see cref="NaiveIcon"/> auto-spins for <see cref="NaiveIconKind.Loading"/> and supports explicit spin overrides.
+    /// </summary>
+    [Fact]
+    public void NaiveIcon_LoadingAutoSpinsAndSupportsOverride()
+    {
+        NaiveIcon loadingIcon = new(NaiveIconKind.Loading);
+        Assert.True(loadingIcon.EffectiveIsSpinning);
+
+        loadingIcon.Spin(false);
+        Assert.False(loadingIcon.EffectiveIsSpinning);
+
+        NaiveIcon starIcon = new NaiveIcon(NaiveIconKind.Star).Spin(true);
+        Assert.True(starIcon.EffectiveIsSpinning);
+        starIcon.Dispose();
+    }
 }

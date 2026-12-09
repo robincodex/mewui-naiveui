@@ -175,8 +175,10 @@ internal static class GallerySections
             new NaiveButton("Disabled").Type(NaiveButtonType.Primary).Also(b => b.IsEnabled = false)
         );
 
+        shapesRow.Add(new NaiveButton("Loading...").Type(NaiveButtonType.Primary).Loading());
         NaiveButton loadingBtn = new NaiveButton("Click to Toggle Loading")
-            .Type(NaiveButtonType.Primary)
+            .Type(NaiveButtonType.Info)
+            .Secondary()
             .SetIcon(NaiveIconKind.Check);
         loadingBtn.Click += () =>
         {

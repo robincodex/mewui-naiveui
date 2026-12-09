@@ -341,7 +341,7 @@ public static class NaiveIcons
     }
 
     /// <summary>
-    /// Renders a built-in <see cref="NaiveIconKind"/> scaled and centered inside <paramref name="destRect"/>.
+    /// Renders a built-in <see cref="NaiveIconKind"/> scaled, centered, and optionally rotated inside <paramref name="destRect"/>.
     /// </summary>
     /// <param name="context">
     /// Target MewUI graphics context.
@@ -355,11 +355,15 @@ public static class NaiveIcons
     /// <param name="color">
     /// Fill or stroke color.
     /// </param>
+    /// <param name="rotationRadians">
+    /// Optional clockwise rotation angle in radians around the center of <paramref name="destRect"/>.
+    /// </param>
     public static void Draw(
         IGraphicsContext context,
         NaiveIconKind kind,
         Rect destRect,
-        Color color
+        Color color,
+        double rotationRadians = 0.0
     )
     {
         if (kind == NaiveIconKind.None)
@@ -375,12 +379,13 @@ public static class NaiveIcons
             color,
             def.IsFilled,
             def.ViewBoxSize,
-            def.DefaultStrokeWidth
+            def.DefaultStrokeWidth,
+            rotationRadians
         );
     }
 
     /// <summary>
-    /// Renders an SVG path string scaled uniformly into <paramref name="destRect"/>.
+    /// Renders an SVG path string scaled uniformly and optionally rotated into <paramref name="destRect"/>.
     /// </summary>
     /// <param name="context">
     /// Target MewUI graphics context.
@@ -403,6 +408,9 @@ public static class NaiveIcons
     /// <param name="strokeWidth">
     /// Stroke width in view-box coordinates when stroked.
     /// </param>
+    /// <param name="rotationRadians">
+    /// Optional clockwise rotation angle in radians around the center of <paramref name="destRect"/>.
+    /// </param>
     public static void Draw(
         IGraphicsContext context,
         string pathData,
@@ -410,7 +418,8 @@ public static class NaiveIcons
         Color color,
         bool isFilled = true,
         double viewBoxSize = 24.0,
-        double strokeWidth = 2.0
+        double strokeWidth = 2.0,
+        double rotationRadians = 0.0
     )
     {
         if (
@@ -429,7 +438,7 @@ public static class NaiveIcons
             return;
         }
 
-        // Compute uniform scale and center translation into destination bounds.
+        // Compute uniform scale, center translation, and optional rotation around destination center.
         double side = Math.Min(destRect.Width, destRect.Height);
         float scale = (float)(side / viewBoxSize);
         float offsetX = (float)(destRect.X + (destRect.Width - side) * 0.5);
@@ -437,6 +446,16 @@ public static class NaiveIcons
 
         Matrix3x2 matrix =
             Matrix3x2.CreateScale(scale, scale) * Matrix3x2.CreateTranslation(offsetX, offsetY);
+
+        if (Math.Abs(rotationRadians) > 0.0001)
+        {
+            Vector2 center = new(
+                (float)(destRect.X + destRect.Width * 0.5),
+                (float)(destRect.Y + destRect.Height * 0.5)
+            );
+            matrix *= Matrix3x2.CreateRotation((float)rotationRadians, center);
+        }
+
         PathGeometry transformed = baseGeometry.Transform(matrix);
 
         if (isFilled)
