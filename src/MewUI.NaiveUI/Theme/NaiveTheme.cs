@@ -139,13 +139,14 @@ public static class NaiveTheme
             metrics = _metrics;
         }
 
-        // Apply base seeds and metrics to MewUI's global ThemeManager before or during application execution.
-        ApplyToThemeManager(variant, light, dark, metrics);
-
-        // If an application is already running, push the theme, accent, and stylesheet immediately.
+        // Apply changes via Application.Current when running; ThemeManager.Default* setters throw InvalidOperationException after startup.
         if (Application.IsRunning)
         {
             ApplyToRunningApplication(Application.Current, variant, light, dark);
+        }
+        else
+        {
+            ApplyToThemeManager(variant, light, dark, metrics);
         }
 
         Changed?.Invoke(CurrentPalette, metrics);
@@ -286,10 +287,17 @@ public static class NaiveTheme
 
         NaivePalette activePalette = app.Theme.IsDark ? dark : light;
         app.SetAccent(activePalette.Primary, activePalette.PrimaryText);
-        app.StyleSheet = CreateStyleSheet();
+
+        StyleSheet refreshedSheet = CreateStyleSheet();
+        app.StyleSheet = refreshedSheet;
 
         foreach (Window window in app.AllWindows)
         {
+            if (window.StyleSheet is not null)
+            {
+                window.StyleSheet = refreshedSheet;
+            }
+
             window.Background = activePalette.BodyBackground;
             window.InvalidateVisual();
         }
