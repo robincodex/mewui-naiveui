@@ -5,14 +5,15 @@ namespace MewUI.NaiveUI.Controls;
 
 /// <summary>
 /// Joins adjacent <see cref="NaiveButton"/> controls horizontally or vertically with collapsed inner
-/// borders and outer-only corner rounding, matching NaiveUI <c>n-button-group</c>.
+/// borders, outer-only corner rounding, and Z-elevation rendering for hovered, focused, or active buttons,
+/// matching NaiveUI <c>n-button-group</c>.
 /// </summary>
 public class NaiveButtonGroup : UserControl
 {
     /// <summary>
-    /// Internal stack panel arranging grouped buttons with 1px border overlap.
+    /// Internal stack panel arranging grouped buttons with 1px border overlap and Z-elevation paint ordering.
     /// </summary>
-    private readonly StackPanel _stack;
+    private readonly NaiveGroupElevationStackPanel _stack;
 
     /// <summary>
     /// Ordered list of buttons owned by this group.
@@ -41,7 +42,7 @@ public class NaiveButtonGroup : UserControl
         HorizontalAlignment = HorizontalAlignment.Left;
         VerticalAlignment = VerticalAlignment.Center;
 
-        _stack = new StackPanel { Orientation = orientation, Spacing = 0.0 };
+        _stack = new NaiveGroupElevationStackPanel { Orientation = orientation, Spacing = 0.0 };
         Content = _stack;
     }
 

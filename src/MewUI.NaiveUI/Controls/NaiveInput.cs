@@ -1169,6 +1169,11 @@ public class NaiveInput : UserControl
     }
 
     /// <summary>
+    /// Gets whether an inner input editor currently holds keyboard focus.
+    /// </summary>
+    internal bool IsInputFocused => _isFocused;
+
+    /// <summary>
     /// Sets which corners remain rounded when joined inside a <see cref="NaiveInputGroup"/>.
     /// </summary>
     /// <param name="mask">
@@ -1958,15 +1963,16 @@ public class NaiveInputGroupLabel : UserControl
 
 /// <summary>
 /// Joins adjacent <see cref="NaiveInput"/>, <see cref="NaiveInputNumber"/>, <see cref="NaiveInputGroupLabel"/>,
-/// and <see cref="NaiveButton"/> controls horizontally with collapsed 1px inner borders and outer-only corner
-/// rounding, matching NaiveUI <c>n-input-group</c>.
+/// and <see cref="NaiveButton"/> controls horizontally with collapsed 1px inner borders, outer-only corner
+/// rounding, and Z-elevation rendering for hovered, focused, or validation-flagged members, matching NaiveUI
+/// <c>n-input-group</c>.
 /// </summary>
 public class NaiveInputGroup : UserControl
 {
     /// <summary>
-    /// Internal horizontal layout container with zero spacing.
+    /// Internal horizontal layout container with zero spacing and Z-elevation ordering across overlapping borders.
     /// </summary>
-    private readonly StackPanel _stack;
+    private readonly NaiveGroupElevationStackPanel _stack;
 
     /// <summary>
     /// Ordered list of child controls owned by this input group.
@@ -1986,7 +1992,11 @@ public class NaiveInputGroup : UserControl
         HorizontalAlignment = HorizontalAlignment.Left;
         VerticalAlignment = VerticalAlignment.Center;
 
-        _stack = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 0.0 };
+        _stack = new NaiveGroupElevationStackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 0.0,
+        };
         Content = _stack;
     }
 

@@ -753,6 +753,12 @@ public class NaiveButton : Button
     }
 
     /// <summary>
+    /// Gets whether this button should elevate above sibling controls in a group due to active press or click wave.
+    /// </summary>
+    internal bool IsGroupElevatedActive =>
+        IsEffectivelyEnabled && !IsLoading && (IsPressed || _waveActive);
+
+    /// <summary>
     /// Sets which corners remain rounded when this button participates in a <see cref="NaiveButtonGroup"/>.
     /// </summary>
     /// <param name="mask">

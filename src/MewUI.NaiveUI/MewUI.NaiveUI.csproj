@@ -22,4 +22,8 @@
   <ItemGroup>
     <PackageReference Include="Aprillz.MewUI.Core" />
   </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="MewUI.NaiveUI.Tests" />
+  </ItemGroup>
 </Project>

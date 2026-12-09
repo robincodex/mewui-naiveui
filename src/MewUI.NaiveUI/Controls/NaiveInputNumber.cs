@@ -934,6 +934,17 @@ public class NaiveInputNumber : UserControl
     }
 
     /// <summary>
+    /// Gets whether the embedded numeric editor currently holds keyboard focus.
+    /// </summary>
+    internal bool IsInputFocused => _isFocused;
+
+    /// <summary>
+    /// Gets whether the control is currently rendering a warning or error validation border.
+    /// </summary>
+    internal bool HasElevatedValidationStatus =>
+        _hasInvalidInput || _status is NaiveStatus.Warning or NaiveStatus.Error;
+
+    /// <summary>
     /// Sets which corners remain rounded when joined inside a <see cref="NaiveInputGroup"/>.
     /// </summary>
     /// <param name="mask">

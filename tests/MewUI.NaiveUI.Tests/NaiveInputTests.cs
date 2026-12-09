@@ -154,4 +154,73 @@ public sealed class NaiveInputTests
         Assert.True(form.Validate());
         Assert.Equal(NaiveStatus.Default, qty.Status);
     }
+
+    /// <summary>
+    /// Ensures <see cref="NaiveGroupElevationStackPanel"/> elevates validation-flagged members above
+    /// resting siblings while preserving linear order at baseline and wiring into both group controls.
+    /// </summary>
+    [Fact]
+    public void NaiveGroupElevationStackPanel_OrdersStatusAndInteractiveChildrenAboveSiblings()
+    {
+        NaiveInputGroupLabel prefix = new("https://");
+        NaiveInput restingInput = new("domain");
+        NaiveInputNumber restingNumber = new(1m);
+        NaiveButton restingButton = new("Go");
+
+        Assert.Equal(
+            NaiveGroupElevationStackPanel.BaseTier,
+            NaiveGroupElevationStackPanel.GetElevationTier(prefix)
+        );
+        Assert.Equal(
+            NaiveGroupElevationStackPanel.BaseTier,
+            NaiveGroupElevationStackPanel.GetElevationTier(restingInput)
+        );
+        Assert.Equal(
+            NaiveGroupElevationStackPanel.BaseTier,
+            NaiveGroupElevationStackPanel.GetElevationTier(restingNumber)
+        );
+        Assert.Equal(
+            NaiveGroupElevationStackPanel.BaseTier,
+            NaiveGroupElevationStackPanel.GetElevationTier(restingButton)
+        );
+
+        // Disabled controls never elevate even when carrying an error status.
+        NaiveInput disabledErrorInput = new NaiveInput("disabled")
+            .SetStatus(NaiveStatus.Error)
+            .Disabled();
+        Assert.Equal(
+            NaiveGroupElevationStackPanel.BaseTier,
+            NaiveGroupElevationStackPanel.GetElevationTier(disabledErrorInput)
+        );
+
+        // Enabled Error/Warning controls elevate to StatusTier above resting siblings.
+        NaiveInput errorInput = new NaiveInput("error").SetStatus(NaiveStatus.Error);
+        NaiveInputNumber warningNumber = new NaiveInputNumber(2m).SetStatus(NaiveStatus.Warning);
+        Assert.Equal(
+            NaiveGroupElevationStackPanel.StatusTier,
+            NaiveGroupElevationStackPanel.GetElevationTier(errorInput)
+        );
+        Assert.Equal(
+            NaiveGroupElevationStackPanel.StatusTier,
+            NaiveGroupElevationStackPanel.GetElevationTier(warningNumber)
+        );
+
+        NaiveInputGroupLabel suffix = new(".com");
+        Assert.Equal(
+            [0, 1, 2],
+            NaiveGroupElevationStackPanel.ComputeRenderOrder([prefix, restingInput, suffix])
+        );
+        Assert.Equal(
+            [0, 2, 1],
+            NaiveGroupElevationStackPanel.ComputeRenderOrder([prefix, errorInput, suffix])
+        );
+
+        NaiveInputGroup inputGroup = new NaiveInputGroup().Add(prefix).Add(errorInput).Add(suffix);
+        Assert.IsType<NaiveGroupElevationStackPanel>(inputGroup.Content);
+
+        NaiveButtonGroup buttonGroup = new NaiveButtonGroup()
+            .Add(new NaiveButton("Left"))
+            .Add(new NaiveButton("Right"));
+        Assert.IsType<NaiveGroupElevationStackPanel>(buttonGroup.Content);
+    }
 }
