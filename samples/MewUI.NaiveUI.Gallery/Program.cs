@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using Aprillz.MewUI;
 using Aprillz.MewUI.Controls;
@@ -172,6 +173,66 @@ internal static class Program
         brandGroup.Add(collapseMenuBtn);
         brandGroup.Add(new NaiveGradientText("NaiveUI", NaiveStatus.Success) { FontSize = 20.0 });
         brandGroup.Add(new NaiveTag("MewUI", NaiveStatus.Info).SetSize(NaiveSize.Small).Round());
+
+        // Real-time FPS and frame-time telemetry badge updated from Window.FrameRendered.
+        NaiveTag fpsTag = new NaiveTag("Idle", NaiveStatus.Default)
+            .SetSize(NaiveSize.Small)
+            .Round();
+        brandGroup.Add(fpsTag);
+
+        Stopwatch fpsWindow = Stopwatch.StartNew();
+        Stopwatch lastFrameWatch = Stopwatch.StartNew();
+        int framesInWindow = 0;
+        bool showingIdle = true;
+
+        window.FrameRendered += () =>
+        {
+            lastFrameWatch.Restart();
+            showingIdle = false;
+            framesInWindow++;
+            double elapsedSec = fpsWindow.Elapsed.TotalSeconds;
+            if (elapsedSec < 0.4)
+            {
+                return;
+            }
+
+            double fps = framesInWindow / elapsedSec;
+            double frameMs = window.LastFramePerformanceStats.FrameMs;
+            framesInWindow = 0;
+            fpsWindow.Restart();
+
+            fpsTag.Text = $"{Math.Round(fps):0} FPS · {frameMs:0.0}ms";
+            fpsTag.Status =
+                fps >= 55.0 ? NaiveStatus.Success
+                : fps >= 30.0 ? NaiveStatus.Warning
+                : NaiveStatus.Error;
+        };
+
+        // Transition telemetry badge to Idle when no frames render for over 1 second (avoids stale FPS).
+        DispatcherTimer? idleTimer = null;
+        window.FirstFrameRendered += () =>
+        {
+            idleTimer = new DispatcherTimer(TimeSpan.FromMilliseconds(600));
+            idleTimer.Tick += () =>
+            {
+                if (!showingIdle && lastFrameWatch.Elapsed.TotalSeconds > 1.0)
+                {
+                    showingIdle = true;
+                    framesInWindow = 0;
+                    fpsWindow.Restart();
+                    double lastMs = window.LastFramePerformanceStats.FrameMs;
+                    fpsTag.Text = $"Idle · {lastMs:0.0}ms";
+                    fpsTag.Status = NaiveStatus.Default;
+                }
+            };
+            idleTimer.Start();
+        };
+        window.Closed += () =>
+        {
+            idleTimer?.Stop();
+            idleTimer?.Dispose();
+            idleTimer = null;
+        };
 
         StackPanel themeControls = new()
         {

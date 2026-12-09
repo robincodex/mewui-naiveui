@@ -1,17 +1,19 @@
 using System.Diagnostics;
 using Aprillz.MewUI;
+using Aprillz.MewUI.Animation;
 using Aprillz.MewUI.Controls;
 using Aprillz.MewUI.Rendering;
 
 namespace MewUI.NaiveUI.Controls;
 
 /// <summary>
-/// Shared on-demand 60fps animation clock and NaiveUI Material-style breathing arc spinner renderer.
+/// Shared on-demand VSync animation clock and NaiveUI Material-style breathing arc spinner renderer.
 /// </summary>
 /// <remarks>
 /// Replicates NaiveUI's <c>BaseLoading</c> dual-phase animation: a 1568.235ms linear outer rotation combined
 /// with a 1333ms cubic-bezier (0.4, 0, 0.2, 1) arc expand/contract cycle between 10° and 270° with rounded caps.
-/// A single shared <see cref="DispatcherTimer"/> runs only while at least one control is subscribed and
+/// Driven by MewUI's native <see cref="AnimationClock"/> (synchronized with the engine's VSync render loop rather
+/// than OS coarse timers) and started lazily only while at least one control is subscribed and
 /// <see cref="Application.IsRunning"/> is <c>true</c>.
 /// </remarks>
 internal static class NaiveSpinClock
@@ -42,12 +44,12 @@ internal static class NaiveSpinClock
     private const double UniformRadiansPerSecond = Math.PI * 2.0;
 
     /// <summary>
-    /// Synchronization lock protecting subscriber set and shared timer lifecycle.
+    /// Synchronization lock protecting subscriber set and shared animation clock lifecycle.
     /// </summary>
     private static readonly object SyncRoot = new();
 
     /// <summary>
-    /// Active UI elements requesting repaint notifications on each frame tick.
+    /// Active UI elements requesting repaint notifications on each VSync frame tick.
     /// </summary>
     private static readonly HashSet<UIElement> Subscribers = [];
 
@@ -57,9 +59,9 @@ internal static class NaiveSpinClock
     private static readonly Stopwatch Clock = Stopwatch.StartNew();
 
     /// <summary>
-    /// Shared dispatcher timer active while <see cref="Subscribers"/> is non-empty.
+    /// Shared MewUI VSync <see cref="AnimationClock"/> active while <see cref="Subscribers"/> is non-empty.
     /// </summary>
-    private static DispatcherTimer? _timer;
+    private static AnimationClock? _animationClock;
 
     /// <summary>
     /// Gets the current number of active spinning UI subscribers.
@@ -175,6 +177,17 @@ internal static class NaiveSpinClock
         double cx = destRect.X + destRect.Width * 0.5;
         double cy = destRect.Y + destRect.Height * 0.5;
 
+        if (animate && _animationClock is null && Application.IsRunning)
+        {
+            lock (SyncRoot)
+            {
+                if (Subscribers.Count > 0)
+                {
+                    EnsureClockRunningLocked();
+                }
+            }
+        }
+
         (double startAngle, double sweepAngle) = animate
             ? ComputeLoadingArc(ElapsedSeconds)
             : (-Math.PI * 0.5, Math.PI * 1.35);
@@ -199,7 +212,7 @@ internal static class NaiveSpinClock
     }
 
     /// <summary>
-    /// Registers <paramref name="element"/> for periodic invalidation and starts the shared timer if needed.
+    /// Registers <paramref name="element"/> for periodic VSync invalidation and starts the shared clock if needed.
     /// </summary>
     /// <param name="element">
     /// Animated control to repaint.
@@ -211,12 +224,12 @@ internal static class NaiveSpinClock
         lock (SyncRoot)
         {
             Subscribers.Add(element);
-            EnsureTimerRunningLocked();
+            EnsureClockRunningLocked();
         }
     }
 
     /// <summary>
-    /// Unregisters <paramref name="element"/> and stops the shared timer when no subscribers remain.
+    /// Unregisters <paramref name="element"/> and stops the shared clock when no subscribers remain.
     /// </summary>
     /// <param name="element">
     /// Control no longer animating.
@@ -232,11 +245,10 @@ internal static class NaiveSpinClock
                 return;
             }
 
-            if (Subscribers.Count == 0 && _timer is not null)
+            if (Subscribers.Count == 0 && _animationClock is not null)
             {
-                _timer.Stop();
-                _timer.Dispose();
-                _timer = null;
+                _animationClock.Stop();
+                _animationClock = null;
             }
         }
     }
@@ -274,24 +286,30 @@ internal static class NaiveSpinClock
     }
 
     /// <summary>
-    /// Starts the shared 16ms <see cref="DispatcherTimer"/> when an application loop is running.
+    /// Starts the shared VSync <see cref="AnimationClock"/> when an application loop is running.
     /// </summary>
-    private static void EnsureTimerRunningLocked()
+    private static void EnsureClockRunningLocked()
     {
-        if (_timer is not null || !Application.IsRunning)
+        if (_animationClock is not null || !Application.IsRunning)
         {
             return;
         }
 
-        _timer = new DispatcherTimer(TimeSpan.FromMilliseconds(16));
-        _timer.Tick += HandleTick;
-        _timer.Start();
+        _animationClock = new AnimationClock(TimeSpan.FromSeconds(1), Easing.Linear)
+        {
+            RepeatCount = -1,
+            TickCallback = HandleFrameTick,
+        };
+        _animationClock.Start();
     }
 
     /// <summary>
-    /// Invalidates all subscribed controls on every animation tick.
+    /// Invalidates all subscribed controls on every VSync frame tick from <see cref="AnimationManager"/>.
     /// </summary>
-    private static void HandleTick()
+    /// <param name="_">
+    /// Normalized clock progress (unused because angle sampling uses monotonic <see cref="ElapsedSeconds"/>).
+    /// </param>
+    private static void HandleFrameTick(double _)
     {
         UIElement[] snapshot;
         lock (SyncRoot)
