@@ -134,6 +134,7 @@ internal static class NaiveStyleSheetBuilder
         sheet.Define(NaiveStyleNames.InputError, () =>
             CreateValidationInputStyle(NaiveStatus.Error)
         );
+        sheet.Define(NaiveStyleNames.InputBare, CreateBareInputStyle);
     }
 
     /// <summary>
@@ -694,6 +695,44 @@ internal static class NaiveStyleSheetBuilder
                 Setter.Create(TextElement.FontSizeProperty, _ => NaiveTheme.Metrics.FontSizeMedium),
             ],
             triggers: null,
+            transitions: null
+        );
+
+    /// <summary>
+    /// Creates a chromeless inner input style with transparent background, zero border, and zero min-height
+    /// for composite controls that render their own outer NaiveUI input frame.
+    /// </summary>
+    /// <returns>
+    /// A <see cref="Style"/> targeting <see cref="TextBox"/>.
+    /// </returns>
+    private static Style CreateBareInputStyle() =>
+        Style.DeriveFromDefault<TextBox>(
+            setters:
+            [
+                Setter.Create(Control.BackgroundProperty, _ => Color.Transparent),
+                Setter.Create(Control.BorderBrushProperty, _ => Color.Transparent),
+                Setter.Create(Control.BorderThicknessProperty, _ => 0.0),
+                Setter.Create(Control.CornerRadiusProperty, _ => 0.0),
+                Setter.Create(FrameworkElement.MinHeightProperty, _ => 0.0),
+                Setter.Create(Control.PaddingProperty, _ => new Thickness(0)),
+                Setter.Create(TextElement.ForegroundProperty, theme =>
+                    NaiveTheme.ResolvePalette(theme).Text2
+                ),
+            ],
+            triggers:
+            [
+                new StateTrigger
+                {
+                    Exclude = VisualStateFlags.Enabled,
+                    Setters =
+                    [
+                        Setter.Create(Control.BackgroundProperty, _ => Color.Transparent),
+                        Setter.Create(TextElement.ForegroundProperty, theme =>
+                            NaiveTheme.ResolvePalette(theme).TextDisabled
+                        ),
+                    ],
+                },
+            ],
             transitions: null
         );
 

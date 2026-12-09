@@ -84,4 +84,10 @@ public static class NaiveStyleNames
     /// Style name for input controls showing error validation state.
     /// </summary>
     public const string InputError = "naive.input.error";
+
+    /// <summary>
+    /// Style name for chromeless inner <see cref="Aprillz.MewUI.Controls.TextBox"/> inputs hosted inside
+    /// composite NaiveUI controls such as <c>NaiveAutoComplete</c>.
+    /// </summary>
+    public const string InputBare = "naive.input.bare";
 }

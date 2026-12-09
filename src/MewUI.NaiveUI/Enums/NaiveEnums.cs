@@ -406,3 +406,29 @@ public enum NaivePopoverTrigger
     /// </summary>
     Hover,
 }
+
+/// <summary>
+/// Defines preferred dropdown menu placement relative to a <c>NaiveAutoComplete</c> input field.
+/// </summary>
+public enum NaiveAutoCompletePlacement
+{
+    /// <summary>
+    /// Anchors below the input aligned to its left edge (default).
+    /// </summary>
+    BottomStart,
+
+    /// <summary>
+    /// Anchors below the input aligned to its right edge.
+    /// </summary>
+    BottomEnd,
+
+    /// <summary>
+    /// Anchors above the input aligned to its left edge.
+    /// </summary>
+    TopStart,
+
+    /// <summary>
+    /// Anchors above the input aligned to its right edge.
+    /// </summary>
+    TopEnd,
+}

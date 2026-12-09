@@ -248,6 +248,9 @@ public class NaiveFormItem : UserControl
             case MultiLineTextBox ml:
                 ml.NaiveStatus(targetStatus);
                 break;
+            case NaiveAutoComplete ac:
+                ac.Status = targetStatus;
+                break;
         }
     }
 

@@ -820,6 +820,151 @@ internal static class GallerySections
 
         page.Add(new NaiveCard("TextBox, PasswordBox & MultiLineTextBox").Body(textStack));
 
+        // NaiveAutoComplete complete showcase matching n-auto-complete.
+        StackPanel acStack = new() { Orientation = Orientation.Vertical, Spacing = 12.0 };
+
+        NaiveAutoComplete emailAc = new NaiveAutoComplete("Type your email (e.g. alice)...")
+            .Clearable()
+            .SetPrefix(new NaiveIcon(NaiveIconKind.Search, 15.0))
+            .SetOptionsProvider(input =>
+            {
+                string prefix = input.Split('@')[0];
+                if (string.IsNullOrWhiteSpace(prefix))
+                {
+                    return
+                    [
+                        new NaiveAutoCompleteOption("alice@gmail.com", "alice@gmail.com"),
+                        new NaiveAutoCompleteOption("bob@163.com", "bob@163.com"),
+                        new NaiveAutoCompleteOption("team@naiveui.com", "team@naiveui.com"),
+                    ];
+                }
+
+                string[] domains = ["@gmail.com", "@163.com", "@qq.com", "@outlook.com"];
+                return domains
+                    .Select(d =>
+                    {
+                        string full = prefix + d;
+                        return new NaiveAutoCompleteOption(full, full);
+                    })
+                    .ToList();
+            });
+        emailAc.Width = 360.0;
+
+        NaiveAutoComplete groupedAc = new NaiveAutoComplete("Grouped & Custom Option Render...")
+            .Clearable()
+            .WithBlurAfterSelect()
+            .SetGroupedOptions([
+                new NaiveAutoCompleteGroupOption(
+                    "Desktop & UI",
+                    [
+                        new NaiveAutoCompleteOption("Aprillz.MewUI", "Aprillz.MewUI", Tag: "Core"),
+                        new NaiveAutoCompleteOption("MewUI.NaiveUI", "MewUI.NaiveUI", Tag: "Theme"),
+                        new NaiveAutoCompleteOption(
+                            "Legacy WinForms (Disabled)",
+                            "WinForms",
+                            Disabled: true,
+                            Tag: "Old"
+                        ),
+                    ]
+                ),
+                new NaiveAutoCompleteGroupOption(
+                    "Runtimes",
+                    [
+                        new NaiveAutoCompleteOption(
+                            ".NET 10 NativeAOT",
+                            ".NET 10 NativeAOT",
+                            Tag: "AOT"
+                        ),
+                        new NaiveAutoCompleteOption(".NET 8 LTS", ".NET 8 LTS", Tag: "LTS"),
+                    ]
+                ),
+            ])
+            .SetRenderOption(
+                (opt, _) =>
+                {
+                    DockPanel row = new() { LastChildFill = true };
+                    if (opt.Tag is string badge)
+                    {
+                        NaiveTag tag = new NaiveTag(
+                            badge,
+                            opt.Disabled ? NaiveStatus.Default : NaiveStatus.Primary
+                        )
+                            .SetSize(NaiveSize.Tiny)
+                            .Round();
+                        DockPanel.SetDock(tag, Dock.Right);
+                        row.Add(tag);
+                    }
+
+                    row.Add(
+                        new TextBlock
+                        {
+                            Text = opt.Label,
+                            VerticalAlignment = VerticalAlignment.Center,
+                            Foreground = opt.Disabled
+                                ? NaiveTheme.CurrentPalette.TextDisabled
+                                : NaiveTheme.CurrentPalette.Text2,
+                        }
+                    );
+                    return row;
+                }
+            );
+        groupedAc.Width = 360.0;
+
+        NaiveAutoComplete getShowAc = new NaiveAutoComplete(
+            "Shows suggestions only after typing '@'"
+        )
+            .SetGetShow(v => v.Contains('@'))
+            .SetOptionsProvider(v =>
+            {
+                string prefix = v.Split('@')[0];
+                return
+                [
+                    new NaiveAutoCompleteOption($"{prefix}@gmail.com", $"{prefix}@gmail.com"),
+                    new NaiveAutoCompleteOption($"{prefix}@mewui.dev", $"{prefix}@mewui.dev"),
+                ];
+            });
+        getShowAc.Width = 360.0;
+
+        WrapPanel acVariantsRow = CreateWrapRow();
+        NaiveAutoComplete smallAc = new NaiveAutoComplete("Small 28px")
+            .SetSize(NaiveSize.Small)
+            .SetOptions(["Apple", "Apricot", "Avocado"]);
+        smallAc.Width = 175.0;
+
+        NaiveAutoComplete roundLoadAc = new NaiveAutoComplete("Loading + Round")
+            .Round()
+            .Loading()
+            .SetOptions(["Searching..."]);
+        roundLoadAc.Width = 175.0;
+
+        NaiveAutoComplete warnAc = new NaiveAutoComplete("Warning status")
+            .SetStatus(NaiveStatus.Warning)
+            .SetOptions(["Check value"]);
+        warnAc.Width = 175.0;
+
+        NaiveAutoComplete errAc = new NaiveAutoComplete("Error status")
+            .SetStatus(NaiveStatus.Error)
+            .SetOptions(["Fix error"]);
+        errAc.Width = 175.0;
+
+        NaiveAutoComplete disabledAc = new NaiveAutoComplete("Disabled")
+            .SetValue("Disabled autocomplete")
+            .Disabled();
+        disabledAc.Width = 175.0;
+
+        acVariantsRow.Add(smallAc);
+        acVariantsRow.Add(roundLoadAc);
+        acVariantsRow.Add(warnAc);
+        acVariantsRow.Add(errAc);
+        acVariantsRow.Add(disabledAc);
+
+        acStack.Add(emailAc);
+        acStack.Add(groupedAc);
+        acStack.Add(getShowAc);
+        acStack.Add(acVariantsRow);
+
+        page.Add(new NaiveCard("NaiveAutoComplete (n-auto-complete)").Body(acStack));
+
         // Numeric, Select, CheckBox, Radio, Switch.
         StackPanel choiceStack = new() { Orientation = Orientation.Vertical, Spacing = 14.0 };
 

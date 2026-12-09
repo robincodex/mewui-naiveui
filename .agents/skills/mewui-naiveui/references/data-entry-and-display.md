@@ -4,6 +4,37 @@ All controls live in `MewUI.NaiveUI.Controls`.
 
 ## Data Entry & Form Controls
 
+### `NaiveAutoComplete`
+
+NaiveUI autocomplete input matching `<n-auto-complete>` with static or dynamic (`SetOptionsProvider` / `SetGroupedOptionsProvider`) suggestions, grouped headers (`NaiveAutoCompleteGroupOption`), custom label/row renderers (`SetRenderLabel` / `SetRenderOption`), `Prefix`/`Suffix` slots, `Clearable`, inline `Loading` spinner, `GetShow`, `WithBlurAfterSelect`, `WithClearAfterSelect`, `Placement`, `Status`, `InputSize`, `Round`, `Disabled`, and Up/Down/Enter/Escape keyboard navigation.
+
+```csharp
+var emailAc = new NaiveAutoComplete("Enter your email...")
+    .Clearable()
+    .WithBlurAfterSelect()
+    .SetPrefix(new NaiveIcon(NaiveIconKind.Search, 15.0))
+    .SetGetShow(v => v.Length > 0)
+    .SetOptionsProvider(v =>
+    {
+        string prefix = v.Split('@')[0];
+        return ["@gmail.com", "@163.com", "@qq.com"]
+            .Select(d => new NaiveAutoCompleteOption(prefix + d, prefix + d))
+            .ToList();
+    });
+
+emailAc.OptionSelected += opt => { /* handle selected option */ };
+emailAc.ValueChanged += text => { /* handle typing */ };
+
+// Grouped options with disabled items
+var grouped = new NaiveAutoComplete("Pick a package...")
+    .SetGroupedOptions([
+        new NaiveAutoCompleteGroupOption("UI", [
+            new NaiveAutoCompleteOption("MewUI.NaiveUI", "MewUI.NaiveUI"),
+            new NaiveAutoCompleteOption("Legacy", "Legacy", Disabled: true),
+        ]),
+    ]);
+```
+
 ### `NaiveSwitch`
 
 NaiveUI toggle switch matching `<n-switch>` with VSync rubber-band elastic thumb stretch, 280ms `cubic-bezier(0.4, 0, 0.2, 1)` glide & rail color cross-fade, Small/Medium/Large sizes (`32×18`, `40×22`, `48×26`), pill or square (`Square()`) geometry, checked/unchecked rail text, thumb icons, custom rail colors, and an embedded breathing-arc loading spinner.
