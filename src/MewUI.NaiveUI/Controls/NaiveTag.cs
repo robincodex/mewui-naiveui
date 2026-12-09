@@ -1261,20 +1261,24 @@ public class NaiveTag : Control
     /// <returns>
     /// Gap width in DIPs.
     /// </returns>
-    private double GetLeadingGap() => Avatar.HasValue ? 6.0 : 4.0;
+    private double GetLeadingGap() => Avatar.HasValue ? 6.0 : 5.0;
 
     /// <summary>
     /// Resolves the vector icon size matching the current <see cref="TagSize"/> tier.
     /// </summary>
+    /// <remarks>
+    /// Accounts for the 24x24 icon viewBox inset (20/24 visual glyph ratio) so leading icons visually match
+    /// NaiveUI <c>n-tag</c> typography proportions.
+    /// </remarks>
     /// <returns>
     /// Leading icon size in DIPs.
     /// </returns>
     private double GetLeadingIconSize() =>
         TagSize switch
         {
-            NaiveSize.Tiny or NaiveSize.Small => 12.0,
-            NaiveSize.Large => 15.0,
-            _ => 14.0,
+            NaiveSize.Tiny or NaiveSize.Small => 15.0,
+            NaiveSize.Large => 20.0,
+            _ => 18.0,
         };
 
     /// <summary>
@@ -1286,9 +1290,9 @@ public class NaiveTag : Control
     private double GetCloseIconSize() =>
         TagSize switch
         {
-            NaiveSize.Tiny or NaiveSize.Small => 10.0,
-            NaiveSize.Large => 12.0,
-            _ => 11.0,
+            NaiveSize.Tiny or NaiveSize.Small => 12.0,
+            NaiveSize.Large => 15.0,
+            _ => 13.0,
         };
 
     /// <summary>
