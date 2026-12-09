@@ -856,15 +856,19 @@ public class NaiveButton : Button
         }
 
         bool wasPressed = IsPressed;
-        base.OnMouseUp(e);
-
-        if (wasPressed && e.Button == MouseButton.Left && IsEffectivelyEnabled)
+        bool wasInside = false;
+        if (wasPressed && _isAttached && e.Button == MouseButton.Left && IsEffectivelyEnabled)
         {
             Point pos = e.GetPosition(this);
-            if (pos.X >= 0 && pos.Y >= 0 && pos.X <= Bounds.Width && pos.Y <= Bounds.Height)
-            {
-                TriggerWave();
-            }
+            wasInside = pos.X >= 0 && pos.Y >= 0 && pos.X <= Bounds.Width && pos.Y <= Bounds.Height;
+        }
+
+        // base.OnMouseUp invokes Click handlers, which may detach this button (e.g. closing an overlay/modal).
+        base.OnMouseUp(e);
+
+        if (wasInside && _isAttached && IsEffectivelyEnabled)
+        {
+            TriggerWave();
         }
     }
 
@@ -883,7 +887,7 @@ public class NaiveButton : Button
         }
 
         base.OnKeyDown(e);
-        if (IsEffectivelyEnabled && e.Key is Key.Space or Key.Enter)
+        if (_isAttached && IsEffectivelyEnabled && e.Key is Key.Space or Key.Enter)
         {
             TriggerWave();
         }

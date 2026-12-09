@@ -99,5 +99,7 @@ Distilled root-cause findings verified directly against `Aprillz.MewUI` `0.22.1`
 - **Minor MewUI API Gotchas**:
   - `TextBlock` has `Margin` (not `Padding`).
   - `TextChanged` is declared on `TextBase` (use `<see cref="TextBase.TextChanged"/>` in XML docs to avoid `CS1574`).
-  - Always wire new form-entry controls (`NaiveAutoComplete`, `NaiveCascader`) into `NaiveFormItem.SetValidationError` so `NaiveForm.Validate()` automatically toggles error borders.
+  - **Never call `e.GetPosition(this)` after `base.OnMouseUp(e)` in `Button` subclasses (`NaiveButton`)**: `Button.OnMouseUp` invokes `Click` handlers synchronously, which frequently remove the button's overlay/modal/dialog from `Window.OverlayLayer`; calling `e.GetPosition(this)` on a detached control throws `InvalidOperationException: The visual is not connected to a window.` Always capture `e.GetPosition(this)` *before* `base.OnMouseUp(e)` and re-check `_isAttached` afterward.
+  - Always wire new form-entry controls (`NaiveAutoComplete`, `NaiveCascader`, `NaiveDatePicker`, `NaiveTimePicker`) into `NaiveFormItem.SetValidationError` so `NaiveForm.Validate()` automatically toggles error borders.
   - Marshal async remote callbacks (`NaiveCascader.OnLoad`) back to `Application.Current.Dispatcher.BeginInvoke` when `Application.IsRunning`, falling back synchronously in headless unit tests.
+  - When scrolling a newly added overlay `ScrollViewer` to a target offset (e.g., `NaiveTimePicker` centering the active time), call `window.PerformLayout()` first so `ExtentHeight` is populated before `SetScrollOffsets`.
