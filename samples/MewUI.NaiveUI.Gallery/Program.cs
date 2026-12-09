@@ -62,6 +62,10 @@ internal static class Program
             ["data-display"] = GalleryPhase2Sections.BuildDataDisplay,
             ["data-table"] = () => GalleryPhase2Sections.BuildDataTableAndTree(window),
             ["result"] = () => GalleryPhase2Sections.BuildResultShowcase(window),
+            ["overlays"] = () => GalleryPhase3Sections.BuildOverlaysAndPopups(window),
+            ["page-header"] = () =>
+                GalleryPhase3Sections.BuildPageHeaderAndBackTop(window, contentScroll),
+            ["advanced-inputs"] = GalleryPhase3Sections.BuildAdvancedInputs,
         };
 
         string activeKey = "overview";
@@ -107,7 +111,9 @@ internal static class Program
                     children:
                     [
                         new NaiveMenuOption("forms", "Form Inputs"),
-                        new NaiveMenuOption("feedback", "Feedback & Overlays"),
+                        new NaiveMenuOption("advanced-inputs", "Rate, Transfer & Dynamic"),
+                        new NaiveMenuOption("feedback", "Feedback & Modals"),
+                        new NaiveMenuOption("overlays", "Drawer, Notify & Popups"),
                         new NaiveMenuOption("result", "Result Pages"),
                     ]
                 ),
@@ -118,6 +124,7 @@ internal static class Program
                     children:
                     [
                         new NaiveMenuOption("navigation", "Navigation"),
+                        new NaiveMenuOption("page-header", "PageHeader & BackTop"),
                         new NaiveMenuOption("data-display", "Data Display"),
                         new NaiveMenuOption("data-table", "Data Table & Tree"),
                     ]
