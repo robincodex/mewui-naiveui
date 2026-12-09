@@ -989,8 +989,8 @@ public class NaiveDynamicInput : UserControl
     }
 
     /// <summary>
-    /// Builds either the custom <see cref="RenderAction"/> element or NaiveUI's standard circular
-    /// <c>-</c>, <c>+</c>, and optional <c>↑</c>/<c>↓</c> action buttons.
+    /// Builds either the custom <see cref="RenderAction"/> element or NaiveUI's joined pill-rounded
+    /// <see cref="NaiveButtonGroup"/> (<c>-</c>, <c>+</c>, and optional <c>↑</c>/<c>↓</c>).
     /// </summary>
     /// <param name="index">
     /// Zero-based row index.
@@ -1596,18 +1596,20 @@ public class NaiveDynamicInput<TItem> : UserControl
 }
 
 /// <summary>
-/// Shared helper constructing NaiveUI's standard circular row action buttons (<c>-</c>, <c>+</c>, and optional <c>↑</c>/<c>↓</c>).
+/// Shared helper constructing NaiveUI's joined pill-rounded <see cref="NaiveButtonGroup"/> row actions
+/// (<c>-</c>, <c>+</c>, and optional <c>↑</c>/<c>↓</c>).
 /// </summary>
 internal static class NaiveDynamicInputActionBuilder
 {
     /// <summary>
-    /// Builds the horizontal circular action button cluster aligned to the right of a dynamic input row.
+    /// Builds the joined horizontal <see cref="NaiveButtonGroup"/> aligned to the right of a dynamic input row,
+    /// matching NaiveUI web <c>n-dynamic-input</c>.
     /// </summary>
     /// <param name="size">
-    /// Row input size tier controlling button diameter.
+    /// Row input size tier controlling button height and width.
     /// </param>
     /// <param name="showSortButtons">
-    /// Whether to append circular Up and Down sort buttons.
+    /// Whether to append Up and Down sort buttons to the group.
     /// </param>
     /// <param name="canRemove">
     /// Whether the Remove button is enabled.
@@ -1634,9 +1636,9 @@ internal static class NaiveDynamicInputActionBuilder
     /// Click handler for Move Down.
     /// </param>
     /// <returns>
-    /// Configured action <see cref="StackPanel"/>.
+    /// Configured <see cref="NaiveButtonGroup"/>.
     /// </returns>
-    internal static StackPanel BuildDefaultActions(
+    internal static NaiveButtonGroup BuildDefaultActions(
         NaiveSize size,
         bool showSortButtons,
         bool canRemove,
@@ -1649,10 +1651,8 @@ internal static class NaiveDynamicInputActionBuilder
         Action onMoveDown
     )
     {
-        StackPanel actions = new()
+        NaiveButtonGroup group = new()
         {
-            Orientation = Orientation.Horizontal,
-            Spacing = 8.0,
             VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(12, 0, 0, 0),
         };
@@ -1665,8 +1665,8 @@ internal static class NaiveDynamicInputActionBuilder
         addBtn.IsEnabled = canAdd;
         addBtn.Click += onAdd;
 
-        actions.Add(removeBtn);
-        actions.Add(addBtn);
+        group.Add(removeBtn);
+        group.Add(addBtn);
 
         if (showSortButtons)
         {
@@ -1684,11 +1684,11 @@ internal static class NaiveDynamicInputActionBuilder
             downBtn.IsEnabled = canMoveDown;
             downBtn.Click += onMoveDown;
 
-            actions.Add(upBtn);
-            actions.Add(downBtn);
+            group.Add(upBtn);
+            group.Add(downBtn);
         }
 
-        return actions;
+        return group;
     }
 }
 
