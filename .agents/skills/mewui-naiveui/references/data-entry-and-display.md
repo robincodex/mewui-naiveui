@@ -103,7 +103,7 @@ form.AddElement(submitBtn);
 
 ### `NaiveDatePicker`
 
-Full NaiveUI `<n-date-picker>` parity supporting `Date`, `DateTime`, dual-calendar `DateRange` & `DateTimeRange`, `Month`, `Year`, `Quarter`, and `Week` modes, inline `HH:mm:ss` time steppers, `« ‹ › »` year/month navigation with grid drill-down, `Shortcuts` (`NaiveDateShortcut`), `IsDateDisabled` predicate, customizable `Actions` (`Clear` / `Now` / `Confirm`), inline `AsPanel()` mode, sizes, and validation statuses (auto-wired with `NaiveFormItem`).
+Full NaiveUI `<n-date-picker>` parity supporting `Date`, `DateTime`, dual-calendar `DateRange` & `DateTimeRange`, `Month`, `Year`, `Quarter`, and `Week` modes, NaiveUI web-style top editable date `TextBox` + embedded `NaiveTimePicker` header bar (`TimePickerFormat`), `« ‹ › »` year/month navigation with grid drill-down, `Shortcuts` (`NaiveDateShortcut`), `IsDateDisabled` predicate, customizable `Actions` (`Clear` / `Now` / `Confirm`), inline `AsPanel()` mode, sizes, and validation statuses (auto-wired with `NaiveFormItem`).
 
 ```csharp
 var picker = new NaiveDatePicker(NaiveDatePickerType.Date)
@@ -114,6 +114,11 @@ var picker = new NaiveDatePicker(NaiveDatePickerType.Date)
     .SetDateDisabled(d => d.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday);
 picker.SelectedDate = new DateOnly(2026, 12, 9);
 picker.SelectedDateChanged += date => { /* DateOnly? */ };
+
+// DateTime with top editable date TextBox + embedded NaiveTimePicker (time-picker-format)
+var dtPicker = new NaiveDatePicker(NaiveDatePickerType.DateTime)
+    .SetTimePickerFormat("HH:mm:ss");
+dtPicker.SelectedDateTime = new DateTime(2026, 12, 9, 14, 30, 0);
 
 // Dual-calendar date range with shortcuts
 var rangePicker = new NaiveDatePicker(NaiveDatePickerType.DateRange)

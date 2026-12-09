@@ -40,11 +40,25 @@ public sealed class NaivePickersTests
     [Fact]
     public void NaiveDatePicker_ExtendedModesShortcutsPanelAndFormValidation()
     {
-        // DateTime formatting and synchronization with SelectedDate.
-        NaiveDatePicker dtPicker = new(NaiveDatePickerType.DateTime);
+        // DateTime formatting, TimePickerFormat, and synchronization with SelectedDate.
+        NaiveDatePicker dtPicker = new NaiveDatePicker(
+            NaiveDatePickerType.DateTime
+        ).SetTimePickerFormat("HH:mm");
+        Assert.Equal("HH:mm", dtPicker.TimePickerFormat);
         dtPicker.SelectedDateTime = new DateTime(2026, 12, 9, 14, 30, 5);
         Assert.Equal("2026-12-09 14:30:05", dtPicker.GetFormattedText());
         Assert.Equal(new DateOnly(2026, 12, 9), dtPicker.SelectedDate);
+
+        // DateTimeRange inline panel embeds the top Date+Time header bar cleanly.
+        NaiveDatePicker dtRangePanel = new NaiveDatePicker(
+            NaiveDatePickerType.DateTimeRange
+        ).AsPanel();
+        dtRangePanel.SelectedRange = (
+            new DateTime(2026, 12, 5, 9, 30, 0),
+            new DateTime(2026, 12, 18, 18, 0, 0)
+        );
+        Assert.NotNull(dtRangePanel.Content);
+        Assert.Equal("2026-12-05 09:30:00 - 2026-12-18 18:00:00", dtRangePanel.GetFormattedText());
 
         // Month, Year, Quarter, and ISO Week formatting.
         NaiveDatePicker monthPicker = new(NaiveDatePickerType.Month)

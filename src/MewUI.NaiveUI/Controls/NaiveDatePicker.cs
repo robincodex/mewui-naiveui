@@ -157,9 +157,14 @@ public class NaiveDatePicker : UserControl
     private NaiveDatePickerPopupSurface? _activeSurface;
 
     /// <summary>
-    /// Inline panel instance hosted directly as <see cref="ContentControl.Content"/> when <see cref="IsPanel"/> is <c>true</c>.
+    /// Active composite panel hosted inside <see cref="_activeSurface"/> when open in popup mode.
     /// </summary>
-    private NaiveDatePickerPanel? _inlinePanel;
+    private NaiveDatePickerCompositePanel? _activeComposite;
+
+    /// <summary>
+    /// Inline composite panel hosted directly as <see cref="ContentControl.Content"/> when <see cref="IsPanel"/> is <c>true</c>.
+    /// </summary>
+    private NaiveDatePickerCompositePanel? _inlineComposite;
 
     /// <summary>
     /// Host window owning the active overlay.
@@ -230,6 +235,11 @@ public class NaiveDatePicker : UserControl
     /// Explicit user format override, or <c>null</c> to resolve automatically per <see cref="PickerType"/>.
     /// </summary>
     private string? _formatOverride;
+
+    /// <summary>
+    /// Backing field for <see cref="TimePickerFormat"/>.
+    /// </summary>
+    private string _timePickerFormat = "HH:mm:ss";
 
     /// <summary>
     /// Explicit footer actions override, or <c>null</c> to resolve NaiveUI defaults per <see cref="PickerType"/>.
@@ -393,7 +403,7 @@ public class NaiveDatePicker : UserControl
             if (_selectedRange != normalized)
             {
                 _selectedRange = normalized;
-                _inlinePanel?.SyncFromOwner();
+                _inlineComposite?.SyncFromOwner();
                 InvalidateVisual();
                 SelectedRangeChanged?.Invoke(_selectedRange);
             }
@@ -467,6 +477,29 @@ public class NaiveDatePicker : UserControl
     }
 
     /// <summary>
+    /// Gets or sets the format string applied to the embedded <see cref="NaiveTimePicker"/> inside
+    /// <c>DateTime</c> and <c>DateTimeRange</c> panels (matching NaiveUI <c>time-picker-format</c>; defaults to <c>"HH:mm:ss"</c>).
+    /// </summary>
+    public string TimePickerFormat
+    {
+        get => _timePickerFormat;
+        set
+        {
+            string normalized = string.IsNullOrWhiteSpace(value) ? "HH:mm:ss" : value;
+            if (string.Equals(_timePickerFormat, normalized, StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            _timePickerFormat = normalized;
+            if (_isPanel)
+            {
+                RebuildInlinePanel();
+            }
+        }
+    }
+
+    /// <summary>
     /// Gets or sets a value indicating whether hovering a populated selection reveals a clear button.
     /// </summary>
     public bool IsClearable { get; set; } = true;
@@ -493,7 +526,8 @@ public class NaiveDatePicker : UserControl
             }
             else
             {
-                _inlinePanel = null;
+                _inlineComposite?.CloseNestedPopups();
+                _inlineComposite = null;
                 Content = null;
                 Padding = new Thickness(0);
             }
@@ -528,7 +562,7 @@ public class NaiveDatePicker : UserControl
         set
         {
             _isDateDisabled = value;
-            _inlinePanel?.InvalidateVisual();
+            _inlineComposite?.InvalidateCalendar();
         }
     }
 
@@ -645,6 +679,22 @@ public class NaiveDatePicker : UserControl
     public NaiveDatePicker SetFormat(string format)
     {
         Format = format;
+        return this;
+    }
+
+    /// <summary>
+    /// Configures <see cref="TimePickerFormat"/> fluently for the embedded time picker in <c>DateTime</c> and
+    /// <c>DateTimeRange</c> modes.
+    /// </summary>
+    /// <param name="format">
+    /// Time format string (for example <c>"HH:mm:ss"</c> or <c>"HH:mm"</c>).
+    /// </param>
+    /// <returns>
+    /// The current <see cref="NaiveDatePicker"/> instance.
+    /// </returns>
+    public NaiveDatePicker SetTimePickerFormat(string format)
+    {
+        TimePickerFormat = format;
         return this;
     }
 
@@ -813,17 +863,18 @@ public class NaiveDatePicker : UserControl
             return;
         }
 
-        NaiveDatePickerPanel panel = new(this, isInline: false);
-        Size panelSize = panel.ComputePreferredSize();
+        NaiveDatePickerCompositePanel composite = new(this, isInline: false);
+        Size panelSize = composite.ComputePreferredSize();
         Thickness finalMargin = NaiveOverlayAnchorHelper.ComputeBelowMargin(
             window,
             this,
-            panelSize.Width + 12.0,
-            panelSize.Height + 12.0
+            panelSize.Width + 2.0,
+            panelSize.Height + 2.0
         );
 
-        NaiveDatePickerPopupSurface surface = new(panel) { Margin = finalMargin };
+        NaiveDatePickerPopupSurface surface = new(composite) { Margin = finalMargin };
 
+        _activeComposite = composite;
         _activeSurface = surface;
         _activeOverlay = new NaiveAnchoredOverlayBackdrop(surface, Close);
         _hostWindow = window;
@@ -834,11 +885,13 @@ public class NaiveDatePicker : UserControl
     }
 
     /// <summary>
-    /// Closes the calendar popup if open.
+    /// Closes the calendar popup (and any nested embedded time picker popup) if open.
     /// </summary>
     public void Close()
     {
         StopOpenAnimation();
+        _activeComposite?.CloseNestedPopups();
+        _inlineComposite?.CloseNestedPopups();
         if (_activeOverlay is null)
         {
             return;
@@ -847,6 +900,7 @@ public class NaiveDatePicker : UserControl
         _hostWindow?.OverlayLayer.Remove(_activeOverlay);
         _activeOverlay = null;
         _activeSurface = null;
+        _activeComposite = null;
         _hostWindow = null;
         InvalidateVisual();
     }
@@ -932,7 +986,7 @@ public class NaiveDatePicker : UserControl
     /// </returns>
     protected override Size MeasureContent(Size availableSize)
     {
-        if (_isPanel && _inlinePanel is not null)
+        if (_isPanel && _inlineComposite is not null)
         {
             return base.MeasureContent(availableSize);
         }
@@ -1298,7 +1352,7 @@ public class NaiveDatePicker : UserControl
         }
 
         _selectedDateTime = next;
-        _inlinePanel?.SyncFromOwner();
+        _inlineComposite?.SyncFromOwner();
         InvalidateVisual();
 
         if (oldDate != newDate)
@@ -1314,9 +1368,10 @@ public class NaiveDatePicker : UserControl
     /// </summary>
     private void RebuildInlinePanel()
     {
-        _inlinePanel = new NaiveDatePickerPanel(this, isInline: true);
-        Padding = new Thickness(4);
-        Content = _inlinePanel;
+        _inlineComposite?.CloseNestedPopups();
+        _inlineComposite = new NaiveDatePickerCompositePanel(this, isInline: true);
+        Padding = new Thickness(1);
+        Content = _inlineComposite;
     }
 
     /// <summary>
@@ -1449,7 +1504,7 @@ public class NaiveDatePicker : UserControl
 }
 
 /// <summary>
-/// Opaque elevated popup surface hosting <see cref="NaiveDatePickerPanel"/>.
+/// Opaque elevated popup surface hosting <see cref="NaiveDatePickerCompositePanel"/>.
 /// </summary>
 internal sealed class NaiveDatePickerPopupSurface : UserControl
 {
@@ -1457,13 +1512,13 @@ internal sealed class NaiveDatePickerPopupSurface : UserControl
     /// Initializes a new instance of the <see cref="NaiveDatePickerPopupSurface"/> class.
     /// </summary>
     /// <param name="content">
-    /// Inner date picker panel.
+    /// Inner composite date picker panel.
     /// </param>
     internal NaiveDatePickerPopupSurface(Element content)
     {
         HorizontalAlignment = HorizontalAlignment.Left;
         VerticalAlignment = VerticalAlignment.Top;
-        Padding = new Thickness(6);
+        Padding = new Thickness(1);
         Content = content;
     }
 
@@ -1508,8 +1563,477 @@ internal sealed class NaiveDatePickerPopupSurface : UserControl
 }
 
 /// <summary>
+/// Composes NaiveUI web's optional top editable Date + <see cref="NaiveTimePicker"/> header bar
+/// (for <c>DateTime</c> and <c>DateTimeRange</c> modes) above <see cref="NaiveDatePickerPanel"/>.
+/// </summary>
+internal sealed class NaiveDatePickerCompositePanel : UserControl
+{
+    /// <summary>
+    /// Total height of the top Date + Time header bar including its flush bottom 1px divider in DIPs.
+    /// </summary>
+    private const double HeaderInputBarHeight = 45.0;
+
+    /// <summary>
+    /// Accepted date input strings when the user types directly into a top header date <see cref="TextBox"/>.
+    /// </summary>
+    private static readonly string[] DateInputFormats =
+    [
+        "yyyy-MM-dd",
+        "yyyy/MM/dd",
+        "yyyy-M-d",
+        "yyyy/M/d",
+    ];
+
+    /// <summary>
+    /// Owning <see cref="NaiveDatePicker"/> instance.
+    /// </summary>
+    private readonly NaiveDatePicker _owner;
+
+    /// <summary>
+    /// Inner calendar grid and footer panel.
+    /// </summary>
+    private readonly NaiveDatePickerPanel _calendarPanel;
+
+    /// <summary>
+    /// Editable date input box for single <c>DateTime</c> or range start date.
+    /// </summary>
+    private readonly TextBox? _startDateInput;
+
+    /// <summary>
+    /// Embedded <see cref="NaiveTimePicker"/> for single <c>DateTime</c> or range start time.
+    /// </summary>
+    private readonly NaiveTimePicker? _startTimeInput;
+
+    /// <summary>
+    /// Editable end date input box for <c>DateTimeRange</c>.
+    /// </summary>
+    private readonly TextBox? _endDateInput;
+
+    /// <summary>
+    /// Embedded <see cref="NaiveTimePicker"/> for <c>DateTimeRange</c> end time.
+    /// </summary>
+    private readonly NaiveTimePicker? _endTimeInput;
+
+    /// <summary>
+    /// Re-entrancy guard preventing header synchronization from echoing back into calendar state.
+    /// </summary>
+    private bool _suppressHeaderSync;
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="NaiveDatePickerCompositePanel"/> class.
+    /// </summary>
+    /// <param name="owner">
+    /// Owning date picker control.
+    /// </param>
+    /// <param name="isInline">
+    /// Whether hosted inline inside <see cref="NaiveDatePicker"/> (<c>IsPanel = true</c>).
+    /// </param>
+    internal NaiveDatePickerCompositePanel(NaiveDatePicker owner, bool isInline)
+    {
+        _owner = owner;
+        HorizontalAlignment = HorizontalAlignment.Left;
+        VerticalAlignment = VerticalAlignment.Top;
+        Padding = new Thickness(0);
+
+        _calendarPanel = new NaiveDatePickerPanel(owner, isInline);
+        if (!owner.HasTimePart)
+        {
+            Content = _calendarPanel;
+            return;
+        }
+
+        _calendarPanel.PendingStateChanged += SyncHeaderFromPanel;
+
+        string timeFormat = owner.TimePickerFormat;
+        bool use12Hours = timeFormat.Contains('h') || timeFormat.Contains('t');
+        StackPanel headerRow = new()
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 6.0,
+            Padding = new Thickness(10, 8, 10, 8),
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+
+        if (owner.IsRangeMode)
+        {
+            _startDateInput = CreateDateInput("Start date", 110.0, isStart: true);
+            _startTimeInput = CreateTimeInput(
+                timeFormat,
+                use12Hours,
+                "Start time",
+                118.0,
+                isStart: true
+            );
+            NaiveIcon arrow = new(NaiveIconKind.ArrowRight, 14.0)
+            {
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(2, 0, 2, 0),
+            };
+            _endDateInput = CreateDateInput("End date", 110.0, isStart: false);
+            _endTimeInput = CreateTimeInput(
+                timeFormat,
+                use12Hours,
+                "End time",
+                118.0,
+                isStart: false
+            );
+
+            headerRow.Add(_startDateInput);
+            headerRow.Add(_startTimeInput);
+            headerRow.Add(arrow);
+            headerRow.Add(_endDateInput);
+            headerRow.Add(_endTimeInput);
+        }
+        else
+        {
+            _startDateInput = CreateDateInput("yyyy-MM-dd", 118.0, isStart: true);
+            _startTimeInput = CreateTimeInput(
+                timeFormat,
+                use12Hours,
+                "HH:mm:ss",
+                120.0,
+                isStart: true
+            );
+            headerRow.Add(_startDateInput);
+            headerRow.Add(_startTimeInput);
+        }
+
+        NaiveDivider divider = new() { Height = 1.0, Margin = new Thickness(0) };
+        StackPanel root = new() { Orientation = Orientation.Vertical, Spacing = 0.0 };
+        root.Add(headerRow);
+        root.Add(divider);
+        root.Add(_calendarPanel);
+        Content = root;
+
+        SyncHeaderFromPanel();
+    }
+
+    /// <summary>
+    /// Computes the preferred composite dimensions including the optional Date+Time top header bar.
+    /// </summary>
+    /// <returns>
+    /// Preferred panel size in DIPs.
+    /// </returns>
+    internal Size ComputePreferredSize()
+    {
+        Size calendarSize = _calendarPanel.ComputePreferredSize();
+        return _owner.HasTimePart
+            ? new Size(calendarSize.Width, HeaderInputBarHeight + calendarSize.Height)
+            : calendarSize;
+    }
+
+    /// <summary>
+    /// Synchronizes calendar and top header controls from the owning <see cref="NaiveDatePicker"/>.
+    /// </summary>
+    internal void SyncFromOwner()
+    {
+        _calendarPanel.SyncFromOwner();
+        SyncHeaderFromPanel();
+    }
+
+    /// <summary>
+    /// Invalidates the inner calendar grid visual (for example when <see cref="NaiveDatePicker.IsDateDisabled"/> changes).
+    /// </summary>
+    internal void InvalidateCalendar() => _calendarPanel.InvalidateVisual();
+
+    /// <summary>
+    /// Closes any open nested <see cref="NaiveTimePicker"/> popups hosted in the header bar.
+    /// </summary>
+    internal void CloseNestedPopups()
+    {
+        _startTimeInput?.Close();
+        _endTimeInput?.Close();
+    }
+
+    /// <summary>
+    /// Builds a NaiveUI Small editable date <see cref="TextBox"/> wired for live date parsing and blur recovery.
+    /// </summary>
+    /// <param name="placeholder">
+    /// Input placeholder text.
+    /// </param>
+    /// <param name="width">
+    /// Fixed input width in DIPs.
+    /// </param>
+    /// <param name="isStart">
+    /// <c>true</c> for single/start date; <c>false</c> for range end date.
+    /// </param>
+    /// <returns>
+    /// Configured <see cref="TextBox"/>.
+    /// </returns>
+    private TextBox CreateDateInput(string placeholder, double width, bool isStart)
+    {
+        TextBox input = new TextBox
+        {
+            Placeholder = placeholder,
+            Width = width,
+            HorizontalAlignment = HorizontalAlignment.Left,
+            VerticalAlignment = VerticalAlignment.Center,
+        }.NaiveSize(NaiveSize.Small);
+
+        input.TextChanged += text => HandleDateTextChanged(input, isStart, text);
+        input.LostFocus += () => HandleDateInputLostFocus(input, isStart);
+        return input;
+    }
+
+    /// <summary>
+    /// Builds a NaiveUI Small embedded <see cref="NaiveTimePicker"/> synchronized with pending calendar time.
+    /// </summary>
+    /// <param name="timeFormat">
+    /// Time format string inherited from <see cref="NaiveDatePicker.TimePickerFormat"/>.
+    /// </param>
+    /// <param name="use12Hours">
+    /// Whether 12-hour mode is inferred from <paramref name="timeFormat"/>.
+    /// </param>
+    /// <param name="placeholder">
+    /// Placeholder text when time is unset.
+    /// </param>
+    /// <param name="width">
+    /// Fixed trigger width in DIPs.
+    /// </param>
+    /// <param name="isStart">
+    /// <c>true</c> for single/start time; <c>false</c> for range end time.
+    /// </param>
+    /// <returns>
+    /// Configured <see cref="NaiveTimePicker"/>.
+    /// </returns>
+    private NaiveTimePicker CreateTimeInput(
+        string timeFormat,
+        bool use12Hours,
+        string placeholder,
+        double width,
+        bool isStart
+    )
+    {
+        NaiveTimePicker picker = new NaiveTimePicker { Use12Hours = use12Hours, Width = width }
+            .SetSize(NaiveSize.Small)
+            .SetFormat(timeFormat)
+            .SetPlaceholder(placeholder)
+            .Clearable(false)
+            .SetActions(NaiveTimePickerActions.Now | NaiveTimePickerActions.Confirm);
+
+        picker.SelectedTimeChanged += time => HandleTimeInputChanged(isStart, time);
+        return picker;
+    }
+
+    /// <summary>
+    /// Parses typed date strings from a header <see cref="TextBox"/> and updates the calendar selection live.
+    /// </summary>
+    /// <param name="input">
+    /// Source date text box.
+    /// </param>
+    /// <param name="isStart">
+    /// <c>true</c> for single/start date; <c>false</c> for range end date.
+    /// </param>
+    /// <param name="text">
+    /// Current raw input text.
+    /// </param>
+    private void HandleDateTextChanged(TextBox input, bool isStart, string text)
+    {
+        if (_suppressHeaderSync)
+        {
+            return;
+        }
+
+        string trimmed = text.Trim();
+        if (string.IsNullOrEmpty(trimmed))
+        {
+            input.NaiveStatus(NaiveStatus.Default);
+            return;
+        }
+
+        if (
+            DateOnly.TryParseExact(
+                trimmed,
+                DateInputFormats,
+                CultureInfo.InvariantCulture,
+                DateTimeStyles.None,
+                out DateOnly parsed
+            )
+            && _owner.IsDateDisabled?.Invoke(parsed) != true
+        )
+        {
+            input.NaiveStatus(NaiveStatus.Default);
+            _suppressHeaderSync = true;
+            try
+            {
+                _calendarPanel.SetPendingDate(isStart, parsed);
+                SyncTimeInputsOnly();
+            }
+            finally
+            {
+                _suppressHeaderSync = false;
+            }
+        }
+        else if (trimmed.Length >= 10)
+        {
+            input.NaiveStatus(NaiveStatus.Error);
+        }
+    }
+
+    /// <summary>
+    /// Restores canonical <c>yyyy-MM-dd</c> formatting and clears any transient parse error when a date input loses focus.
+    /// </summary>
+    /// <param name="input">
+    /// Target date text box.
+    /// </param>
+    /// <param name="isStart">
+    /// <c>true</c> for single/start date; <c>false</c> for range end date.
+    /// </param>
+    private void HandleDateInputLostFocus(TextBox input, bool isStart)
+    {
+        if (_suppressHeaderSync)
+        {
+            return;
+        }
+
+        input.NaiveStatus(NaiveStatus.Default);
+        DateTime? pending = _owner.IsRangeMode
+            ? (isStart ? _calendarPanel.PendingStart : _calendarPanel.PendingEnd)
+            : _calendarPanel.PendingSingle;
+
+        string canonical = pending.HasValue
+            ? pending.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
+            : string.Empty;
+        if (!string.Equals(input.Text, canonical, StringComparison.Ordinal))
+        {
+            _suppressHeaderSync = true;
+            try
+            {
+                input.Text = canonical;
+            }
+            finally
+            {
+                _suppressHeaderSync = false;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Applies a time chosen in an embedded <see cref="NaiveTimePicker"/> to the pending calendar selection.
+    /// </summary>
+    /// <param name="isStart">
+    /// <c>true</c> for single/start time; <c>false</c> for range end time.
+    /// </param>
+    /// <param name="time">
+    /// Newly selected time, or <c>null</c>.
+    /// </param>
+    private void HandleTimeInputChanged(bool isStart, TimeOnly? time)
+    {
+        if (_suppressHeaderSync || !time.HasValue)
+        {
+            return;
+        }
+
+        _suppressHeaderSync = true;
+        try
+        {
+            _calendarPanel.SetPendingTime(isStart, time.Value);
+            SyncDateInputsOnly();
+        }
+        finally
+        {
+            _suppressHeaderSync = false;
+        }
+    }
+
+    /// <summary>
+    /// Pushes pending calendar state to all top header date and time controls without feedback recursion.
+    /// </summary>
+    private void SyncHeaderFromPanel()
+    {
+        if (!_owner.HasTimePart || _suppressHeaderSync)
+        {
+            return;
+        }
+
+        _suppressHeaderSync = true;
+        try
+        {
+            SyncDateInputsOnly();
+            SyncTimeInputsOnly();
+        }
+        finally
+        {
+            _suppressHeaderSync = false;
+        }
+    }
+
+    /// <summary>
+    /// Updates header date <see cref="TextBox"/> values from the calendar's pending dates.
+    /// </summary>
+    private void SyncDateInputsOnly()
+    {
+        if (_owner.IsRangeMode)
+        {
+            ApplyDateText(_startDateInput, _calendarPanel.PendingStart);
+            ApplyDateText(_endDateInput, _calendarPanel.PendingEnd);
+        }
+        else
+        {
+            ApplyDateText(_startDateInput, _calendarPanel.PendingSingle);
+        }
+    }
+
+    /// <summary>
+    /// Updates header <see cref="NaiveTimePicker"/> values from the calendar's pending times.
+    /// </summary>
+    private void SyncTimeInputsOnly()
+    {
+        if (_owner.IsRangeMode)
+        {
+            if (_startTimeInput is not null)
+            {
+                _startTimeInput.SelectedTime = _calendarPanel.PendingStart.HasValue
+                    ? TimeOnly.FromDateTime(_calendarPanel.PendingStart.Value)
+                    : null;
+            }
+
+            if (_endTimeInput is not null)
+            {
+                _endTimeInput.SelectedTime = _calendarPanel.PendingEnd.HasValue
+                    ? TimeOnly.FromDateTime(_calendarPanel.PendingEnd.Value)
+                    : null;
+            }
+        }
+        else if (_startTimeInput is not null)
+        {
+            _startTimeInput.SelectedTime = _calendarPanel.PendingSingle.HasValue
+                ? TimeOnly.FromDateTime(_calendarPanel.PendingSingle.Value)
+                : null;
+        }
+    }
+
+    /// <summary>
+    /// Formats <paramref name="value"/> as <c>yyyy-MM-dd</c> into <paramref name="input"/> and clears error status.
+    /// </summary>
+    /// <param name="input">
+    /// Target text box.
+    /// </param>
+    /// <param name="value">
+    /// Pending date-time value, or <c>null</c>.
+    /// </param>
+    private static void ApplyDateText(TextBox? input, DateTime? value)
+    {
+        if (input is null)
+        {
+            return;
+        }
+
+        input.NaiveStatus(NaiveStatus.Default);
+        string text = value.HasValue
+            ? value.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
+            : string.Empty;
+        if (!string.Equals(input.Text, text, StringComparison.Ordinal))
+        {
+            input.Text = text;
+        }
+    }
+}
+
+/// <summary>
 /// Interactive stateless-text calendar, month/year/quarter/week grid, dual-calendar range selector,
-/// inline time stepper bar, and shortcut/action footer hosted inside <see cref="NaiveDatePicker"/>.
+/// and shortcut/action footer hosted inside <see cref="NaiveDatePicker"/>.
 /// </summary>
 internal sealed class NaiveDatePickerPanel : Control
 {
@@ -1592,9 +2116,15 @@ internal sealed class NaiveDatePickerPanel : Control
     private const double CellSize = 32.0;
 
     /// <summary>
-    /// Single calendar grid width (<c>7 × 32 + 16</c> DIPs).
+    /// Default single calendar grid width (<c>7 × 32 + 16</c> DIPs) for date-only modes.
     /// </summary>
-    private const double SinglePaneWidth = CellSize * 7.0 + 16.0;
+    private const double BaseSinglePaneWidth = CellSize * 7.0 + 16.0;
+
+    /// <summary>
+    /// Expanded single calendar pane width in DIPs when <see cref="NaiveDatePicker.HasTimePart"/> is <c>true</c>
+    /// so the top Date + <see cref="NaiveTimePicker"/> header bar fits cleanly without truncation.
+    /// </summary>
+    private const double DateTimeSinglePaneWidth = 264.0;
 
     /// <summary>
     /// Top navigation header height in DIPs.
@@ -1610,11 +2140,6 @@ internal sealed class NaiveDatePickerPanel : Control
     /// Grid body height matching 6 rows of 32px cells (<c>192px</c>).
     /// </summary>
     private const double GridBodyHeight = CellSize * 6.0;
-
-    /// <summary>
-    /// Optional inline time stepper bar height in DIPs.
-    /// </summary>
-    private const double TimeBarHeight = 38.0;
 
     /// <summary>
     /// Footer bar height containing shortcuts and action buttons in DIPs.
@@ -1692,6 +2217,32 @@ internal sealed class NaiveDatePickerPanel : Control
     private int _hoveredTile = -1;
 
     /// <summary>
+    /// Raised whenever pending single or range values change inside the calendar panel so the
+    /// enclosing <see cref="NaiveDatePickerCompositePanel"/> keeps its top Date+Time inputs synchronized.
+    /// </summary>
+    internal event Action? PendingStateChanged;
+
+    /// <summary>
+    /// Gets the active single pane width in DIPs.
+    /// </summary>
+    private double PaneWidth => _owner.HasTimePart ? DateTimeSinglePaneWidth : BaseSinglePaneWidth;
+
+    /// <summary>
+    /// Gets the current pending single date-time value edited inside the panel.
+    /// </summary>
+    internal DateTime? PendingSingle => _pendingSingle;
+
+    /// <summary>
+    /// Gets the current pending range start date-time value edited inside the panel.
+    /// </summary>
+    internal DateTime? PendingStart => _pendingStart;
+
+    /// <summary>
+    /// Gets the current pending range end date-time value edited inside the panel.
+    /// </summary>
+    internal DateTime? PendingEnd => _pendingEnd;
+
+    /// <summary>
     /// Initializes a new instance of the <see cref="NaiveDatePickerPanel"/> class.
     /// </summary>
     /// <param name="owner">
@@ -1711,7 +2262,7 @@ internal sealed class NaiveDatePickerPanel : Control
     }
 
     /// <summary>
-    /// Computes the preferred panel dimensions in DIPs for the active mode, time bar, and footer.
+    /// Computes the preferred panel dimensions in DIPs for the active mode and footer.
     /// </summary>
     /// <returns>
     /// Preferred panel size in DIPs.
@@ -1719,14 +2270,134 @@ internal sealed class NaiveDatePickerPanel : Control
     internal Size ComputePreferredSize()
     {
         bool isDual = _owner.IsRangeMode && _activeView == PanelView.Days;
-        double width = isDual ? SinglePaneWidth * 2.0 + 1.0 : SinglePaneWidth;
+        double width = isDual ? PaneWidth * 2.0 + 1.0 : PaneWidth;
         double bodyHeight =
             _activeView == PanelView.Days ? WeekdayHeight + GridBodyHeight : GridBodyHeight;
-        double timeHeight = _owner.HasTimePart ? TimeBarHeight : 0.0;
         bool hasFooter =
             _owner.Shortcuts.Count > 0 || _owner.Actions != NaiveDatePickerActions.None;
         double footerH = hasFooter ? FooterHeight : 4.0;
-        return new Size(width, HeaderHeight + bodyHeight + timeHeight + footerH + 4.0);
+        return new Size(width, HeaderHeight + bodyHeight + footerH + 4.0);
+    }
+
+    /// <summary>
+    /// Applies a date typed into the top header date input, preserving the existing time component
+    /// and navigating the visible calendar month to the edited date.
+    /// </summary>
+    /// <param name="isStart">
+    /// <c>true</c> for single <c>DateTime</c> or range start; <c>false</c> for range end.
+    /// </param>
+    /// <param name="date">
+    /// Parsed date value.
+    /// </param>
+    internal void SetPendingDate(bool isStart, DateOnly date)
+    {
+        if (_owner.IsRangeMode)
+        {
+            if (isStart)
+            {
+                TimeOnly time = _pendingStart.HasValue
+                    ? TimeOnly.FromDateTime(_pendingStart.Value)
+                    : TimeOnly.MinValue;
+                _pendingStart = date.ToDateTime(time);
+                _viewYear = date.Year;
+                _viewMonth = date.Month;
+            }
+            else
+            {
+                TimeOnly time = _pendingEnd.HasValue
+                    ? TimeOnly.FromDateTime(_pendingEnd.Value)
+                    : new TimeOnly(23, 59, 59);
+                _pendingEnd = date.ToDateTime(time);
+                if (!_pendingStart.HasValue)
+                {
+                    _viewYear = date.Year;
+                    _viewMonth = date.Month;
+                }
+            }
+
+            _awaitingRangeEnd = _pendingStart.HasValue && !_pendingEnd.HasValue;
+            if (
+                _pendingStart.HasValue
+                && _pendingEnd.HasValue
+                && ((_owner.Actions & NaiveDatePickerActions.Confirm) == 0 || _isInline)
+            )
+            {
+                _owner.SelectedRange = (_pendingStart.Value, _pendingEnd.Value);
+            }
+        }
+        else
+        {
+            TimeOnly time = _pendingSingle.HasValue
+                ? TimeOnly.FromDateTime(_pendingSingle.Value)
+                : TimeOnly.MinValue;
+            _pendingSingle = date.ToDateTime(time);
+            _viewYear = date.Year;
+            _viewMonth = date.Month;
+            if ((_owner.Actions & NaiveDatePickerActions.Confirm) == 0 || _isInline)
+            {
+                _owner.SelectedDateTime = _pendingSingle;
+            }
+        }
+
+        InvalidateVisual();
+    }
+
+    /// <summary>
+    /// Applies a time chosen in an embedded top header <see cref="NaiveTimePicker"/>,
+    /// preserving (or initializing) the corresponding calendar date.
+    /// </summary>
+    /// <param name="isStart">
+    /// <c>true</c> for single <c>DateTime</c> or range start; <c>false</c> for range end.
+    /// </param>
+    /// <param name="time">
+    /// Chosen time value.
+    /// </param>
+    internal void SetPendingTime(bool isStart, TimeOnly time)
+    {
+        if (_owner.IsRangeMode)
+        {
+            if (isStart)
+            {
+                DateOnly baseDate = _pendingStart.HasValue
+                    ? DateOnly.FromDateTime(_pendingStart.Value)
+                    : DateOnly.FromDateTime(DateTime.Today);
+                _pendingStart = baseDate.ToDateTime(time);
+            }
+            else
+            {
+                DateOnly baseDate = _pendingEnd.HasValue
+                    ? DateOnly.FromDateTime(_pendingEnd.Value)
+                    : (
+                        _pendingStart.HasValue
+                            ? DateOnly.FromDateTime(_pendingStart.Value)
+                            : DateOnly.FromDateTime(DateTime.Today)
+                    );
+                _pendingEnd = baseDate.ToDateTime(time);
+            }
+
+            _awaitingRangeEnd = _pendingStart.HasValue && !_pendingEnd.HasValue;
+            if (
+                _pendingStart.HasValue
+                && _pendingEnd.HasValue
+                && ((_owner.Actions & NaiveDatePickerActions.Confirm) == 0 || _isInline)
+            )
+            {
+                _owner.SelectedRange = (_pendingStart.Value, _pendingEnd.Value);
+            }
+        }
+        else
+        {
+            DateOnly baseDate = _pendingSingle.HasValue
+                ? DateOnly.FromDateTime(_pendingSingle.Value)
+                : DateOnly.FromDateTime(DateTime.Today);
+            _pendingSingle = baseDate.ToDateTime(time);
+            if ((_owner.Actions & NaiveDatePickerActions.Confirm) == 0 || _isInline)
+            {
+                _owner.SelectedDateTime = _pendingSingle;
+            }
+        }
+
+        InvalidateVisual();
     }
 
     /// <summary>
@@ -1744,6 +2415,7 @@ internal sealed class NaiveDatePickerPanel : Control
             : (_pendingSingle ?? DateTime.Today);
         _viewYear = anchor.Year;
         _viewMonth = anchor.Month;
+        PendingStateChanged?.Invoke();
         InvalidateVisual();
     }
 
@@ -1800,10 +2472,10 @@ internal sealed class NaiveDatePickerPanel : Control
                 showRightNav: false
             );
 
-            // 1px vertical hairline dividing left and right range calendars.
-            double divX = Bounds.X + SinglePaneWidth + 0.5;
+            // 1px vertical hairline dividing left and right range calendars flush from top to footer.
+            double divX = Bounds.X + PaneWidth + 0.5;
             context.DrawLine(
-                new Point(divX, Bounds.Y + 4.0),
+                new Point(divX, Bounds.Y),
                 new Point(divX, Bounds.Y + HeaderHeight + WeekdayHeight + GridBodyHeight),
                 palette.Divider,
                 1.0,
@@ -1816,7 +2488,7 @@ internal sealed class NaiveDatePickerPanel : Control
                 dpi,
                 in baseStyle,
                 palette,
-                SinglePaneWidth + 1.0,
+                PaneWidth + 1.0,
                 rightMonth.Year,
                 rightMonth.Month,
                 showLeftNav: false,
@@ -1856,14 +2528,7 @@ internal sealed class NaiveDatePickerPanel : Control
             cursorY = HeaderHeight + GridBodyHeight;
         }
 
-        // Phase 2: Render optional inline time stepper bar for DateTime / DateTimeRange.
-        if (_owner.HasTimePart)
-        {
-            RenderTimeBar(context, factory, dpi, in baseStyle, palette, cursorY);
-            cursorY += TimeBarHeight;
-        }
-
-        // Phase 3: Render footer bar with shortcuts on left and action buttons on right.
+        // Phase 2: Render footer bar with shortcuts on left and action buttons on right.
         if (_owner.Shortcuts.Count > 0 || _owner.Actions != NaiveDatePickerActions.None)
         {
             RenderFooterBar(context, factory, dpi, in baseStyle, palette, cursorY);
@@ -2005,8 +2670,8 @@ internal sealed class NaiveDatePickerPanel : Control
         bool showRightNav
     )
     {
-        double padX = paneOffsetX + 8.0;
         double gridWidth = CellSize * 7.0;
+        double padX = paneOffsetX + (PaneWidth - gridWidth) * 0.5;
 
         // Navigation buttons (Prev Year, Prev Month, Next Month, Next Year).
         if (showLeftNav)
@@ -2308,8 +2973,8 @@ internal sealed class NaiveDatePickerPanel : Control
         NaivePalette palette
     )
     {
-        double padX = 8.0;
-        double gridW = SinglePaneWidth - 16.0;
+        double gridW = CellSize * 7.0;
+        double padX = (PaneWidth - gridW) * 0.5;
         AddNavButton(
             context,
             factory,
@@ -2433,8 +3098,8 @@ internal sealed class NaiveDatePickerPanel : Control
         NaivePalette palette
     )
     {
-        double padX = 8.0;
-        double gridW = SinglePaneWidth - 16.0;
+        double gridW = CellSize * 7.0;
+        double padX = (PaneWidth - gridW) * 0.5;
         int decadeStart = (_viewYear / 10) * 10;
 
         AddNavButton(
@@ -2546,8 +3211,8 @@ internal sealed class NaiveDatePickerPanel : Control
         NaivePalette palette
     )
     {
-        double padX = 8.0;
-        double gridW = SinglePaneWidth - 16.0;
+        double gridW = CellSize * 7.0;
+        double padX = (PaneWidth - gridW) * 0.5;
 
         AddNavButton(
             context,
@@ -2638,230 +3303,6 @@ internal sealed class NaiveDatePickerPanel : Control
     }
 
     /// <summary>
-    /// Renders the inline time stepper strip for <c>DateTime</c> and <c>DateTimeRange</c> modes.
-    /// </summary>
-    /// <param name="context">
-    /// Target graphics context.
-    /// </param>
-    /// <param name="factory">
-    /// Active graphics factory.
-    /// </param>
-    /// <param name="dpi">
-    /// Current monitor DPI.
-    /// </param>
-    /// <param name="baseStyle">
-    /// Baseline text style.
-    /// </param>
-    /// <param name="palette">
-    /// Active NaiveUI color palette.
-    /// </param>
-    /// <param name="topY">
-    /// Local top Y offset of the time strip.
-    /// </param>
-    private void RenderTimeBar(
-        IGraphicsContext context,
-        IGraphicsFactory factory,
-        uint dpi,
-        in TextRunStyle baseStyle,
-        NaivePalette palette,
-        double topY
-    )
-    {
-        double lineY = Bounds.Y + topY + 0.5;
-        context.DrawLine(
-            new Point(Bounds.X, lineY),
-            new Point(Bounds.Right, lineY),
-            palette.Divider,
-            1.0,
-            pixelSnap: true
-        );
-
-        if (_owner.IsRangeMode)
-        {
-            DateTime startVal = _pendingStart ?? DateTime.Today;
-            DateTime endVal = _pendingEnd
-                ?? startVal.Date.AddHours(23).AddMinutes(59).AddSeconds(59);
-
-            RenderTimeStepperGroup(
-                context,
-                factory,
-                dpi,
-                in baseStyle,
-                palette,
-                8.0,
-                topY + 6.0,
-                "Start",
-                startVal,
-                dt =>
-                {
-                    _pendingStart = dt;
-                    InvalidateVisual();
-                }
-            );
-            RenderTimeStepperGroup(
-                context,
-                factory,
-                dpi,
-                in baseStyle,
-                palette,
-                SinglePaneWidth + 9.0,
-                topY + 6.0,
-                "End",
-                endVal,
-                dt =>
-                {
-                    _pendingEnd = dt;
-                    InvalidateVisual();
-                }
-            );
-        }
-        else
-        {
-            DateTime current = _pendingSingle ?? DateTime.Now;
-            RenderTimeStepperGroup(
-                context,
-                factory,
-                dpi,
-                in baseStyle,
-                palette,
-                8.0,
-                topY + 6.0,
-                "Time",
-                current,
-                dt =>
-                {
-                    _pendingSingle = dt;
-                    if (_isInline)
-                    {
-                        _owner.SelectedDateTime = dt;
-                    }
-
-                    InvalidateVisual();
-                }
-            );
-        }
-    }
-
-    /// <summary>
-    /// Renders one compact <c>HH : mm : ss</c> stepper row with clickable decrement/increment controls.
-    /// </summary>
-    /// <param name="context">
-    /// Target graphics context.
-    /// </param>
-    /// <param name="factory">
-    /// Active graphics factory.
-    /// </param>
-    /// <param name="dpi">
-    /// Current monitor DPI.
-    /// </param>
-    /// <param name="baseStyle">
-    /// Baseline text style.
-    /// </param>
-    /// <param name="palette">
-    /// Active NaiveUI color palette.
-    /// </param>
-    /// <param name="offsetX">
-    /// Local left X coordinate.
-    /// </param>
-    /// <param name="offsetY">
-    /// Local top Y coordinate.
-    /// </param>
-    /// <param name="caption">
-    /// Leading caption text.
-    /// </param>
-    /// <param name="value">
-    /// Current date-time whose time components are edited.
-    /// </param>
-    /// <param name="onChanged">
-    /// Callback receiving the adjusted <see cref="DateTime"/>.
-    /// </param>
-    private void RenderTimeStepperGroup(
-        IGraphicsContext context,
-        IGraphicsFactory factory,
-        uint dpi,
-        in TextRunStyle baseStyle,
-        NaivePalette palette,
-        double offsetX,
-        double offsetY,
-        string caption,
-        DateTime value,
-        Action<DateTime> onChanged
-    )
-    {
-        NaiveTextDrawing.Draw(
-            context,
-            factory,
-            dpi,
-            in baseStyle,
-            caption,
-            new Rect(Bounds.X + offsetX, Bounds.Y + offsetY, 36.0, 26.0),
-            palette.Text3,
-            fontSize: 12.0,
-            horizontalAlignment: TextAlignment.Left,
-            verticalAlignment: TextAlignment.Center,
-            owner: this,
-            transient: true
-        );
-
-        double x = offsetX + 40.0;
-        int[] parts = [value.Hour, value.Minute, value.Second];
-        int[] limits = [24, 60, 60];
-
-        for (int p = 0; p < 3; p++)
-        {
-            int partIdx = p;
-            int max = limits[p];
-            Rect decLocal = new(x, offsetY + 2.0, 16.0, 22.0);
-            Rect valRect = new(Bounds.X + x + 16.0, Bounds.Y + offsetY + 2.0, 22.0, 22.0);
-            Rect incLocal = new(x + 38.0, offsetY + 2.0, 16.0, 22.0);
-
-            AddMiniButton(context, factory, dpi, in baseStyle, palette, decLocal, "-", () =>
-                onChanged(AdjustTimeComponent(value, partIdx, -1, max))
-            );
-
-            NaiveTextDrawing.Draw(
-                context,
-                factory,
-                dpi,
-                in baseStyle,
-                parts[p].ToString("D2", CultureInfo.InvariantCulture),
-                valRect,
-                palette.Text1,
-                fontSize: 12.0,
-                fontWeight: FontWeight.Medium,
-                horizontalAlignment: TextAlignment.Center,
-                verticalAlignment: TextAlignment.Center,
-                owner: this,
-                transient: true
-            );
-
-            AddMiniButton(context, factory, dpi, in baseStyle, palette, incLocal, "+", () =>
-                onChanged(AdjustTimeComponent(value, partIdx, 1, max))
-            );
-
-            x += 56.0;
-            if (p < 2)
-            {
-                NaiveTextDrawing.Draw(
-                    context,
-                    factory,
-                    dpi,
-                    in baseStyle,
-                    ":",
-                    new Rect(Bounds.X + x - 2.0, Bounds.Y + offsetY + 2.0, 6.0, 22.0),
-                    palette.Text3,
-                    fontSize: 12.0,
-                    horizontalAlignment: TextAlignment.Center,
-                    verticalAlignment: TextAlignment.Center,
-                    owner: this,
-                    transient: true
-                );
-                x += 6.0;
-            }
-        }
-    }
-
-    /// <summary>
     /// Renders the footer hairline, left-aligned shortcut pills, and right-aligned action buttons.
     /// </summary>
     /// <param name="context">
@@ -2904,7 +3345,7 @@ internal sealed class NaiveDatePickerPanel : Control
         const double btnH = 26.0;
 
         // Right-aligned action buttons (Confirm -> Now/Today -> Clear, placed right-to-left).
-        double rightCursor = Bounds.Width - 8.0;
+        double rightCursor = Bounds.Width - 10.0;
         NaiveDatePickerActions actions = _owner.Actions;
 
         if ((actions & NaiveDatePickerActions.Confirm) != 0)
@@ -2963,6 +3404,7 @@ internal sealed class NaiveDatePickerPanel : Control
                     _pendingStart = null;
                     _pendingEnd = null;
                     _awaitingRangeEnd = false;
+                    PendingStateChanged?.Invoke();
                     _owner.ClearSelection(raiseCleared: true);
                     if (!_isInline)
                     {
@@ -2978,7 +3420,7 @@ internal sealed class NaiveDatePickerPanel : Control
         }
 
         // Left-aligned shortcut pills inside remaining space.
-        double leftCursor = 8.0;
+        double leftCursor = 10.0;
         foreach (NaiveDateShortcut shortcut in _owner.Shortcuts)
         {
             Size measured = NaiveTextDrawing.Measure(
@@ -3152,63 +3594,6 @@ internal sealed class NaiveDatePickerPanel : Control
     }
 
     /// <summary>
-    /// Draws a compact time stepper <c>-</c> / <c>+</c> button and registers its click target.
-    /// </summary>
-    /// <param name="context">
-    /// Target graphics context.
-    /// </param>
-    /// <param name="factory">
-    /// Active graphics factory.
-    /// </param>
-    /// <param name="dpi">
-    /// Current monitor DPI.
-    /// </param>
-    /// <param name="baseStyle">
-    /// Baseline text style.
-    /// </param>
-    /// <param name="palette">
-    /// Active NaiveUI color palette.
-    /// </param>
-    /// <param name="local">
-    /// Local button bounds.
-    /// </param>
-    /// <param name="symbol">
-    /// Button text (<c>"-"</c> or <c>"+"</c>).
-    /// </param>
-    /// <param name="onClick">
-    /// Click callback.
-    /// </param>
-    private void AddMiniButton(
-        IGraphicsContext context,
-        IGraphicsFactory factory,
-        uint dpi,
-        in TextRunStyle baseStyle,
-        NaivePalette palette,
-        Rect local,
-        string symbol,
-        Action onClick
-    )
-    {
-        _clickTargets.Add((local, onClick));
-        Rect drawRect = new(Bounds.X + local.X, Bounds.Y + local.Y, local.Width, local.Height);
-        context.FillRoundedRectangle(drawRect, 2.0, 2.0, palette.HoverBackground);
-        NaiveTextDrawing.Draw(
-            context,
-            factory,
-            dpi,
-            in baseStyle,
-            symbol,
-            drawRect,
-            palette.Text2,
-            fontSize: 12.0,
-            horizontalAlignment: TextAlignment.Center,
-            verticalAlignment: TextAlignment.Center,
-            owner: this,
-            transient: true
-        );
-    }
-
-    /// <summary>
     /// Draws a compact footer shortcut or action button and registers its click target.
     /// </summary>
     /// <param name="context">
@@ -3316,6 +3701,7 @@ internal sealed class NaiveDatePickerPanel : Control
                 _pendingStart = day.ToDateTime(startTime);
                 _pendingEnd = null;
                 _awaitingRangeEnd = true;
+                PendingStateChanged?.Invoke();
                 InvalidateVisual();
                 return;
             }
@@ -3327,6 +3713,7 @@ internal sealed class NaiveDatePickerPanel : Control
             DateTime second = day.ToDateTime(endTime);
             (_pendingStart, _pendingEnd) = first <= second ? (first, second) : (second, first);
             _awaitingRangeEnd = false;
+            PendingStateChanged?.Invoke();
 
             if ((_owner.Actions & NaiveDatePickerActions.Confirm) == 0 || _isInline)
             {
@@ -3345,6 +3732,7 @@ internal sealed class NaiveDatePickerPanel : Control
             ? TimeOnly.FromDateTime(_pendingSingle.Value)
             : TimeOnly.MinValue;
         _pendingSingle = day.ToDateTime(time);
+        PendingStateChanged?.Invoke();
 
         if ((_owner.Actions & NaiveDatePickerActions.Confirm) == 0 || _isInline)
         {
@@ -3464,6 +3852,7 @@ internal sealed class NaiveDatePickerPanel : Control
 
         _viewYear = now.Year;
         _viewMonth = now.Month;
+        PendingStateChanged?.Invoke();
         if (!_isInline)
         {
             _owner.Close();
@@ -3560,49 +3949,5 @@ internal sealed class NaiveDatePickerPanel : Control
         DateTime db = b.ToDateTime(TimeOnly.MinValue);
         return ISOWeek.GetYear(da) == ISOWeek.GetYear(db)
             && ISOWeek.GetWeekOfYear(da) == ISOWeek.GetWeekOfYear(db);
-    }
-
-    /// <summary>
-    /// Adjusts the hour, minute, or second component of <paramref name="value"/> wrapping cleanly modulo <paramref name="modulo"/>.
-    /// </summary>
-    /// <param name="value">
-    /// Original date-time.
-    /// </param>
-    /// <param name="partIndex">
-    /// <c>0</c> = Hour, <c>1</c> = Minute, <c>2</c> = Second.
-    /// </param>
-    /// <param name="delta">
-    /// Signed increment.
-    /// </param>
-    /// <param name="modulo">
-    /// Component wrap modulus (<c>24</c> or <c>60</c>).
-    /// </param>
-    /// <returns>
-    /// Updated <see cref="DateTime"/>.
-    /// </returns>
-    private static DateTime AdjustTimeComponent(
-        DateTime value,
-        int partIndex,
-        int delta,
-        int modulo
-    )
-    {
-        int h = value.Hour;
-        int m = value.Minute;
-        int s = value.Second;
-        if (partIndex == 0)
-        {
-            h = (h + delta + modulo) % modulo;
-        }
-        else if (partIndex == 1)
-        {
-            m = (m + delta + modulo) % modulo;
-        }
-        else
-        {
-            s = (s + delta + modulo) % modulo;
-        }
-
-        return new DateTime(value.Year, value.Month, value.Day, h, m, s);
     }
 }
