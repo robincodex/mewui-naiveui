@@ -68,6 +68,7 @@ internal static class Program
                 GalleryPhase3Sections.BuildPageHeaderAndBackTop(window, contentScroll),
             ["advanced-inputs"] = GalleryPhase3Sections.BuildAdvancedInputs,
             ["slider"] = () => GalleryPhase4Sections.BuildSliderShowcase(window),
+            ["tree-select"] = () => GalleryPhase4Sections.BuildTreeSelectShowcase(window),
             ["pickers"] = () => GalleryPhase4Sections.BuildPickersShowcase(window),
             ["form-upload"] = () => GalleryPhase4Sections.BuildUploadAndFormShowcase(window),
         };
@@ -116,6 +117,7 @@ internal static class Program
                     [
                         new NaiveMenuOption("forms", "Form Inputs"),
                         new NaiveMenuOption("slider", "Slider"),
+                        new NaiveMenuOption("tree-select", "TreeSelect"),
                         new NaiveMenuOption("pickers", "Date, Time & Cascader"),
                         new NaiveMenuOption("form-upload", "Upload & Form Validation"),
                         new NaiveMenuOption("advanced-inputs", "Rate, Transfer & Dynamic"),

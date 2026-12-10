@@ -595,3 +595,82 @@ public enum NaiveSliderTooltipPlacement
     /// </summary>
     Right,
 }
+
+/// <summary>
+/// Defines preferred dropdown popup placement relative to a <c>NaiveTreeSelect</c> trigger.
+/// </summary>
+public enum NaiveTreeSelectPlacement
+{
+    /// <summary>
+    /// Opens below the trigger aligned with its left edge, flipping upward if clipped.
+    /// </summary>
+    BottomStart,
+
+    /// <summary>
+    /// Opens below the trigger aligned with its right edge, flipping upward if clipped.
+    /// </summary>
+    BottomEnd,
+
+    /// <summary>
+    /// Opens above the trigger aligned with its left edge, flipping downward if clipped.
+    /// </summary>
+    TopStart,
+
+    /// <summary>
+    /// Opens above the trigger aligned with its right edge, flipping downward if clipped.
+    /// </summary>
+    TopEnd,
+}
+
+/// <summary>
+/// Defines how checked nodes are collected and displayed in <c>NaiveTreeSelect</c>.
+/// </summary>
+public enum NaiveTreeSelectCheckStrategy
+{
+    /// <summary>
+    /// Includes all checked parent and child nodes (default for <c>NaiveTreeSelect</c>).
+    /// </summary>
+    All,
+
+    /// <summary>
+    /// Collapses fully checked subtrees to their highest checked parent node.
+    /// </summary>
+    Parent,
+
+    /// <summary>
+    /// Collects and displays only checked leaf child nodes.
+    /// </summary>
+    Child,
+}
+
+/// <summary>
+/// Defines the action executed when clicking a tree node row inside <c>NaiveTreeSelect</c>,
+/// mirroring NaiveUI's <c>override-default-node-click-behavior</c>.
+/// </summary>
+public enum NaiveTreeSelectNodeClickAction
+{
+    /// <summary>
+    /// Uses standard tree-select click behavior (toggle check when checkable, otherwise select node).
+    /// </summary>
+    Default,
+
+    /// <summary>
+    /// Expands or collapses the clicked branch node instead of selecting it.
+    /// </summary>
+    ToggleExpand,
+
+    /// <summary>
+    /// Selects or toggles selection of the clicked node.
+    /// </summary>
+    ToggleSelect,
+
+    /// <summary>
+    /// Toggles the checkbox of the clicked node when checkable mode is active.
+    /// </summary>
+    ToggleCheck,
+
+    /// <summary>
+    /// Performs no action when clicking the node row.
+    /// </summary>
+    None,
+}

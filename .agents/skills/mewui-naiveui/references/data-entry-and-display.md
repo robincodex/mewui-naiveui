@@ -76,6 +76,48 @@ single.ValueChanged += (value, option) => { /* handle change */ };
 tags.ValuesChanged += (values, options) => { /* handle multi-change */ };
 ```
 
+### `NaiveTreeSelect`
+
+NaiveUI hierarchical tree selector matching `<n-tree-select>` with single and multiple tag selection (`IsMultiple`, `MaxTagCount`, `ResponsiveMaxTagCount`), tri-state `Checkable` checkboxes, parent-child `Cascade` propagation, `All` / `Parent` / `Child` check strategies (`CheckStrategy`), full ancestor path display (`ShowPath`, `Separator`), inline `Filterable` tree search with automatic branch expansion, async lazy loading (`OnLoad` with chevron VSync spinner), `OverrideNodeClickBehavior`, optional `ShowLine` guide lines, `#header` / `#action` / `#empty` slots, sizes, validation statuses, and `NaiveInputGroup` joining.
+
+```csharp
+var treeOptions = new[]
+{
+    new NaiveTreeSelectOption(
+        "album-1",
+        "Rubber Soul",
+        [
+            new NaiveTreeSelectOption("song-1", "Drive My Car", prefixIcon: NaiveIconKind.Star),
+            new NaiveTreeSelectOption("song-2", "Norwegian Wood", prefixIcon: NaiveIconKind.Star),
+        ]
+    ),
+};
+
+// Checkable cascading multiple tree select with Parent check strategy
+var treeSelect = new NaiveTreeSelect("Select nodes...")
+    .SetOptions(treeOptions)
+    .Multiple()
+    .Checkable()
+    .Cascade()
+    .SetCheckStrategy(NaiveTreeSelectCheckStrategy.Parent)
+    .Filterable()
+    .ExpandAll()
+    .WithShowPath()
+    .Clearable();
+
+treeSelect.ValuesChanged += (keys, options) => { /* react to effective selected keys */ };
+
+// Click parent to expand, only leaves selectable
+var leafOnly = new NaiveTreeSelect("Pick a leaf")
+    .SetOptions(treeOptions)
+    .WithShowLine()
+    .SetOverrideNodeClickBehavior(opt =>
+        opt.CanExpand
+            ? NaiveTreeSelectNodeClickAction.ToggleExpand
+            : NaiveTreeSelectNodeClickAction.ToggleSelect
+    );
+```
+
 ### `NaiveAutoComplete`
 
 NaiveUI autocomplete input matching `<n-auto-complete>` with static or dynamic (`SetOptionsProvider` / `SetGroupedOptionsProvider`) suggestions, grouped headers (`NaiveAutoCompleteGroupOption`), custom label/row renderers (`SetRenderLabel` / `SetRenderOption`), `Prefix`/`Suffix` slots, `Clearable`, inline `Loading` spinner, `GetShow`, `WithBlurAfterSelect`, `WithClearAfterSelect`, `Placement`, `Status`, `InputSize`, `Round`, `Disabled`, and Up/Down/Enter/Escape keyboard navigation.

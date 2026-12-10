@@ -828,6 +828,381 @@ internal static class GalleryPhase4Sections
     }
 
     /// <summary>
+    /// Builds the interactive <see cref="NaiveTreeSelect"/> showcase mirroring NaiveUI web <c>n-tree-select</c> demos.
+    /// </summary>
+    /// <param name="owner">
+    /// Host gallery window for toast feedback.
+    /// </param>
+    /// <returns>
+    /// Root section element.
+    /// </returns>
+    internal static Element BuildTreeSelectShowcase(Window owner)
+    {
+        StackPanel page = CreatePageStack();
+        page.Add(new NaiveHeading("TreeSelect (NaiveTreeSelect)", 2).PrefixBar());
+
+        // 1. Basic single selection, ShowPath, ShowLine, and Clearable.
+        NaiveText basicReadout = new NaiveText("Selected: Drive My Car (drive-my-car)").SetDepth(
+            NaiveTypographyDepth.Depth3
+        );
+        NaiveTreeSelect basicTree = new NaiveTreeSelect("Select a song or album")
+            .SetOptions(BuildSampleTreeSelectOptions())
+            .ExpandAll()
+            .Clearable()
+            .SetValue("drive-my-car");
+        basicTree.Width = 340.0;
+        basicTree.ValueChanged += (key, opt) =>
+            basicReadout.Text = opt is not null
+                ? $"Selected: {opt.Label} ({key})"
+                : "Selected: (none)";
+
+        NaiveSwitch showPathToggle = new NaiveSwitch(false);
+        showPathToggle.CheckedChanged += on => basicTree.ShowPath = on;
+        NaiveSwitch showLineToggle = new NaiveSwitch(false);
+        showLineToggle.CheckedChanged += on => basicTree.ShowLine = on;
+
+        StackPanel toggleRow = new()
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 12.0,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        toggleRow.Add(new NaiveText("Show Path:"));
+        toggleRow.Add(showPathToggle);
+        toggleRow.Add(new NaiveText("Show Line:"));
+        toggleRow.Add(showLineToggle);
+
+        StackPanel basicBody = new() { Orientation = Orientation.Vertical, Spacing = 12.0 };
+        basicBody.Add(toggleRow);
+        basicBody.Add(basicTree);
+        basicBody.Add(basicReadout);
+        page.Add(new NaiveCard("Basic, ShowPath, ShowLine & Clearable").Body(basicBody));
+
+        // 2. Multiple, Checkable, Cascade, CheckStrategy, and Responsive MaxTagCount.
+        NaiveText multiReadout = new NaiveText(
+            "Effective Keys (All): [drive-my-car, norwegian-wood]"
+        ).SetDepth(NaiveTypographyDepth.Depth3);
+
+        NaiveTreeSelect checkableTree = new NaiveTreeSelect("Select multiple nodes")
+            .SetOptions(BuildSampleTreeSelectOptions())
+            .Multiple()
+            .Checkable()
+            .Cascade()
+            .ExpandAll()
+            .Clearable()
+            .SetValues(["drive-my-car", "norwegian-wood"]);
+        checkableTree.Width = 420.0;
+
+        void RefreshMultiReadout() =>
+            multiReadout.Text =
+                $"Effective Keys ({checkableTree.CheckStrategy}): [{string.Join(", ", checkableTree.Values)}]";
+
+        checkableTree.ValuesChanged += (_, _) => RefreshMultiReadout();
+
+        NaiveSwitch cascadeToggle = new NaiveSwitch(true);
+        cascadeToggle.CheckedChanged += on =>
+        {
+            checkableTree.Cascade(on);
+            RefreshMultiReadout();
+        };
+
+        NaiveButton strategyAll = new NaiveButton("All").Size(NaiveSize.Tiny).Secondary();
+        NaiveButton strategyParent = new NaiveButton("Parent").Size(NaiveSize.Tiny).Secondary();
+        NaiveButton strategyChild = new NaiveButton("Child").Size(NaiveSize.Tiny).Secondary();
+        strategyAll.Click += () =>
+        {
+            checkableTree.CheckStrategy = NaiveTreeSelectCheckStrategy.All;
+            RefreshMultiReadout();
+        };
+        strategyParent.Click += () =>
+        {
+            checkableTree.CheckStrategy = NaiveTreeSelectCheckStrategy.Parent;
+            RefreshMultiReadout();
+        };
+        strategyChild.Click += () =>
+        {
+            checkableTree.CheckStrategy = NaiveTreeSelectCheckStrategy.Child;
+            RefreshMultiReadout();
+        };
+
+        StackPanel multiControls = new()
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 10.0,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        multiControls.Add(new NaiveText("Cascade:"));
+        multiControls.Add(cascadeToggle);
+        multiControls.Add(new NaiveText("Strategy:"));
+        multiControls.Add(
+            new NaiveButtonGroup().Add(strategyAll).Add(strategyParent).Add(strategyChild)
+        );
+
+        NaiveTreeSelect responsiveTree = new NaiveTreeSelect("Responsive single-row tags")
+            .SetOptions(BuildSampleTreeSelectOptions())
+            .Multiple()
+            .Checkable()
+            .ExpandAll()
+            .ResponsiveMaxTagCount()
+            .Clearable()
+            .SetValues(["drive-my-car", "norwegian-wood", "nowhere-man", "michelle"]);
+        responsiveTree.Width = 340.0;
+
+        StackPanel multiBody = new() { Orientation = Orientation.Vertical, Spacing = 12.0 };
+        multiBody.Add(multiControls);
+        multiBody.Add(checkableTree);
+        multiBody.Add(multiReadout);
+        multiBody.Add(
+            new NaiveText("Responsive MaxTagCount (single-row +N collapse):").SetDepth(
+                NaiveTypographyDepth.Depth3
+            )
+        );
+        multiBody.Add(responsiveTree);
+        page.Add(new NaiveCard("Multiple, Checkable, Cascade & CheckStrategy").Body(multiBody));
+
+        // 3. Inline Filterable & Async Lazy Loading (OnLoad).
+        NaiveTreeSelect filterableTree = new NaiveTreeSelect("Type to filter tree nodes...")
+            .SetOptions(BuildSampleTreeSelectOptions())
+            .Filterable()
+            .Clearable()
+            .WithShowPath();
+        filterableTree.Width = 340.0;
+
+        NaiveTreeSelect asyncTree = new NaiveTreeSelect("Expand branches to lazy-load")
+            .SetOptions([
+                new NaiveTreeSelectOption(
+                    "region-cn",
+                    "China (Lazy)",
+                    isLeaf: false,
+                    prefixIcon: NaiveIconKind.Info
+                ),
+                new NaiveTreeSelectOption(
+                    "region-us",
+                    "United States (Lazy)",
+                    isLeaf: false,
+                    prefixIcon: NaiveIconKind.Info
+                ),
+            ])
+            .SetOnLoad(async node =>
+            {
+                await Task.Delay(500);
+                if (node.Key == "region-cn")
+                {
+                    node.SetChildren([
+                        new NaiveTreeSelectOption(
+                            "cn-hz",
+                            "Hangzhou",
+                            prefixIcon: NaiveIconKind.File
+                        ),
+                        new NaiveTreeSelectOption(
+                            "cn-sh",
+                            "Shanghai",
+                            prefixIcon: NaiveIconKind.File
+                        ),
+                        new NaiveTreeSelectOption(
+                            "cn-sz",
+                            "Shenzhen",
+                            prefixIcon: NaiveIconKind.File
+                        ),
+                    ]);
+                }
+                else
+                {
+                    node.SetChildren([
+                        new NaiveTreeSelectOption(
+                            "us-sf",
+                            "San Francisco",
+                            prefixIcon: NaiveIconKind.File
+                        ),
+                        new NaiveTreeSelectOption(
+                            "us-sea",
+                            "Seattle",
+                            prefixIcon: NaiveIconKind.File
+                        ),
+                    ]);
+                }
+            })
+            .Clearable();
+        asyncTree.Width = 340.0;
+
+        WrapPanel filterAsyncRow = CreateWrapRow();
+        filterAsyncRow.Add(filterableTree);
+        filterAsyncRow.Add(asyncTree);
+        page.Add(new NaiveCard("Filterable & Async Lazy Loading (OnLoad)").Body(filterAsyncRow));
+
+        // 4. Override Node Click Behavior (parent clicks expand; only leaves select) + Slots (#header / #action / #empty).
+        NaiveTreeSelect leafOnlyTree = new NaiveTreeSelect(
+            "Click branches to expand, leaves to select"
+        )
+            .SetOptions(BuildSampleTreeSelectOptions())
+            .WithShowLine()
+            .Clearable()
+            .SetOverrideNodeClickBehavior(opt =>
+                opt.CanExpand
+                    ? NaiveTreeSelectNodeClickAction.ToggleExpand
+                    : NaiveTreeSelectNodeClickAction.ToggleSelect
+            );
+        leafOnlyTree.Width = 340.0;
+
+        NaiveTreeSelect slottedTree = new NaiveTreeSelect("With #header & #action slots")
+            .SetOptions(BuildSampleTreeSelectOptions())
+            .ExpandAll()
+            .Multiple()
+            .Checkable()
+            .Cascade()
+            .Clearable();
+        slottedTree.Width = 340.0;
+
+        NaiveButton expandAllBtn = new NaiveButton("Expand All").Size(NaiveSize.Tiny).Secondary();
+        expandAllBtn.Click += () => slottedTree.ExpandAllNodes();
+        NaiveButton clearAllBtn = new NaiveButton("Clear")
+            .Size(NaiveSize.Tiny)
+            .Type(NaiveButtonType.Warning)
+            .Secondary();
+        clearAllBtn.Click += () =>
+        {
+            slottedTree.Clear();
+            NaiveMessage.Info(owner, "Cleared TreeSelect selection");
+        };
+
+        StackPanel actionFooter = new()
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 8.0,
+            Padding = new Thickness(10, 6, 10, 6),
+        };
+        actionFooter.Add(expandAllBtn);
+        actionFooter.Add(clearAllBtn);
+
+        slottedTree
+            .SetHeader(
+                new NaiveText("Catalog Tree")
+                {
+                    Margin = new Thickness(10, 6, 10, 6),
+                    FontWeight = FontWeight.SemiBold,
+                }
+            )
+            .SetAction(actionFooter);
+
+        WrapPanel behaviorRow = CreateWrapRow();
+        behaviorRow.Add(leafOnlyTree);
+        behaviorRow.Add(slottedTree);
+        page.Add(
+            new NaiveCard("Override Node Click Behavior & #header / #action Slots").Body(
+                behaviorRow
+            )
+        );
+
+        // 5. Sizes, Statuses, Disabled & NaiveInputGroup Joining.
+        WrapPanel sizeRow = CreateWrapRow();
+        foreach (NaiveSize sz in Enum.GetValues<NaiveSize>())
+        {
+            NaiveTreeSelect ts = new NaiveTreeSelect($"{sz} Size")
+                .SetSize(sz)
+                .SetOptions(BuildSampleTreeSelectOptions());
+            ts.Width = 175.0;
+            sizeRow.Add(ts);
+        }
+
+        WrapPanel statusRow = CreateWrapRow();
+        NaiveTreeSelect warnTree = new NaiveTreeSelect("Warning status")
+            .SetStatus(NaiveStatus.Warning)
+            .SetOptions(BuildSampleTreeSelectOptions());
+        warnTree.Width = 200.0;
+        NaiveTreeSelect errTree = new NaiveTreeSelect("Error status")
+            .SetStatus(NaiveStatus.Error)
+            .SetOptions(BuildSampleTreeSelectOptions());
+        errTree.Width = 200.0;
+        NaiveTreeSelect disabledTree = new NaiveTreeSelect("Disabled")
+            .SetOptions(BuildSampleTreeSelectOptions())
+            .SetValue("drive-my-car")
+            .Disabled();
+        disabledTree.Width = 200.0;
+        statusRow.Add(warnTree);
+        statusRow.Add(errTree);
+        statusRow.Add(disabledTree);
+
+        NaiveTreeSelect groupTree = new NaiveTreeSelect("Select department")
+            .SetOptions(BuildSampleTreeSelectOptions())
+            .ExpandAll();
+        groupTree.Width = 240.0;
+        NaiveInputGroup joinedGroup = new NaiveInputGroup()
+            .Add(new NaiveInputGroupLabel("Dept"))
+            .Add(groupTree)
+            .Add(new NaiveButton("Apply").Type(NaiveButtonType.Primary));
+
+        StackPanel miscBody = new() { Orientation = Orientation.Vertical, Spacing = 12.0 };
+        miscBody.Add(sizeRow);
+        miscBody.Add(statusRow);
+        miscBody.Add(
+            new NaiveText("Joined inside NaiveInputGroup:").SetDepth(NaiveTypographyDepth.Depth3)
+        );
+        miscBody.Add(joinedGroup);
+        page.Add(new NaiveCard("Sizes, Statuses, Disabled & InputGroup").Body(miscBody));
+
+        return page;
+    }
+
+    /// <summary>
+    /// Builds a hierarchical sample option tree used across <see cref="NaiveTreeSelect"/> demos.
+    /// </summary>
+    /// <returns>
+    /// Root tree options.
+    /// </returns>
+    private static List<NaiveTreeSelectOption> BuildSampleTreeSelectOptions() =>
+        [
+            new NaiveTreeSelectOption(
+                "rubber-soul",
+                "Rubber Soul",
+                [
+                    new NaiveTreeSelectOption(
+                        "side-a",
+                        "Side A",
+                        [
+                            new NaiveTreeSelectOption(
+                                "drive-my-car",
+                                "Drive My Car",
+                                prefixIcon: NaiveIconKind.Star
+                            ),
+                            new NaiveTreeSelectOption(
+                                "norwegian-wood",
+                                "Norwegian Wood",
+                                prefixIcon: NaiveIconKind.Star
+                            ),
+                            new NaiveTreeSelectOption(
+                                "nowhere-man",
+                                "Nowhere Man",
+                                prefixIcon: NaiveIconKind.Star
+                            ),
+                        ]
+                    ),
+                    new NaiveTreeSelectOption(
+                        "side-b",
+                        "Side B",
+                        [
+                            new NaiveTreeSelectOption("michelle", "Michelle"),
+                            new NaiveTreeSelectOption("in-my-life", "In My Life"),
+                            new NaiveTreeSelectOption(
+                                "wait-disabled",
+                                "Wait (Disabled)",
+                                disabled: true
+                            ),
+                        ]
+                    ),
+                ]
+            ),
+            new NaiveTreeSelectOption(
+                "revolver",
+                "Revolver",
+                [
+                    new NaiveTreeSelectOption("taxman", "Taxman"),
+                    new NaiveTreeSelectOption("eleanor-rigby", "Eleanor Rigby"),
+                    new NaiveTreeSelectOption("yellow-submarine", "Yellow Submarine"),
+                ]
+            ),
+        ];
+
+    /// <summary>
     /// Pairs a vertical slider with a centered caption label underneath.
     /// </summary>
     /// <param name="caption">

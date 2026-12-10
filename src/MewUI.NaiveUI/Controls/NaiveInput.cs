@@ -2119,6 +2119,9 @@ public class NaiveInputGroup : UserControl
             case NaiveSelect select:
                 select.SelectSize = size;
                 break;
+            case NaiveTreeSelect treeSelect:
+                treeSelect.TreeSelectSize = size;
+                break;
             case NaiveInputGroupLabel label:
                 label.LabelSize = size;
                 break;
@@ -2152,6 +2155,9 @@ public class NaiveInputGroup : UserControl
                 break;
             case NaiveSelect select:
                 select.SetGroupCornerMask(mask);
+                break;
+            case NaiveTreeSelect treeSelect:
+                treeSelect.SetGroupCornerMask(mask);
                 break;
             case NaiveInputGroupLabel label:
                 label.SetGroupCornerMask(mask);
