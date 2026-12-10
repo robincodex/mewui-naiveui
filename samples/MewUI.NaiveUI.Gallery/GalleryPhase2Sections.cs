@@ -379,6 +379,117 @@ internal static class GalleryPhase2Sections
         countdownBody.Add(countdownRow);
         page.Add(new NaiveCard("NaiveCountdown (n-countdown)").Body(countdownBody));
 
+        // NaiveQrCode showcase (live editable value, error correction levels, custom colors, and center logo icon/monogram).
+        NaiveQrCode liveQr = new NaiveQrCode("https://www.naiveui.com/", size: 132.0);
+        NaiveInput qrInput = new NaiveInput("Enter text or URL to encode...")
+            .SetValue("https://www.naiveui.com/")
+            .Clearable();
+        qrInput.Width = 320.0;
+        qrInput.ValueChanged += text => liveQr.Value = text;
+
+        NaiveText qrMeta = new NaiveText(
+            $"Version {liveQr.Version} ({liveQr.ModuleCount}×{liveQr.ModuleCount} modules) — EC: M"
+        ).SetDepth(NaiveTypographyDepth.Depth3);
+
+        void UpdateQrMeta() =>
+            qrMeta.Text =
+                liveQr.Version > 0
+                    ? $"Version {liveQr.Version} ({liveQr.ModuleCount}×{liveQr.ModuleCount} modules) — EC: {liveQr.ErrorCorrectionLevel}"
+                    : "Empty payload";
+
+        qrInput.ValueChanged += _ => UpdateQrMeta();
+
+        NaiveButtonGroup ecGroup = new();
+        foreach (
+            NaiveQrCodeErrorCorrectionLevel level in Enum.GetValues<NaiveQrCodeErrorCorrectionLevel>()
+        )
+        {
+            NaiveQrCodeErrorCorrectionLevel ec = level;
+            NaiveButton ecBtn = new NaiveButton(ec.ToString()).Size(NaiveSize.Tiny).Secondary();
+            ecBtn.Click += () =>
+            {
+                liveQr.ErrorCorrectionLevel = ec;
+                UpdateQrMeta();
+            };
+            ecGroup.Add(ecBtn);
+        }
+
+        StackPanel liveQrControls = new()
+        {
+            Orientation = Orientation.Vertical,
+            Spacing = 10.0,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        liveQrControls.Add(qrInput);
+        StackPanel ecRow = new()
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 8.0,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        ecRow.Add(new NaiveText("Error Correction:"));
+        ecRow.Add(ecGroup);
+        liveQrControls.Add(ecRow);
+        liveQrControls.Add(qrMeta);
+
+        StackPanel liveQrRow = new()
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 20.0,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        liveQrRow.Add(liveQr);
+        liveQrRow.Add(liveQrControls);
+
+        // Variant QR gallery: NaiveUI green custom color, center Star icon, center "N" monogram, and Ocean theme.
+        NaiveQrCode greenQr = new NaiveQrCode(
+            "https://www.naiveui.com/zh-CN/components/qr-code",
+            size: 112.0,
+            NaiveQrCodeErrorCorrectionLevel.H
+        )
+            .SetColors(Color.FromHex("#18A058"), Color.FromHex("#F5F6F7"))
+            .SetIcon(
+                NaiveIconKind.Star,
+                iconSize: 32.0,
+                iconColor: Color.FromHex("#18A058"),
+                backgroundColor: Color.FromHex("#FFFFFF"),
+                borderRadius: 6.0
+            );
+
+        NaiveQrCode monogramQr = new NaiveQrCode(
+            "MewUI.NaiveUI — NativeAOT QR Code",
+            size: 112.0,
+            NaiveQrCodeErrorCorrectionLevel.H
+        )
+            .SetColors(Color.FromHex("#2080F0"), Color.FromHex("#FFFFFF"))
+            .SetIconText(
+                "NU",
+                iconSize: 32.0,
+                textColor: Color.FromHex("#FFFFFF"),
+                backgroundColor: Color.FromHex("#2080F0"),
+                borderRadius: 6.0
+            );
+
+        NaiveQrCode compactQr = new NaiveQrCode("你好，NaiveUI!", size: 112.0)
+            .SetPadding(10.0)
+            .SetColors(Color.FromHex("#722ED1"), Color.FromHex("#F9F0FF"));
+
+        WrapPanel qrVariantsRow = new()
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 24.0,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        qrVariantsRow.Add(greenQr);
+        qrVariantsRow.Add(monogramQr);
+        qrVariantsRow.Add(compactQr);
+
+        StackPanel qrBody = new() { Orientation = Orientation.Vertical, Spacing = 16.0 };
+        qrBody.Add(liveQrRow);
+        qrBody.Add(new NaiveDivider("Custom Colors, Center Icon & UTF-8 Monogram"));
+        qrBody.Add(qrVariantsRow);
+        page.Add(new NaiveCard("NaiveQrCode (n-qr-code)").Body(qrBody));
+
         return page;
     }
 

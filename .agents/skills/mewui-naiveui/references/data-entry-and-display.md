@@ -541,7 +541,7 @@ var empty = new NaiveEmpty("No matching results")
 
 ### `NaiveCountdown`
 
-NaiveUI countdown display matching `<n-countdown>` with monotonic clock precision (`0..3`), VSync sub-second updates (`AnimationClock`), `Active` pause/resume, `Reset()`, `Finished` event, and custom `RenderText` / `Render` delegates.
+NaiveUI countdown display matching `<n-countdown>` with monotonic clock precision (`0..3`), VSync sub-second updates (`AnimationClock`), `Active` pause/resume, `Reset()`, `Finished` event, and custom `RenderText` / `RenderContent` delegates.
 
 ```csharp
 var countdown = new NaiveCountdown(TimeSpan.FromSeconds(60), active: true, precision: 2)
@@ -551,4 +551,15 @@ var countdown = new NaiveCountdown(TimeSpan.FromSeconds(60), active: true, preci
 };
 countdown.Finished += () => { /* countdown reached zero */ };
 countdown.Reset();
+```
+
+### `NaiveQrCode`
+
+Pure-C#, zero-dependency, NativeAOT-safe ISO/IEC 18004 QR code display matching `<n-qr-code>` (Versions 1–40, UTF-8 byte mode, L/M/Q/H Reed-Solomon error correction, 8-mask penalty scoring) with custom colors, quiet-zone padding, corner radius, and centered `IconImage` / `IconKind` / `IconText` / `RenderIcon` badges.
+
+```csharp
+var qr = new NaiveQrCode("https://www.naiveui.com/", size: 140.0, NaiveQrCodeErrorCorrectionLevel.H)
+    .SetPadding(12.0)
+    .SetColors(Color.FromHex("#18A058"), Color.FromHex("#FFFFFF"))
+    .SetIcon(NaiveIconKind.Star, iconSize: 36.0);
 ```
