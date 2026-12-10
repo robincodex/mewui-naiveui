@@ -278,6 +278,9 @@ public class NaiveFormItem : UserControl
             case NaiveSelect naiveSelect:
                 naiveSelect.Status = targetStatus;
                 break;
+            case NaiveSlider naiveSlider:
+                naiveSlider.Status = targetStatus;
+                break;
         }
     }
 

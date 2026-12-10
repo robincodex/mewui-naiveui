@@ -125,6 +125,42 @@ var customColors = new NaiveSwitch(true)
 basic.CheckedChanged += isOn => { /* react to toggle */ };
 ```
 
+### `NaiveSlider`
+
+NaiveUI slider input matching `<n-slider>` with single-thumb and dual-thumb range selection (`IsRange`, smooth handle crossing), decimal `Step` precision, `Marks` with active/inactive dots and clickable labels, `StepToMarks` (`step="mark"`), horizontal/vertical (`Vertical()`) and `Reverse()` orientations, scroll-aware floating value tooltips (`TooltipEnabled`, tri-state `ShowTooltip`, `TooltipPlacement`, `FormatTooltip`), keyboard navigation (Arrow keys, `PageUp`/`PageDown`, `Home`/`End`), `ThumbIcon` and custom `RenderThumb` (`#thumb` slot), `DragStarted`/`DragEnded` lifecycle events, and `NaiveFormItem` validation status integration.
+
+```csharp
+var basic = new NaiveSlider(30.0).SetStep(1.0);
+basic.ValueChanged += v => { /* react to live value */ };
+basic.DragEnded += () => { /* commit on pointer release */ };
+
+// Dual-thumb range slider with smooth handle crossing
+var range = new NaiveSlider((20.0, 70.0)).SetStep(5.0);
+range.RangeValueChanged += (start, end) => { /* handle [start, end] */ };
+
+// Marks & snap-to-marks (step="mark") + custom tooltip formatting
+var marks = new Dictionary<double, string>
+{
+    [0] = "0°C",
+    [20] = "20°C",
+    [37] = "37°C",
+    [100] = "100°C",
+};
+var marked = new NaiveSlider(37.0)
+    .SetMarks(marks)
+    .SnapToMarks()
+    .SetFormatTooltip(v => $"{v:0}°C")
+    .AlwaysShowTooltip(true);
+
+// Vertical, reversed, and custom thumb icon / canvas renderer
+var vertical = new NaiveSlider(60.0).Vertical().Reverse();
+vertical.Height = 180.0;
+
+var customThumb = new NaiveSlider(55.0)
+    .SetThumbIcon(NaiveIconKind.Star)
+    .SetStatus(NaiveStatus.Info);
+```
+
 ### `NaiveForm` & `NaiveFormItem`
 
 Validates child fields, displays required red `*` indicators and inline error messages, and automatically applies `.NaiveStatus(NaiveStatus.Error)` to hosted `TextBox`, `PasswordBox`, `NumericUpDown`, `ComboBox`, and `MultiLineTextBox` controls.

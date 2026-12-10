@@ -569,3 +569,29 @@ public enum NaiveTimePickerActions
     /// </summary>
     Confirm = 1 << 2,
 }
+
+/// <summary>
+/// Defines preferred tooltip placement sides relative to a <c>NaiveSlider</c> handle.
+/// </summary>
+public enum NaiveSliderTooltipPlacement
+{
+    /// <summary>
+    /// Places the value tooltip above the handle (default for horizontal sliders).
+    /// </summary>
+    Top,
+
+    /// <summary>
+    /// Places the value tooltip below the handle.
+    /// </summary>
+    Bottom,
+
+    /// <summary>
+    /// Places the value tooltip to the left of the handle.
+    /// </summary>
+    Left,
+
+    /// <summary>
+    /// Places the value tooltip to the right of the handle (default for vertical sliders).
+    /// </summary>
+    Right,
+}

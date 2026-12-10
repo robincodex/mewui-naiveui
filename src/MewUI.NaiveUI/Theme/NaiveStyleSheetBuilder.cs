@@ -70,8 +70,9 @@ internal static class NaiveStyleSheetBuilder
         sheet.Define<RadioButton>(CreateSelectionControlStyle<RadioButton>());
         sheet.Define<ToggleSwitch>(CreateToggleSwitchStyle());
 
-        // Progress default styling.
+        // Progress and slider default styling.
         sheet.Define<ProgressBar>(CreateProgressBarStyle());
+        sheet.Define<Slider>(CreateSliderStyle());
     }
 
     /// <summary>
@@ -880,6 +881,21 @@ internal static class NaiveStyleSheetBuilder
             triggers: null,
             transitions: null
         );
+
+    /// <summary>
+    /// Creates the NaiveUI style for built-in <see cref="Slider"/> controls.
+    /// </summary>
+    /// <returns>
+    /// A derived <see cref="Style"/> targeting <see cref="Slider"/>.
+    /// </returns>
+    private static Style CreateSliderStyle() =>
+        Style.DeriveFromDefault<Slider>(setters: [Setter.Create(Control.BackgroundProperty, theme =>
+                {
+                    NaivePalette palette = NaiveTheme.ResolvePalette(theme);
+                    return palette.IsDark
+                        ? Color.FromArgb(51, 255, 255, 255)
+                        : Color.FromHex("#DBDBDF");
+                }), Setter.Create(TextElement.ForegroundProperty, theme => NaiveTheme.ResolvePalette(theme).Primary), Setter.Create(Slider.ThumbBrushProperty, _ => Color.FromHex("#FFFFFF")), Setter.Create(Slider.ThumbBorderBrushProperty, theme => NaiveTheme.ResolvePalette(theme).Primary)], triggers: [new StateTrigger { Match = VisualStateFlags.Hot, Setters = [Setter.Create(TextElement.ForegroundProperty, theme => NaiveTheme.ResolvePalette(theme).PrimaryHover), Setter.Create(Slider.ThumbBorderBrushProperty, theme => NaiveTheme.ResolvePalette(theme).PrimaryHover)] }], transitions: CreateColorTransitions());
 
     /// <summary>
     /// Creates smooth NaiveUI color transitions for background, border, and foreground changes.

@@ -549,6 +549,310 @@ internal static class GalleryPhase4Sections
         ];
 
     /// <summary>
+    /// Builds the interactive <see cref="NaiveSlider"/> showcase mirroring NaiveUI web <c>n-slider</c> demos.
+    /// </summary>
+    /// <param name="owner">
+    /// Host gallery window for toast feedback on drag events.
+    /// </param>
+    /// <returns>
+    /// Root section element.
+    /// </returns>
+    internal static Element BuildSliderShowcase(Window owner)
+    {
+        StackPanel page = CreatePageStack();
+        page.Add(new NaiveHeading("Slider (NaiveSlider)", 2).PrefixBar());
+
+        // 1. Basic single-thumb slider synchronized with NaiveInputNumber + disabled preview.
+        NaiveText basicReadout = new NaiveText("Value: 30").SetDepth(NaiveTypographyDepth.Depth3);
+        NaiveSlider basicSlider = new NaiveSlider(30.0).SetStep(1.0);
+        NaiveInputNumber syncedNumber = new NaiveInputNumber(30m)
+            .SetRange(0m, 100m)
+            .SetSize(NaiveSize.Small);
+        syncedNumber.Width = 110.0;
+
+        bool syncingBasic = false;
+        basicSlider.ValueChanged += v =>
+        {
+            basicReadout.Text = $"Value: {v:0.##}";
+            if (!syncingBasic)
+            {
+                syncingBasic = true;
+                syncedNumber.Value = (decimal)v;
+                syncingBasic = false;
+            }
+        };
+        syncedNumber.ValueChanged += v =>
+        {
+            if (!syncingBasic && v.HasValue)
+            {
+                syncingBasic = true;
+                basicSlider.Value = (double)v.Value;
+                syncingBasic = false;
+            }
+        };
+
+        StackPanel basicPair = new()
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 12.0,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        basicSlider.Width = 360.0;
+        basicPair.Add(basicSlider);
+        basicPair.Add(syncedNumber);
+
+        NaiveSlider disabledSlider = new NaiveSlider(42.0).Disabled();
+        disabledSlider.Width = 360.0;
+
+        StackPanel basicBody = new() { Orientation = Orientation.Vertical, Spacing = 12.0 };
+        basicBody.Add(basicPair);
+        basicBody.Add(basicReadout);
+        basicBody.Add(new NaiveText("Disabled:").SetDepth(NaiveTypographyDepth.Depth3));
+        basicBody.Add(disabledSlider);
+        page.Add(new NaiveCard("Basic & InputNumber Sync").Body(basicBody));
+
+        // 2. Dual-thumb range selection.
+        NaiveText rangeReadout = new NaiveText(
+            "Range: [20, 70]  |  Step 5 Range: [15, 85]"
+        ).SetDepth(NaiveTypographyDepth.Depth3);
+        NaiveSlider rangeSlider = new((20.0, 70.0));
+        rangeSlider.Width = 420.0;
+        NaiveSlider steppedRangeSlider = new NaiveSlider((15.0, 85.0)).SetStep(5.0);
+        steppedRangeSlider.Width = 420.0;
+
+        void UpdateRangeReadout() =>
+            rangeReadout.Text =
+                $"Range: [{rangeSlider.RangeStart:0.##}, {rangeSlider.RangeEnd:0.##}]  |  Step 5 Range: [{steppedRangeSlider.RangeStart:0.##}, {steppedRangeSlider.RangeEnd:0.##}]";
+
+        rangeSlider.RangeValueChanged += (_, _) => UpdateRangeReadout();
+        steppedRangeSlider.RangeValueChanged += (_, _) => UpdateRangeReadout();
+
+        StackPanel rangeBody = new() { Orientation = Orientation.Vertical, Spacing = 12.0 };
+        rangeBody.Add(rangeSlider);
+        rangeBody.Add(steppedRangeSlider);
+        rangeBody.Add(rangeReadout);
+        page.Add(new NaiveCard("Range Selection (Dual Thumbs & Smooth Crossing)").Body(rangeBody));
+
+        // 3. Marks, custom step, and step="mark" (StepToMarks).
+        Dictionary<double, string> tempMarks = new()
+        {
+            [0.0] = "0°C",
+            [20.0] = "20°C",
+            [37.0] = "37°C",
+            [100.0] = "100°C",
+        };
+        NaiveText marksReadout = new NaiveText("Step 10: 30°C  |  Snap to Marks: 37°C").SetDepth(
+            NaiveTypographyDepth.Depth3
+        );
+
+        NaiveSlider markedSlider = new NaiveSlider(30.0)
+            .SetStep(10.0)
+            .SetMarks(tempMarks)
+            .SetFormatTooltip(v => $"{v:0}°C");
+        markedSlider.Width = 440.0;
+
+        NaiveSlider markOnlySlider = new NaiveSlider(37.0)
+            .SetMarks(tempMarks)
+            .SnapToMarks()
+            .SetFormatTooltip(v => $"{v:0}°C");
+        markOnlySlider.Width = 440.0;
+
+        void UpdateMarksReadout() =>
+            marksReadout.Text =
+                $"Step 10: {markedSlider.Value:0}°C  |  Snap to Marks: {markOnlySlider.Value:0}°C";
+
+        markedSlider.ValueChanged += _ => UpdateMarksReadout();
+        markOnlySlider.ValueChanged += _ => UpdateMarksReadout();
+
+        StackPanel marksBody = new() { Orientation = Orientation.Vertical, Spacing = 14.0 };
+        marksBody.Add(
+            new NaiveText("Step = 10 with temperature marks:").SetDepth(NaiveTypographyDepth.Depth3)
+        );
+        marksBody.Add(markedSlider);
+        marksBody.Add(
+            new NaiveText("StepToMarks (step=\"mark\") — snaps strictly to marks:").SetDepth(
+                NaiveTypographyDepth.Depth3
+            )
+        );
+        marksBody.Add(markOnlySlider);
+        marksBody.Add(marksReadout);
+        page.Add(new NaiveCard("Marks & Discrete Stepping").Body(marksBody));
+
+        // 4. Custom tooltips, always-visible tooltips, placement, and disabled tooltips.
+        NaiveSlider formattedSlider = new NaiveSlider(65.0)
+            .SetFormatTooltip(v => $"{v:0}%")
+            .SetTooltipPlacement(NaiveSliderTooltipPlacement.Bottom);
+        formattedSlider.Width = 420.0;
+
+        NaiveSlider alwaysTipSlider = new NaiveSlider(50.0)
+            .AlwaysShowTooltip(true)
+            .SetFormatTooltip(v => $"{v:0}px");
+        alwaysTipSlider.Width = 420.0;
+        alwaysTipSlider.Margin = new Thickness(0, 28, 0, 0);
+
+        NaiveSlider noTipSlider = new NaiveSlider(40.0).Tooltip(false);
+        noTipSlider.Width = 420.0;
+
+        StackPanel tooltipBody = new() { Orientation = Orientation.Vertical, Spacing = 12.0 };
+        tooltipBody.Add(
+            new NaiveText("FormatTooltip (\"%\") + Bottom Placement (hover or drag):").SetDepth(
+                NaiveTypographyDepth.Depth3
+            )
+        );
+        tooltipBody.Add(formattedSlider);
+        tooltipBody.Add(
+            new NaiveText("AlwaysShowTooltip = true (scroll-aware overlay):").SetDepth(
+                NaiveTypographyDepth.Depth3
+            )
+        );
+        tooltipBody.Add(alwaysTipSlider);
+        tooltipBody.Add(
+            new NaiveText("TooltipEnabled = false:").SetDepth(NaiveTypographyDepth.Depth3)
+        );
+        tooltipBody.Add(noTipSlider);
+        page.Add(new NaiveCard("Tooltips (Format, Placement & Always Show)").Body(tooltipBody));
+
+        // 5. Reverse direction.
+        NaiveSlider reverseSingle = new NaiveSlider(35.0).Reverse();
+        reverseSingle.Width = 420.0;
+        NaiveSlider reverseRange = new NaiveSlider((20.0, 65.0)).Reverse();
+        reverseRange.Width = 420.0;
+
+        StackPanel reverseBody = new() { Orientation = Orientation.Vertical, Spacing = 12.0 };
+        reverseBody.Add(
+            new NaiveText("Reversed single & range (right-to-left):").SetDepth(
+                NaiveTypographyDepth.Depth3
+            )
+        );
+        reverseBody.Add(reverseSingle);
+        reverseBody.Add(reverseRange);
+        page.Add(new NaiveCard("Reverse Direction").Body(reverseBody));
+
+        // 6. Vertical sliders (single, range, marks, reversed).
+        Dictionary<double, string> verticalMarks = new()
+        {
+            [0.0] = "0%",
+            [50.0] = "50%",
+            [100.0] = "100%",
+        };
+
+        NaiveSlider vSingle = new NaiveSlider(45.0).Vertical();
+        vSingle.Height = 170.0;
+
+        NaiveSlider vRange = new NaiveSlider((20.0, 75.0)).Vertical();
+        vRange.Height = 170.0;
+
+        NaiveSlider vMarks = new NaiveSlider(60.0)
+            .Vertical()
+            .SetMarks(verticalMarks)
+            .SetFormatTooltip(v => $"{v:0}%");
+        vMarks.Height = 170.0;
+
+        NaiveSlider vReverse = new NaiveSlider(30.0).Vertical().Reverse();
+        vReverse.Height = 170.0;
+
+        StackPanel verticalRow = new()
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 44.0,
+            Padding = new Thickness(12, 8, 12, 8),
+        };
+        verticalRow.Add(WrapVerticalDemo("Single", vSingle));
+        verticalRow.Add(WrapVerticalDemo("Range", vRange));
+        verticalRow.Add(WrapVerticalDemo("Marks", vMarks));
+        verticalRow.Add(WrapVerticalDemo("Reverse", vReverse));
+        page.Add(new NaiveCard("Vertical Orientation").Body(verticalRow));
+
+        // 7. Custom thumb (#thumb), semantic statuses, and DragStarted / DragEnded lifecycle.
+        NaiveSlider iconThumbSlider = new NaiveSlider(55.0).SetThumbIcon(NaiveIconKind.Star);
+        iconThumbSlider.HandleSize = 22.0;
+        iconThumbSlider.Width = 420.0;
+
+        NaiveSlider customThumbSlider = new NaiveSlider(72.0)
+            .SetStatus(NaiveStatus.Info)
+            .SetRenderThumb(
+                (ctx, rect, state) =>
+                {
+                    Color accent = state.Palette.Info;
+                    ctx.FillRoundedRectangle(rect, 6.0, 6.0, accent);
+                    double inner = rect.Width * 0.42;
+                    Rect dot = new(
+                        rect.X + (rect.Width - inner) * 0.5,
+                        rect.Y + (rect.Height - inner) * 0.5,
+                        inner,
+                        inner
+                    );
+                    ctx.FillEllipse(dot, Color.FromHex("#FFFFFF"));
+                }
+            );
+        customThumbSlider.HandleSize = 20.0;
+        customThumbSlider.Width = 420.0;
+
+        NaiveText dragStatus = new NaiveText("Drag lifecycle: idle (0 commits)").SetDepth(
+            NaiveTypographyDepth.Depth3
+        );
+        int dragCommits = 0;
+        NaiveSlider dragEventSlider = new NaiveSlider(40.0).SetStatus(NaiveStatus.Warning);
+        dragEventSlider.Width = 420.0;
+        dragEventSlider.DragStarted += () =>
+            dragStatus.Text = $"Drag lifecycle: dragging... ({dragCommits} commits)";
+        dragEventSlider.DragEnded += () =>
+        {
+            dragCommits++;
+            dragStatus.Text =
+                $"Drag lifecycle: committed {dragEventSlider.Value:0.##} ({dragCommits} commits)";
+            NaiveMessage.Info(owner, $"Slider committed value: {dragEventSlider.Value:0.##}");
+        };
+
+        StackPanel customBody = new() { Orientation = Orientation.Vertical, Spacing = 12.0 };
+        customBody.Add(
+            new NaiveText("ThumbIcon (NaiveIconKind.Star):").SetDepth(NaiveTypographyDepth.Depth3)
+        );
+        customBody.Add(iconThumbSlider);
+        customBody.Add(
+            new NaiveText("Custom RenderThumb (#thumb) + Info status:").SetDepth(
+                NaiveTypographyDepth.Depth3
+            )
+        );
+        customBody.Add(customThumbSlider);
+        customBody.Add(
+            new NaiveText("Warning status + DragStarted / DragEnded events:").SetDepth(
+                NaiveTypographyDepth.Depth3
+            )
+        );
+        customBody.Add(dragEventSlider);
+        customBody.Add(dragStatus);
+        page.Add(new NaiveCard("Custom Thumb, Semantic Status & Drag Events").Body(customBody));
+
+        return page;
+    }
+
+    /// <summary>
+    /// Pairs a vertical slider with a centered caption label underneath.
+    /// </summary>
+    /// <param name="caption">
+    /// Demo column label.
+    /// </param>
+    /// <param name="slider">
+    /// Vertical slider instance.
+    /// </param>
+    /// <returns>
+    /// Vertical stack containing the slider and its caption.
+    /// </returns>
+    private static StackPanel WrapVerticalDemo(string caption, NaiveSlider slider)
+    {
+        StackPanel column = new()
+        {
+            Orientation = Orientation.Vertical,
+            Spacing = 10.0,
+            HorizontalAlignment = HorizontalAlignment.Left,
+        };
+        column.Add(slider);
+        column.Add(new NaiveText(caption).SetDepth(NaiveTypographyDepth.Depth3));
+        return column;
+    }
+
+    /// <summary>
     /// Creates a standard vertical page stack container.
     /// </summary>
     /// <returns>
