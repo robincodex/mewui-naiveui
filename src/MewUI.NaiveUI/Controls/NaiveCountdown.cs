@@ -3,6 +3,7 @@ using System.Globalization;
 using Aprillz.MewUI;
 using Aprillz.MewUI.Animation;
 using Aprillz.MewUI.Controls;
+using Aprillz.MewUI.Rendering;
 
 namespace MewUI.NaiveUI.Controls;
 
@@ -35,7 +36,7 @@ public readonly record struct NaiveCountdownTimeProps(
 /// <summary>
 /// NaiveUI countdown display matching <c>n-countdown</c> with monotonic clock precision (<c>0..3</c> decimal places),
 /// pause/resume (<see cref="Active"/>), <see cref="Reset"/>, <see cref="Finished"/> callback, custom text formatting
-/// (<see cref="RenderText"/>), and custom visual element rendering (<see cref="Render"/>).
+/// (<see cref="RenderText"/>), and custom visual element rendering (<see cref="RenderContent"/>).
 /// </summary>
 /// <remarks>
 /// Mirrors <c>https://www.naiveui.com/zh-CN/components/countdown</c>: uses a VSync <see cref="AnimationClock"/>
@@ -45,7 +46,7 @@ public readonly record struct NaiveCountdownTimeProps(
 public class NaiveCountdown : UserControl
 {
     /// <summary>
-    /// Default text display element used when <see cref="Render"/> is not provided.
+    /// Default text display element used when <see cref="RenderContent"/> is not provided.
     /// </summary>
     private readonly TextBlock _textBlock;
 
@@ -85,9 +86,9 @@ public class NaiveCountdown : UserControl
     private Func<NaiveCountdownTimeProps, string>? _renderText;
 
     /// <summary>
-    /// Backing field for <see cref="Render"/>.
+    /// Backing field for <see cref="RenderContent"/>.
     /// </summary>
-    private Func<NaiveCountdownTimeProps, Element>? _render;
+    private Func<NaiveCountdownTimeProps, Element>? _renderContent;
 
     /// <summary>
     /// Monotonic <see cref="Stopwatch"/> timestamp marking the start of the active countdown segment.
@@ -113,6 +114,11 @@ public class NaiveCountdown : UserControl
     /// Tracks whether <see cref="Finished"/> has already fired for the current countdown cycle.
     /// </summary>
     private bool _hasFiredFinish;
+
+    /// <summary>
+    /// Tracks whether a deferred clock startup has already been queued on the UI dispatcher.
+    /// </summary>
+    private bool _clockStartQueued;
 
     /// <summary>
     /// Last rendered display string cached to avoid redundant UI updates when unchanged.
@@ -329,12 +335,12 @@ public class NaiveCountdown : UserControl
     /// <summary>
     /// Gets or sets an optional custom element renderer mirroring NaiveUI's <c>render</c> prop for rich visual layouts.
     /// </summary>
-    public Func<NaiveCountdownTimeProps, Element>? Render
+    public Func<NaiveCountdownTimeProps, Element>? RenderContent
     {
-        get => _render;
+        get => _renderContent;
         set
         {
-            _render = value;
+            _renderContent = value;
             if (value is null)
             {
                 Content = _textBlock;
@@ -410,7 +416,7 @@ public class NaiveCountdown : UserControl
     }
 
     /// <summary>
-    /// Configures <see cref="Render"/> fluently.
+    /// Configures <see cref="RenderContent"/> fluently.
     /// </summary>
     /// <param name="renderer">
     /// Visual element factory receiving decomposed countdown time components.
@@ -420,7 +426,7 @@ public class NaiveCountdown : UserControl
     /// </returns>
     public NaiveCountdown SetRender(Func<NaiveCountdownTimeProps, Element>? renderer)
     {
-        Render = renderer;
+        RenderContent = renderer;
         return this;
     }
 
@@ -549,6 +555,34 @@ public class NaiveCountdown : UserControl
     }
 
     /// <summary>
+    /// Ensures active countdown clocks start lazily on the first live frame when the control was attached before <see cref="Application.Run(Window)"/>.
+    /// </summary>
+    /// <param name="context">
+    /// Target graphics context.
+    /// </param>
+    protected override void OnRender(IGraphicsContext context)
+    {
+        base.OnRender(context);
+        if (
+            _active
+            && _isAttached
+            && _remaining > TimeSpan.Zero
+            && _vsyncClock is null
+            && _secondTimer is null
+            && !_clockStartQueued
+            && Application.IsRunning
+        )
+        {
+            _clockStartQueued = true;
+            Application.Current.Dispatcher?.BeginInvoke(() =>
+            {
+                _clockStartQueued = false;
+                SyncClockRunningState();
+            });
+        }
+    }
+
+    /// <summary>
     /// Synchronizes default text foreground color when the active Light/Dark theme changes.
     /// </summary>
     /// <param name="oldTheme">
@@ -613,6 +647,7 @@ public class NaiveCountdown : UserControl
     /// </summary>
     private void StopAllTimers()
     {
+        _clockStartQueued = false;
         if (_vsyncClock is not null)
         {
             _vsyncClock.Stop();
@@ -670,7 +705,7 @@ public class NaiveCountdown : UserControl
     }
 
     /// <summary>
-    /// Recomputes and updates the displayed text or custom <see cref="Render"/> element only when the rendered snapshot changes.
+    /// Recomputes and updates the displayed text or custom <see cref="RenderContent"/> element only when the rendered snapshot changes.
     /// </summary>
     /// <param name="force">
     /// Forces a refresh even when the formatted cache key matches.
@@ -692,9 +727,9 @@ public class NaiveCountdown : UserControl
 
         _lastRenderedKey = cacheKey;
 
-        if (_render is not null)
+        if (_renderContent is not null)
         {
-            Content = _render(props);
+            Content = _renderContent(props);
         }
         else
         {
