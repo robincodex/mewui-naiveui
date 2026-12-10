@@ -538,3 +538,17 @@ var empty = new NaiveEmpty("No matching results")
     .SetIcon(NaiveIconKind.Search)
     .SetExtra(new NaiveButton("Reload").Size(NaiveSize.Small).Secondary());
 ```
+
+### `NaiveCountdown`
+
+NaiveUI countdown display matching `<n-countdown>` with monotonic clock precision (`0..3`), VSync sub-second updates (`AnimationClock`), `Active` pause/resume, `Reset()`, `Finished` event, and custom `RenderText` / `Render` delegates.
+
+```csharp
+var countdown = new NaiveCountdown(TimeSpan.FromSeconds(60), active: true, precision: 2)
+{
+    TextFontSize = 20.0,
+    Status = NaiveStatus.Primary,
+};
+countdown.Finished += () => { /* countdown reached zero */ };
+countdown.Reset();
+```

@@ -296,6 +296,89 @@ internal static class GalleryPhase2Sections
         emptyBody.Add(customEmpty);
         page.Add(new NaiveCard("NaiveEmpty (n-empty)").Body(emptyBody));
 
+        // NaiveCountdown showcase (basic, sub-second precision, pause/resume, reset, and custom segmented render).
+        NaiveCountdown mainCountdown = new NaiveCountdown(
+            TimeSpan.FromMinutes(1) + TimeSpan.FromSeconds(30),
+            active: true,
+            precision: 0
+        )
+        {
+            TextFontSize = 22.0,
+            TextFontWeight = FontWeight.SemiBold,
+        };
+        mainCountdown.Finished += () => NaiveMessage.Success(owner, "Countdown finished!");
+
+        NaiveCountdown precisionCountdown = new NaiveCountdown(
+            TimeSpan.FromSeconds(15),
+            active: true,
+            precision: 2
+        )
+        {
+            TextFontSize = 18.0,
+            Status = NaiveStatus.Primary,
+        };
+
+        NaiveCountdown customCountdown = new NaiveCountdown(
+            new TimeSpan(2, 14, 36),
+            active: true,
+            precision: 0
+        ).SetRender(t =>
+        {
+            StackPanel seg = new()
+            {
+                Orientation = Orientation.Horizontal,
+                Spacing = 6.0,
+                VerticalAlignment = VerticalAlignment.Center,
+            };
+            seg.Add(new NaiveTag($"{t.Hours:00}h", NaiveStatus.Primary).Strong());
+            seg.Add(new NaiveText(":"));
+            seg.Add(new NaiveTag($"{t.Minutes:00}m", NaiveStatus.Info).Strong());
+            seg.Add(new NaiveText(":"));
+            seg.Add(new NaiveTag($"{t.Seconds:00}s", NaiveStatus.Success).Strong());
+            return seg;
+        });
+
+        NaiveSwitch activeToggle = new NaiveSwitch(true);
+        activeToggle.CheckedChanged += on =>
+        {
+            mainCountdown.Active = on;
+            precisionCountdown.Active = on;
+            customCountdown.Active = on;
+        };
+
+        NaiveButton resetCountdownBtn = new NaiveButton("Reset").Size(NaiveSize.Small).Secondary();
+        resetCountdownBtn.Click += () =>
+        {
+            mainCountdown.Reset();
+            precisionCountdown.Reset();
+            customCountdown.Reset();
+        };
+
+        StackPanel countdownControls = new()
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 12.0,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        countdownControls.Add(new NaiveText("Active:"));
+        countdownControls.Add(activeToggle);
+        countdownControls.Add(resetCountdownBtn);
+
+        WrapPanel countdownRow = new()
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 32.0,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        countdownRow.Add(mainCountdown);
+        countdownRow.Add(precisionCountdown);
+        countdownRow.Add(customCountdown);
+
+        StackPanel countdownBody = new() { Orientation = Orientation.Vertical, Spacing = 14.0 };
+        countdownBody.Add(countdownControls);
+        countdownBody.Add(countdownRow);
+        page.Add(new NaiveCard("NaiveCountdown (n-countdown)").Body(countdownBody));
+
         return page;
     }
 
