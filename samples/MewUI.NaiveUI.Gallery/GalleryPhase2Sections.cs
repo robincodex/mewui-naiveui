@@ -254,6 +254,52 @@ internal static class GalleryPhase2Sections
     }
 
     /// <summary>
+    /// Builds the Empty, Countdown, and QR Code Data Display showcase section.
+    /// </summary>
+    /// <param name="owner">
+    /// Host gallery window for toast notifications.
+    /// </param>
+    /// <returns>
+    /// Root section element.
+    /// </returns>
+    internal static Element BuildDataWidgetsShowcase(Window owner)
+    {
+        StackPanel page = CreatePageStack();
+        page.Add(new NaiveHeading("Empty, Countdown & QR Code", 2).PrefixBar());
+
+        // NaiveEmpty showcase (sizes, custom icon, description, and extra button slot).
+        WrapPanel emptySizesRow = new()
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 36.0,
+            Padding = new Thickness(8, 12, 8, 12),
+        };
+        emptySizesRow.Add(new NaiveEmpty("Small Empty").SetSize(NaiveEmptySize.Small));
+        emptySizesRow.Add(new NaiveEmpty("Medium Empty").SetSize(NaiveEmptySize.Medium));
+        emptySizesRow.Add(new NaiveEmpty("Large Empty").SetSize(NaiveEmptySize.Large));
+        emptySizesRow.Add(new NaiveEmpty("Huge Empty").SetSize(NaiveEmptySize.Huge));
+
+        NaiveButton findBtn = new NaiveButton("Explore Something New")
+            .Size(NaiveSize.Small)
+            .Type(NaiveButtonType.Primary)
+            .Secondary();
+        findBtn.Click += () => NaiveMessage.Info(owner, "Triggered NaiveEmpty extra action!");
+
+        NaiveEmpty customEmpty = new NaiveEmpty("No matching search results found")
+            .SetSize(NaiveEmptySize.Large)
+            .SetIcon(NaiveIconKind.Search)
+            .SetExtra(findBtn);
+
+        StackPanel emptyBody = new() { Orientation = Orientation.Vertical, Spacing = 18.0 };
+        emptyBody.Add(emptySizesRow);
+        emptyBody.Add(new NaiveDivider("Custom Icon & Extra Slot"));
+        emptyBody.Add(customEmpty);
+        page.Add(new NaiveCard("NaiveEmpty (n-empty)").Body(emptyBody));
+
+        return page;
+    }
+
+    /// <summary>
     /// Builds the interactive Data Table and Tree showcase section.
     /// </summary>
     /// <param name="owner">

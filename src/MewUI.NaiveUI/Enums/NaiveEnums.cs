@@ -674,3 +674,55 @@ public enum NaiveTreeSelectNodeClickAction
     /// </summary>
     None,
 }
+
+/// <summary>
+/// Defines size tiers for <c>NaiveEmpty</c>, matching NaiveUI's <c>n-empty</c> icon and typography scale.
+/// </summary>
+public enum NaiveEmptySize
+{
+    /// <summary>
+    /// Compact empty state (34px icon, 14px description).
+    /// </summary>
+    Small,
+
+    /// <summary>
+    /// Default medium empty state (40px icon, 14px description).
+    /// </summary>
+    Medium,
+
+    /// <summary>
+    /// Spacious large empty state (46px icon, 15px description).
+    /// </summary>
+    Large,
+
+    /// <summary>
+    /// Prominent huge empty state (52px icon, 16px description).
+    /// </summary>
+    Huge,
+}
+
+/// <summary>
+/// Defines ISO/IEC 18004 error correction levels supported by <c>NaiveQrCode</c>.
+/// </summary>
+public enum NaiveQrCodeErrorCorrectionLevel
+{
+    /// <summary>
+    /// Low error correction (~7% codeword recovery).
+    /// </summary>
+    L,
+
+    /// <summary>
+    /// Medium error correction (~15% codeword recovery, default).
+    /// </summary>
+    M,
+
+    /// <summary>
+    /// Quartile error correction (~25% codeword recovery).
+    /// </summary>
+    Q,
+
+    /// <summary>
+    /// High error correction (~30% codeword recovery, recommended when displaying a center icon).
+    /// </summary>
+    H,
+}

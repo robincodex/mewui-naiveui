@@ -61,6 +61,7 @@ internal static class Program
             ["feedback"] = () => GallerySections.BuildFeedbackAndOverlays(window),
             ["navigation"] = () => GalleryPhase2Sections.BuildNavigation(window),
             ["data-display"] = GalleryPhase2Sections.BuildDataDisplay,
+            ["data-widgets"] = () => GalleryPhase2Sections.BuildDataWidgetsShowcase(window),
             ["data-table"] = () => GalleryPhase2Sections.BuildDataTableAndTree(window),
             ["result"] = () => GalleryPhase2Sections.BuildResultShowcase(window),
             ["overlays"] = () => GalleryPhase3Sections.BuildOverlaysAndPopups(window),
@@ -135,6 +136,7 @@ internal static class Program
                         new NaiveMenuOption("navigation", "Navigation"),
                         new NaiveMenuOption("page-header", "PageHeader & BackTop"),
                         new NaiveMenuOption("data-display", "Data Display"),
+                        new NaiveMenuOption("data-widgets", "Empty, Countdown & QR"),
                         new NaiveMenuOption("data-table", "Data Table & Tree"),
                     ]
                 ),

@@ -527,3 +527,14 @@ var timeline = new NaiveTimeline()
     .AddItem("Verified", "All tests passed", "10:15", NaiveStatus.Success)
     .AddItem("Warning", "Memory spike observed", "11:00", NaiveStatus.Warning);
 ```
+
+### `NaiveEmpty`
+
+NaiveUI empty state placeholder matching `<n-empty>` with four size tiers (`Small`, `Medium`, `Large`, `Huge`), a pure-vector minimalist empty-tray glyph, `ShowIcon`/`ShowDescription` toggles, built-in `NaiveIconKind` override, and `#icon`, `#description`, and `#extra` slots.
+
+```csharp
+var empty = new NaiveEmpty("No matching results")
+    .SetSize(NaiveEmptySize.Large)
+    .SetIcon(NaiveIconKind.Search)
+    .SetExtra(new NaiveButton("Reload").Size(NaiveSize.Small).Secondary());
+```
