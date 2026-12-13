@@ -237,6 +237,11 @@ public class NaivePopover : UserControl
     private NaiveAnchoredOverlayBackdrop? _activeOverlay;
 
     /// <summary>
+    /// Active popover surface wrapping <see cref="PopoverContent"/> so reusable content can be detached cleanly on close.
+    /// </summary>
+    private NaivePopoverSurface? _activeSurface;
+
+    /// <summary>
     /// Window currently hosting <see cref="_activeOverlay"/>.
     /// </summary>
     private Window? _hostWindow;
@@ -414,6 +419,7 @@ public class NaivePopover : UserControl
         };
 
         bool captureClicks = _trigger == NaivePopoverTrigger.Click;
+        _activeSurface = surface;
         _activeOverlay = new NaiveAnchoredOverlayBackdrop(surface, Close, captureClicks);
         _hostWindow = window;
         window.OverlayLayer.Add(_activeOverlay);
@@ -421,7 +427,7 @@ public class NaivePopover : UserControl
     }
 
     /// <summary>
-    /// Closes the popover if currently open.
+    /// Closes the popover if currently open and detaches any reusable custom <see cref="PopoverContent"/>.
     /// </summary>
     public void Close()
     {
@@ -430,10 +436,44 @@ public class NaivePopover : UserControl
             return;
         }
 
+        // Detach custom PopoverContent so reopening never encounters a stale parent reference.
+        if (_activeSurface is not null)
+        {
+            _activeSurface.Content = null;
+            _activeSurface = null;
+        }
+
         _hostWindow?.OverlayLayer.Remove(_activeOverlay);
         _activeOverlay = null;
         _hostWindow = null;
         OpenChanged?.Invoke(false);
+    }
+
+    /// <summary>
+    /// Closes any active overlay when this popover trigger is detached from its visual tree.
+    /// </summary>
+    /// <param name="oldRoot">
+    /// Previous visual root.
+    /// </param>
+    /// <param name="newRoot">
+    /// New visual root, or <c>null</c> when detached.
+    /// </param>
+    protected override void OnVisualRootChanged(Element? oldRoot, Element? newRoot)
+    {
+        base.OnVisualRootChanged(oldRoot, newRoot);
+        if (newRoot is null)
+        {
+            Close();
+        }
+    }
+
+    /// <summary>
+    /// Ensures any active popover overlay is removed on disposal.
+    /// </summary>
+    protected override void OnDispose()
+    {
+        Close();
+        base.OnDispose();
     }
 
     /// <summary>

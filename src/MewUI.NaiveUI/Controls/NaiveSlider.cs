@@ -3163,8 +3163,9 @@ public class NaiveSlider : Control
             double bubbleW = Math.Max(28.0, Math.Ceiling(textW) + PaddingX * 2.0);
             double bubbleH = Math.Ceiling(TooltipFontSize * 1.35) + PaddingY * 2.0;
 
-            double winW = _window.Bounds.Width > 0.0 ? _window.Bounds.Width : Bounds.Width;
-            double winH = _window.Bounds.Height > 0.0 ? _window.Bounds.Height : Bounds.Height;
+            double winW = _window.ClientSize.Width > 0.0 ? _window.ClientSize.Width : Bounds.Width;
+            double winH =
+                _window.ClientSize.Height > 0.0 ? _window.ClientSize.Height : Bounds.Height;
             double handleHalf = _owner.HandleSize * 0.5;
             double offset = handleHalf + HandleGap + ArrowHeight;
 
@@ -3289,7 +3290,8 @@ public class NaiveSlider : Control
                 if (overlap > 0.0)
                 {
                     double shift = overlap * 0.5;
-                    double winW = _window.Bounds.Width > 0.0 ? _window.Bounds.Width : Bounds.Width;
+                    double winW =
+                        _window.ClientSize.Width > 0.0 ? _window.ClientSize.Width : Bounds.Width;
                     double newLeftX = Math.Max(4.0, left.BubbleRect.X - shift);
                     double newRightX = Math.Min(
                         Math.Max(4.0, winW - right.BubbleRect.Width - 4.0),
@@ -3333,7 +3335,7 @@ public class NaiveSlider : Control
                 {
                     double shift = overlap * 0.5;
                     double winH =
-                        _window.Bounds.Height > 0.0 ? _window.Bounds.Height : Bounds.Height;
+                        _window.ClientSize.Height > 0.0 ? _window.ClientSize.Height : Bounds.Height;
                     double newTopY = Math.Max(4.0, top.BubbleRect.Y - shift);
                     double newBottomY = Math.Min(
                         Math.Max(4.0, winH - bottom.BubbleRect.Height - 4.0),

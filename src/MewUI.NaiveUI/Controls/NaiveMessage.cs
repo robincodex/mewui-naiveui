@@ -467,6 +467,25 @@ public sealed class NaiveMessageService : IOverlayService
     }
 
     /// <summary>
+    /// Immediately stops all timers and detaches all toast elements without running leave animations (used when the host window closes).
+    /// </summary>
+    internal void ClearAllImmediate()
+    {
+        foreach (KeyValuePair<NaiveMessageToast, DispatcherTimer?> pair in _activeTimers.ToList())
+        {
+            pair.Value?.Stop();
+            pair.Value?.Dispose();
+            _container.Remove(pair.Key);
+        }
+
+        _activeTimers.Clear();
+        if (_overlayLayer.Contains(_container))
+        {
+            _overlayLayer.Remove(_container);
+        }
+    }
+
+    /// <summary>
     /// Removes a single toast from the overlay stack and stops/disposes its timer.
     /// </summary>
     /// <param name="toast">
@@ -474,11 +493,14 @@ public sealed class NaiveMessageService : IOverlayService
     /// </param>
     private void RemoveToast(NaiveMessageToast toast)
     {
-        if (_activeTimers.Remove(toast, out DispatcherTimer? timer))
+        // Guard against re-entrant or duplicate dismissal (e.g. close click racing with auto-dismiss timer).
+        if (!_activeTimers.Remove(toast, out DispatcherTimer? timer))
         {
-            timer?.Stop();
-            timer?.Dispose();
+            return;
         }
+
+        timer?.Stop();
+        timer?.Dispose();
 
         void Detach()
         {
@@ -523,7 +545,12 @@ public static class NaiveMessage
     public static NaiveMessageService GetService(Window window)
     {
         ArgumentNullException.ThrowIfNull(window);
-        return window.OverlayLayer.GetOrCreateService(layer => new NaiveMessageService(layer));
+        return window.OverlayLayer.GetOrCreateService(layer =>
+        {
+            NaiveMessageService service = new(layer);
+            window.Closed += service.ClearAllImmediate;
+            return service;
+        });
     }
 
     /// <summary>

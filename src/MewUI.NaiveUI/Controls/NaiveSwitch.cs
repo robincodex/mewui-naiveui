@@ -581,6 +581,10 @@ public class NaiveSwitch : Control
     /// </param>
     protected override void OnMouseUp(MouseEventArgs e)
     {
+        // Sample pointer coordinates before base.OnMouseUp in case an upstream handler detaches this control.
+        bool hasPos = _isAttached;
+        Point pos = hasPos ? e.GetPosition(this) : default;
+
         base.OnMouseUp(e);
         if (!_isPointerPressed || e.Button != MouseButton.Left)
         {
@@ -590,7 +594,11 @@ public class NaiveSwitch : Control
         _isPointerPressed = false;
         StartPressAnimation(0.0);
 
-        Point pos = e.GetPosition(this);
+        if (!_isAttached || !hasPos)
+        {
+            return;
+        }
+
         bool inside = pos.X >= 0 && pos.Y >= 0 && pos.X <= Bounds.Width && pos.Y <= Bounds.Height;
         if (inside && IsEffectivelyEnabled && !IsLoading)
         {

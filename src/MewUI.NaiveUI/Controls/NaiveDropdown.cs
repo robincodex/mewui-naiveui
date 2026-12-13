@@ -117,14 +117,24 @@ internal sealed class NaiveDropdownMenuList : Control
             }
 
             totalHeight += ItemHeight;
-            Size textSize = MeasureEngineText(
-                opt.Label.AsSpan(),
-                double.PositiveInfinity,
-                TextWrapping.NoWrap,
-                transient: true
-            );
+            double textWidth;
+            try
+            {
+                Size textSize = MeasureEngineText(
+                    opt.Label.AsSpan(),
+                    double.PositiveInfinity,
+                    TextWrapping.NoWrap,
+                    transient: true
+                );
+                textWidth = Math.Ceiling(textSize.Width);
+            }
+            catch (InvalidOperationException)
+            {
+                textWidth = opt.Label.Length * 8.5;
+            }
+
             double iconExtra = opt.Icon != NaiveIconKind.None ? 22.0 : 0.0;
-            maxWidth = Math.Max(maxWidth, Math.Ceiling(textSize.Width) + iconExtra + 28.0);
+            maxWidth = Math.Max(maxWidth, textWidth + iconExtra + 28.0);
         }
 
         return new Size(maxWidth, Math.Max(ItemHeight, totalHeight));
@@ -471,6 +481,33 @@ public class NaiveDropdown : UserControl
         {
             Open();
         }
+    }
+
+    /// <summary>
+    /// Closes any open dropdown overlay when this trigger is detached from its visual tree.
+    /// </summary>
+    /// <param name="oldRoot">
+    /// Previous visual root.
+    /// </param>
+    /// <param name="newRoot">
+    /// New visual root, or <c>null</c> when detached.
+    /// </param>
+    protected override void OnVisualRootChanged(Element? oldRoot, Element? newRoot)
+    {
+        base.OnVisualRootChanged(oldRoot, newRoot);
+        if (newRoot is null)
+        {
+            Close();
+        }
+    }
+
+    /// <summary>
+    /// Ensures any open dropdown overlay is removed on disposal.
+    /// </summary>
+    protected override void OnDispose()
+    {
+        Close();
+        base.OnDispose();
     }
 
     /// <summary>

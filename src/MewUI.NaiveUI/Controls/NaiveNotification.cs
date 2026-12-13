@@ -516,6 +516,31 @@ public sealed class NaiveNotificationService : IOverlayService
     }
 
     /// <summary>
+    /// Immediately stops all timers and detaches all corner notification stacks without running leave animations (used when the host window closes).
+    /// </summary>
+    internal void ClearAllImmediate()
+    {
+        foreach (var pair in _active.ToList())
+        {
+            pair.Value.Timer?.Stop();
+            pair.Value.Timer?.Dispose();
+            if (_stacks.TryGetValue(pair.Value.Placement, out StackPanel? stack))
+            {
+                stack.Remove(pair.Key);
+            }
+        }
+
+        _active.Clear();
+        foreach (StackPanel stack in _stacks.Values)
+        {
+            if (_overlayLayer.Contains(stack))
+            {
+                _overlayLayer.Remove(stack);
+            }
+        }
+    }
+
+    /// <summary>
     /// Gets or creates the aligned stack container for a corner placement.
     /// </summary>
     /// <param name="placement">
@@ -613,7 +638,12 @@ public static class NaiveNotification
     public static NaiveNotificationService GetService(Window window)
     {
         ArgumentNullException.ThrowIfNull(window);
-        return window.OverlayLayer.GetOrCreateService(layer => new NaiveNotificationService(layer));
+        return window.OverlayLayer.GetOrCreateService(layer =>
+        {
+            NaiveNotificationService service = new(layer);
+            window.Closed += service.ClearAllImmediate;
+            return service;
+        });
     }
 
     /// <summary>
