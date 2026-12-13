@@ -6,6 +6,8 @@ All controls live in `MewUI.NaiveUI.Controls`. Overlay components mount into `Wi
 
 ### `NaiveAlert`
 
+Supports semantic statuses, smooth VSync dismiss fade/collapse (`AnimateClose`), `BeforeClose` cancel guards, `AfterLeave`, `Restore()`, `Bordered(bool)`, and custom `#header` / `#icon` / body slots.
+
 ```csharp
 var alert = new NaiveAlert(
     title: "Update Available",
@@ -13,9 +15,24 @@ var alert = new NaiveAlert(
     status: NaiveStatus.Info // Default, Info, Success, Warning, Error
 )
     .WithIcon(true)
+    .Bordered(true)
     .Closable();
 
-alert.Closed += () => { /* alert auto-hides itself before invoking Closed */ };
+alert.BeforeClose = () => true; // return false to abort close
+alert.Closed += () => { /* dismissal triggered */ };
+alert.AfterLeave += () => { /* fade/collapse animation finished */ };
+alert.Restore(); // re-show after closing
+```
+
+### `NaiveSkeleton`
+
+VSync breathing placeholder skeletons matching `<n-skeleton>` for multi-line text (auto-shortening the trailing line to 60%), circles, pills (`Round`), sharp rectangles (`Sharp`), repeated rows, and static/custom color overrides.
+
+```csharp
+var textLines = new NaiveSkeleton().SetText().SetRepeat(3);
+var avatarSk  = new NaiveSkeleton().SetCircle().SetSize(48.0);
+var pillSk    = new NaiveSkeleton().SetRound().SetSize(140.0, 34.0);
+var staticSk  = new NaiveSkeleton().SetSharp().SetAnimated(false).SetSize(200.0, 24.0);
 ```
 
 ### `NaiveSpin`
@@ -43,20 +60,24 @@ containerSpin.Show = false;
 
 ### `NaiveProgress`
 
-Supports horizontal linear bars (`Outside`, `Inside`, or `None` indicator) and circular rings (`NaiveProgressType.Circle`).
+Supports horizontal linear bars (`Outside`, `Inside`, or `None` indicator, plus VSync `Processing` shimmer), circular rings (`Circle`), open-bottom dashboard gauges (`Dashboard` with `GapDegree`/`GapOffsetDegree`), concentric `MultipleCircle` rings, custom colors/radii, `Unit`, and `FormatIndicator`.
 
 ```csharp
-// Linear bar with outside indicator (shows semantic icon for Success/Warning/Error)
-var line = new NaiveProgress(64.0, NaiveStatus.Default)
-    .SetIndicatorPlacement(NaiveProgressIndicatorPlacement.Outside);
+// Linear bar with animated processing shimmer
+var processing = new NaiveProgress(64.0, NaiveStatus.Info)
+    .SetIndicatorPlacement(NaiveProgressIndicatorPlacement.Inside)
+    .SetProcessing(true);
 
-// Linear bar with inside percentage label
-var inside = new NaiveProgress(80.0, NaiveStatus.Success)
-    .SetIndicatorPlacement(NaiveProgressIndicatorPlacement.Inside);
+// Open-bottom dashboard gauge
+var dashboard = new NaiveProgress(75.0, NaiveStatus.Primary)
+    .SetType(NaiveProgressType.Dashboard)
+    .SetGap(gapDegree: 75.0);
 
-// Circular ring (120px default diameter)
-var circle = new NaiveProgress(72.0, NaiveStatus.Warning)
-    .SetType(NaiveProgressType.Circle);
+// Concentric multiple-circle rings
+var multi = new NaiveProgress()
+    .SetMultipleCircles([85.0, 65.0, 45.0])
+    .SetCircleMetrics(140.0, 7.0)
+    .SetFormatIndicator(_ => "3 Rings");
 ```
 
 ### `NaiveResult`
@@ -183,16 +204,16 @@ var tooltip = new NaivePopover(
     trigger: NaivePopoverTrigger.Hover
 ).TooltipStyle();
 
-// Inline confirmation bubble
+// Inline confirmation bubble with exact post-layout placement and custom slots
 var popconfirm = new NaivePopconfirm(
     target: new NaiveButton("Delete").Type(NaiveButtonType.Error).Secondary(),
     message: "Permanently delete this item?"
 )
-{
-    Status = NaiveStatus.Error,
-    PositiveText = "Delete",
-    NegativeText = "Cancel",
-};
+    .SetStatus(NaiveStatus.Error)
+    .SetPlacement(NaivePopconfirmPlacement.Top) // Top, Bottom, Left, Right (auto-flips)
+    .SetPositiveText("Delete")
+    .SetNegativeText("Cancel"); // set null to hide button
+popconfirm.BeforeConfirm = () => true;
 popconfirm.Confirmed += () => { /* execute delete */ };
 popconfirm.Cancelled += () => { /* cancelled */ };
 ```

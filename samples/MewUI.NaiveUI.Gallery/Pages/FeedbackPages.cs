@@ -6,23 +6,27 @@ namespace MewUI.NaiveUI.Gallery.Pages;
 
 /// <summary>
 /// Builds individual Gallery showcase pages for Feedback &amp; Overlay components
-/// (Alert, Drawer, Message, Modal, Notification, Popconfirm, Popover, Progress, Result, and Spin).
+/// (Alert, Drawer, Message, Modal, Notification, Popconfirm, Popover, Progress, Result, Skeleton, and Spin).
 /// </summary>
 internal static class FeedbackPages
 {
     /// <summary>
     /// Builds the dedicated <see cref="NaiveAlert"/> showcase page.
     /// </summary>
+    /// <param name="owner">
+    /// Host gallery window for feedback toasts.
+    /// </param>
     /// <returns>
     /// Root section element.
     /// </returns>
-    internal static Element BuildAlert()
+    internal static Element BuildAlert(Window owner)
     {
         StackPanel page = GalleryHelpers.CreatePage(
             "Alert (NaiveAlert)",
-            "Inline feedback banners calibrated for Light and Dark modes across semantic statuses and closable options."
+            "Inline feedback banners supporting semantic types, smooth VSync dismiss transitions, BeforeClose guards, borderless style, and #header / #icon slots."
         );
 
+        // 1. Semantic alerts
         StackPanel alertStack = GalleryHelpers.CreateVerticalStack(10.0);
         alertStack.Add(
             new NaiveAlert(
@@ -43,7 +47,7 @@ internal static class FeedbackPages
                 "Success Alert",
                 "Your changes have been synchronized.",
                 NaiveStatus.Success
-            ).Closable()
+            )
         );
         alertStack.Add(
             new NaiveAlert(
@@ -57,9 +61,115 @@ internal static class FeedbackPages
                 "Error Alert",
                 "Connection timed out. Please retry shortly.",
                 NaiveStatus.Error
-            ).Closable()
+            )
         );
-        page.Add(new NaiveCard("Semantic & Closable Alerts").Body(alertStack));
+        page.Add(new NaiveCard("Semantic Types").Body(alertStack));
+
+        // 2. Closable with VSync dismiss animation, Restore, and BeforeClose guard
+        NaiveAlert animAlert = new NaiveAlert(
+            "Animated Closable Alert",
+            "Clicking the close button smoothly fades and collapses this banner via MewUI's VSync AnimationClock.",
+            NaiveStatus.Success
+        ).Closable();
+        animAlert.AfterLeave += () =>
+            NaiveMessage.Info(owner, "NaiveAlert finished AfterLeave animation.");
+
+        bool allowClose = false;
+        NaiveAlert guardedAlert = new NaiveAlert(
+            "Guarded Alert (BeforeClose)",
+            "Dismissal is blocked until the checkbox below allows closing.",
+            NaiveStatus.Warning
+        ).Closable();
+        guardedAlert.BeforeClose = () =>
+        {
+            if (!allowClose)
+            {
+                NaiveMessage.Warning(owner, "BeforeClose returned false — close cancelled!");
+                return false;
+            }
+
+            return true;
+        };
+
+        CheckBox allowCheck = new()
+        {
+            Content = new TextBlock { Text = "Allow closing guarded alert" },
+            IsChecked = false,
+        };
+        allowCheck.CheckedChanged += checkedVal => allowClose = checkedVal == true;
+
+        NaiveButton restoreBtn = new NaiveButton("Restore Alerts")
+            .Type(NaiveButtonType.Primary)
+            .Secondary()
+            .Size(NaiveSize.Small);
+        restoreBtn.Click += () =>
+        {
+            animAlert.Restore();
+            guardedAlert.Restore();
+        };
+
+        WrapPanel closeControls = GalleryHelpers.CreateWrapRow(14.0);
+        closeControls.Add(restoreBtn);
+        closeControls.Add(allowCheck);
+
+        StackPanel closableStack = GalleryHelpers.CreateVerticalStack(10.0);
+        closableStack.Add(closeControls);
+        closableStack.Add(animAlert);
+        closableStack.Add(guardedAlert);
+        page.Add(
+            new NaiveCard("Closable Animation, AfterLeave & BeforeClose Guard").Body(closableStack)
+        );
+
+        // 3. Borderless, No-Icon, Single-Line, and Custom #header / #icon Slots
+        StackPanel customStack = GalleryHelpers.CreateVerticalStack(10.0);
+        customStack.Add(
+            new NaiveAlert(
+                "Borderless Info Alert",
+                "Bordered(false) removes the outer outline while preserving subtle semantic tint.",
+                NaiveStatus.Info
+            ).Bordered(false)
+        );
+        customStack.Add(
+            new NaiveAlert(
+                string.Empty,
+                "Single-line alert without a title automatically vertically centers its leading icon.",
+                NaiveStatus.Success
+            )
+        );
+        customStack.Add(
+            new NaiveAlert(
+                "No-Icon Banner",
+                "ShowIcon = false hides the leading icon completely for compact notices.",
+                NaiveStatus.Warning
+            )
+            {
+                ShowIcon = false,
+            }
+        );
+
+        StackPanel customHeader = new()
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 8.0,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        customHeader.Add(new NaiveText("Custom #header Slot").Strong());
+        customHeader.Add(new NaiveTag("v2.0", NaiveStatus.Info).SetSize(NaiveSize.Small).Round());
+
+        customStack.Add(
+            new NaiveAlert()
+                .SetStatus(NaiveStatus.Info)
+                .SetIcon(new NaiveIcon(NaiveIconKind.Star, 20.0).SetColor(Color.FromHex("#722ED1")))
+                .SetHeader(customHeader)
+                .SetContent(
+                    new NaiveText(
+                        "Both the leading #icon slot and #header slot accept arbitrary MewUI controls."
+                    )
+                )
+        );
+        page.Add(
+            new NaiveCard("Borderless, Single-Line, No Icon & Custom Slots").Body(customStack)
+        );
 
         return page;
     }
@@ -337,38 +447,110 @@ internal static class FeedbackPages
     {
         StackPanel page = GalleryHelpers.CreatePage(
             "Popconfirm (NaivePopconfirm)",
-            "Compact anchored confirmation popover for quick inline verification without opening a full modal."
+            "Anchored inline confirmation bubble with exact post-layout placement, semantic icons, custom #icon/#action slots, nullable buttons, and BeforeConfirm guards."
         );
 
-        NaivePopconfirm deleteConfirm = new(
+        // 1. Basic semantic triggers
+        NaivePopconfirm deleteConfirm = new NaivePopconfirm(
             new NaiveButton("Delete Record").Type(NaiveButtonType.Error).Secondary(),
             "Are you sure you want to permanently delete this item?"
         )
-        {
-            Status = NaiveStatus.Error,
-            PositiveText = "Delete",
-            NegativeText = "Keep",
-        };
+            .SetStatus(NaiveStatus.Error)
+            .SetPositiveText("Delete")
+            .SetNegativeText("Keep");
         deleteConfirm.Confirmed += () =>
             NaiveMessage.Error(owner, "Record deleted via Popconfirm.");
         deleteConfirm.Cancelled += () => NaiveMessage.Info(owner, "Deletion cancelled.");
 
-        NaivePopconfirm publishConfirm = new(
+        NaivePopconfirm publishConfirm = new NaivePopconfirm(
             new NaiveButton("Publish Build").Type(NaiveButtonType.Primary).Secondary(),
             "Publish this release to production channels?"
         )
-        {
-            Status = NaiveStatus.Warning,
-            PositiveText = "Publish",
-            NegativeText = "Not Yet",
-        };
+            .SetStatus(NaiveStatus.Warning)
+            .SetPositiveText("Publish")
+            .SetNegativeText("Not Yet");
         publishConfirm.Confirmed += () => NaiveMessage.Success(owner, "Release published!");
         publishConfirm.Cancelled += () => NaiveMessage.Info(owner, "Publish aborted.");
 
-        WrapPanel row = GalleryHelpers.CreateWrapRow(14.0);
-        row.Add(deleteConfirm);
-        row.Add(publishConfirm);
-        page.Add(new NaiveCard("Semantic Popconfirm Triggers").Body(row));
+        WrapPanel basicRow = GalleryHelpers.CreateWrapRow(14.0);
+        basicRow.Add(deleteConfirm);
+        basicRow.Add(publishConfirm);
+        page.Add(new NaiveCard("Basic Semantic Popconfirm").Body(basicRow));
+
+        // 2. Placements (Top / Bottom / Left / Right)
+        WrapPanel placementRow = GalleryHelpers.CreateWrapRow(14.0);
+        foreach (NaivePopconfirmPlacement placement in Enum.GetValues<NaivePopconfirmPlacement>())
+        {
+            NaivePopconfirmPlacement dir = placement;
+            NaivePopconfirm pc = new NaivePopconfirm(
+                new NaiveButton($"Placement: {dir}").Size(NaiveSize.Small),
+                $"Anchored to the {dir} edge of the trigger (auto-flips near viewport bounds)."
+            ).SetPlacement(dir);
+            pc.Confirmed += () => NaiveMessage.Success(owner, $"Confirmed ({dir}).");
+            placementRow.Add(pc);
+        }
+
+        page.Add(new NaiveCard("Placements (Top / Bottom / Left / Right)").Body(placementRow));
+
+        // 3. Custom Icon, No Icon, Single Button (NegativeText = null), and Custom #action Slot
+        NaivePopconfirm customIconConfirm = new NaivePopconfirm(
+            new NaiveButton("Custom Icon").Type(NaiveButtonType.Info).Secondary(),
+            "Promote this branch to featured release?"
+        )
+            .SetIcon(new NaiveIcon(NaiveIconKind.Star, 18.0).SetColor(Color.FromHex("#722ED1")))
+            .SetPositiveText("Promote")
+            .SetNegativeText("Later");
+        customIconConfirm.Confirmed += () => NaiveMessage.Success(owner, "Branch promoted!");
+
+        NaivePopconfirm noIconConfirm = new NaivePopconfirm(
+            new NaiveButton("No Icon & Confirm Only").Dashed(),
+            "Acknowledge this notice? NegativeText is null so only Confirm appears."
+        )
+            .SetShowIcon(false)
+            .SetPositiveText("Got It")
+            .SetNegativeText(null);
+        noIconConfirm.Confirmed += () => NaiveMessage.Info(owner, "Notice acknowledged.");
+
+        NaivePopconfirm customActionConfirm = null!;
+        StackPanel customFooter = new()
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 6.0,
+            HorizontalAlignment = HorizontalAlignment.Right,
+        };
+        NaiveButton customSkipBtn = new NaiveButton("Skip").Size(NaiveSize.Tiny).Quaternary();
+        customSkipBtn.Click += () =>
+        {
+            customActionConfirm.Close();
+            NaiveMessage.Info(owner, "Skipped via custom #action slot.");
+        };
+        NaiveButton customApplyBtn = new NaiveButton("Apply Now")
+            .Type(NaiveButtonType.Success)
+            .Size(NaiveSize.Tiny);
+        customApplyBtn.Click += () =>
+        {
+            customActionConfirm.Close();
+            NaiveMessage.Success(owner, "Applied via custom #action slot!");
+        };
+        customFooter.Add(customSkipBtn);
+        customFooter.Add(customApplyBtn);
+
+        customActionConfirm = new NaivePopconfirm(
+            new NaiveButton("Custom #action Slot").Type(NaiveButtonType.Success).Secondary(),
+            "Choose a custom footer action:"
+        )
+            .SetStatus(NaiveStatus.Info)
+            .SetAction(customFooter);
+
+        WrapPanel advancedRow = GalleryHelpers.CreateWrapRow(14.0);
+        advancedRow.Add(customIconConfirm);
+        advancedRow.Add(noIconConfirm);
+        advancedRow.Add(customActionConfirm);
+        page.Add(
+            new NaiveCard("Custom #icon, No Icon, Nullable Button & Custom #action").Body(
+                advancedRow
+            )
+        );
 
         return page;
     }
@@ -416,16 +598,26 @@ internal static class FeedbackPages
     {
         StackPanel page = GalleryHelpers.CreatePage(
             "Progress (NaiveProgress)",
-            "Linear and circular progress indicators with outside/inside labels and semantic statuses."
+            "Linear bars (with processing shimmer), circular rings, open-bottom dashboard gauges, and concentric multiple-circle rings."
         );
 
+        // 1. Interactive Linear Progress synced with Processing, Circle, and Dashboard
         NaiveProgress liveLine = new(64.0, NaiveStatus.Default);
+        NaiveProgress processingLine = new NaiveProgress(64.0, NaiveStatus.Info)
+            .SetIndicatorPlacement(NaiveProgressIndicatorPlacement.Inside)
+            .SetProcessing(true);
         NaiveProgress insideLine = new NaiveProgress(
             78.0,
             NaiveStatus.Success
         ).SetIndicatorPlacement(NaiveProgressIndicatorPlacement.Inside);
         NaiveProgress warnLine = new(50.0, NaiveStatus.Warning);
         NaiveProgress errLine = new(35.0, NaiveStatus.Error);
+        NaiveProgress customLine = new NaiveProgress(82.0)
+            .SetColor(Color.FromHex("#722ED1"))
+            .SetRailColor(Color.FromArgb(40, 114, 46, 209))
+            .SetTrackHeight(12.0)
+            .SetBorderRadius(2.0, 2.0)
+            .SetFormatIndicator(p => $"{p:0} / 100");
 
         NaiveProgress liveCircle = new NaiveProgress(64.0, NaiveStatus.Default).SetType(
             NaiveProgressType.Circle
@@ -433,19 +625,47 @@ internal static class FeedbackPages
         NaiveProgress successCircle = new NaiveProgress(100.0, NaiveStatus.Success).SetType(
             NaiveProgressType.Circle
         );
-        NaiveProgress warningCircle = new NaiveProgress(72.0, NaiveStatus.Warning).SetType(
-            NaiveProgressType.Circle
-        );
+        NaiveProgress warningCircle = new NaiveProgress(72.0, NaiveStatus.Warning)
+            .SetType(NaiveProgressType.Circle)
+            .SetOffsetDegree(120.0);
         NaiveProgress errorCircle = new NaiveProgress(40.0, NaiveStatus.Error).SetType(
             NaiveProgressType.Circle
         );
+
+        NaiveProgress liveDashboard = new NaiveProgress(64.0, NaiveStatus.Primary)
+            .SetType(NaiveProgressType.Dashboard)
+            .SetGap(75.0);
+        NaiveProgress wideGapDashboard = new NaiveProgress(80.0, NaiveStatus.Info)
+            .SetType(NaiveProgressType.Dashboard)
+            .SetGap(120.0)
+            .SetFormatIndicator(p => $"{p:0} km/h");
+        NaiveProgress customDashboard = new NaiveProgress(45.0)
+            .SetType(NaiveProgressType.Dashboard)
+            .SetGap(90.0, 30.0)
+            .SetColor(Color.FromHex("#EB2F96"));
+
+        NaiveProgress multiCircle = new NaiveProgress()
+            .SetMultipleCircles(
+                [85.0, 68.0, 50.0, 32.0],
+                [
+                    Color.FromHex("#2080F0"),
+                    Color.FromHex("#18A058"),
+                    Color.FromHex("#F0A020"),
+                    Color.FromHex("#D03050"),
+                ]
+            )
+            .SetCircleMetrics(148.0, 7.0)
+            .SetCircleGap(5.0)
+            .SetFormatIndicator(_ => "4 Rings");
 
         NaiveButton decBtn = new NaiveButton("-10%").Size(NaiveSize.Small);
         decBtn.Click += () =>
         {
             double next = Math.Max(0.0, liveLine.Percentage - 10.0);
             liveLine.Percentage = next;
+            processingLine.Percentage = next;
             liveCircle.Percentage = next;
+            liveDashboard.Percentage = next;
         };
         NaiveButton incBtn = new NaiveButton("+10%")
             .Type(NaiveButtonType.Primary)
@@ -454,7 +674,9 @@ internal static class FeedbackPages
         {
             double next = Math.Min(100.0, liveLine.Percentage + 10.0);
             liveLine.Percentage = next;
+            processingLine.Percentage = next;
             liveCircle.Percentage = next;
+            liveDashboard.Percentage = next;
         };
 
         StackPanel lineStack = GalleryHelpers.CreateVerticalStack(12.0);
@@ -463,11 +685,15 @@ internal static class FeedbackPages
         controls.Add(incBtn);
         lineStack.Add(controls);
         lineStack.Add(liveLine);
+        lineStack.Add(processingLine);
         lineStack.Add(insideLine);
         lineStack.Add(warnLine);
         lineStack.Add(errLine);
+        lineStack.Add(customLine);
         page.Add(
-            new NaiveCard("Linear Progress (Outside, Inside & Semantic Statuses)").Body(lineStack)
+            new NaiveCard(
+                "Linear Progress (Processing Shimmer, Inside, Custom Radius & Formatter)"
+            ).Body(lineStack)
         );
 
         WrapPanel circlesRow = GalleryHelpers.CreateWrapRow(20.0);
@@ -475,7 +701,14 @@ internal static class FeedbackPages
         circlesRow.Add(successCircle);
         circlesRow.Add(warningCircle);
         circlesRow.Add(errorCircle);
-        page.Add(new NaiveCard("Circular Ring Progress").Body(circlesRow));
+        page.Add(new NaiveCard("Circular Progress (Semantic & OffsetDegree)").Body(circlesRow));
+
+        WrapPanel dashboardRow = GalleryHelpers.CreateWrapRow(24.0);
+        dashboardRow.Add(liveDashboard);
+        dashboardRow.Add(wideGapDashboard);
+        dashboardRow.Add(customDashboard);
+        dashboardRow.Add(multiCircle);
+        page.Add(new NaiveCard("Dashboard Gauge & Multiple Circle Rings").Body(dashboardRow));
 
         return page;
     }
@@ -569,6 +802,98 @@ internal static class FeedbackPages
         cardBody.Add(new NaiveDivider());
         cardBody.Add(result);
         page.Add(new NaiveCard("Interactive Result Presets").Body(cardBody));
+
+        return page;
+    }
+
+    /// <summary>
+    /// Builds the dedicated <see cref="NaiveSkeleton"/> showcase page.
+    /// </summary>
+    /// <returns>
+    /// Root section element.
+    /// </returns>
+    internal static Element BuildSkeleton()
+    {
+        StackPanel page = GalleryHelpers.CreatePage(
+            "Skeleton (NaiveSkeleton)",
+            "Smooth VSync breathing placeholders for text blocks, pill bars, sharp squares, avatars, and loading cards."
+        );
+
+        // 1. Text lines, Round, Sharp, and Circle variants
+        StackPanel basicStack = GalleryHelpers.CreateVerticalStack(12.0);
+        basicStack.Add(new NaiveSkeleton().SetText().SetRepeat(3));
+        basicStack.Add(new NaiveSkeleton().SetText().SetRound().SetSize(220.0, 18.0));
+        basicStack.Add(new NaiveSkeleton().SetSharp().SetSize(180.0, 24.0));
+
+        WrapPanel shapeRow = GalleryHelpers.CreateWrapRow(16.0);
+        shapeRow.Add(new NaiveSkeleton().SetCircle().SetSize(40.0));
+        shapeRow.Add(new NaiveSkeleton().SetCircle().SetSize(56.0));
+        shapeRow.Add(new NaiveSkeleton().SetRound().SetSize(120.0, 34.0));
+        shapeRow.Add(new NaiveSkeleton().SetAnimated(false).SetSize(140.0, 34.0));
+        basicStack.Add(shapeRow);
+        page.Add(
+            new NaiveCard("Text Lines (60% Last Line), Pill, Sharp, Circle & Static").Body(
+                basicStack
+            )
+        );
+
+        // 2. Interactive Loading Switch toggling between Skeleton composition and real content
+        bool isLoading = true;
+        ContentControl previewHost = new();
+
+        Element BuildSkeletonArticle()
+        {
+            StackPanel cardRow = new()
+            {
+                Orientation = Orientation.Horizontal,
+                Spacing = 14.0,
+                VerticalAlignment = VerticalAlignment.Top,
+            };
+            cardRow.Add(new NaiveSkeleton().SetCircle().SetSize(48.0));
+
+            StackPanel lines = GalleryHelpers.CreateVerticalStack(10.0);
+            lines.Add(new NaiveSkeleton().SetSize(180.0, 20.0));
+            lines.Add(new NaiveSkeleton().SetText().SetRepeat(3));
+            cardRow.Add(lines);
+            return cardRow;
+        }
+
+        Element BuildLoadedArticle()
+        {
+            StackPanel cardRow = new()
+            {
+                Orientation = Orientation.Horizontal,
+                Spacing = 14.0,
+                VerticalAlignment = VerticalAlignment.Top,
+            };
+            cardRow.Add(
+                new NaiveAvatar("NU").Round().SetDiameter(48.0).Colors(Color.FromHex("#18A058"))
+            );
+
+            StackPanel lines = GalleryHelpers.CreateVerticalStack(6.0);
+            lines.Add(new NaiveHeading("MewUI.NaiveUI Architecture", 4));
+            lines.Add(
+                new NaiveText(
+                    "Platform-agnostic NaiveUI design system components rendered directly on Aprillz.MewUI's hardware-accelerated pipeline with VSync motion and NativeAOT support."
+                ).SetDepth(NaiveTypographyDepth.Depth2)
+            );
+            cardRow.Add(lines);
+            return cardRow;
+        }
+
+        previewHost.Content = BuildSkeletonArticle();
+
+        NaiveSwitch loadingSwitch = new(true) { CheckedText = "Loading", UncheckedText = "Loaded" };
+        loadingSwitch.CheckedChanged += active =>
+        {
+            isLoading = active;
+            previewHost.Content = isLoading ? BuildSkeletonArticle() : BuildLoadedArticle();
+        };
+
+        StackPanel toggleStack = GalleryHelpers.CreateVerticalStack(14.0);
+        toggleStack.Add(loadingSwitch);
+        toggleStack.Add(previewHost);
+        page.Add(new NaiveCard("Interactive Loading Composition").Body(toggleStack));
 
         return page;
     }

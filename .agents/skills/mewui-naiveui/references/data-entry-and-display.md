@@ -620,6 +620,23 @@ var list = new NaiveList()
     .AddItem(new NaiveThing("Release 1.0", "2026-12-13", new NaiveText("All controls ready.")).SetContentIndented(true));
 ```
 
+### `NaiveMarquee`
+
+Continuous VSync horizontal ticker matching `<n-marquee>` with `Speed` (DIPs/sec), seamless `AutoFill` tiling, `Left`/`Right` travel direction, `PauseOnHover`, `Pause()`/`Resume()`, and text or arbitrary MewUI child elements.
+
+```csharp
+var marquee = new NaiveMarquee("Notice 1", "Notice 2", "Notice 3")
+    .SetSpeed(56.0)
+    .SetAutoFill(true)
+    .SetDirection(NaiveMarqueeDirection.Left)
+    .SetPauseOnHover(true);
+
+var richMarquee = new NaiveMarquee()
+    .SetItemGap(20.0)
+    .Add(new NaiveTag("AOT", NaiveStatus.Success).Round())
+    .Add(new NaiveTag("VSync", NaiveStatus.Info).Round());
+```
+
 ### `NaiveNumberAnimation`
 
 VSync animated numeric counter matching `<n-number-animation>` with `From`, `To`, `Duration`, `Precision`, `ShowSeparator`, `Prefix`/`Suffix`, `Play()`, `Reset()`, and `Finished`.

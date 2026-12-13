@@ -56,13 +56,14 @@ internal static class Program
         {
             ["overview"] = () => GeneralPages.BuildOverview(window),
 
-            // General (8 components)
+            // General (9 components)
             ["avatar"] = GeneralPages.BuildAvatar,
             ["button"] = () => GeneralPages.BuildButton(window),
             ["card"] = () => GeneralPages.BuildCard(window),
             ["divider"] = GeneralPages.BuildDivider,
             ["dropdown"] = () => GeneralPages.BuildDropdown(window),
             ["icon"] = GeneralPages.BuildIcon,
+            ["split"] = GeneralPages.BuildSplit,
             ["tag"] = () => GeneralPages.BuildTag(window),
             ["typography"] = GeneralPages.BuildTypography,
 
@@ -86,7 +87,7 @@ internal static class Program
             ["upload"] = DataEntryAdvancedPages.BuildUpload,
             ["builtin-inputs"] = DataEntryBasicPages.BuildBuiltInInputs,
 
-            // Data Display (9 components)
+            // Data Display (16 components)
             ["badge"] = DataDisplayPages.BuildBadge,
             ["collapse"] = () => DataDisplayPages.BuildCollapse(window),
             ["countdown"] = () => DataDisplayPages.BuildCountdown(window),
@@ -96,6 +97,7 @@ internal static class Program
             ["highlight"] = DataDisplayPages.BuildHighlight,
             ["image"] = () => DataDisplayPages.BuildImage(window),
             ["list"] = () => DataDisplayPages.BuildList(window),
+            ["marquee"] = DataDisplayPages.BuildMarquee,
             ["number-animation"] = () => DataDisplayPages.BuildNumberAnimation(window),
             ["qr-code"] = DataDisplayPages.BuildQrCode,
             ["statistic"] = DataDisplayPages.BuildStatistic,
@@ -112,8 +114,8 @@ internal static class Program
             ["steps"] = NavigationPages.BuildSteps,
             ["tabs"] = () => NavigationPages.BuildTabs(window),
 
-            // Feedback (10 components)
-            ["alert"] = FeedbackPages.BuildAlert,
+            // Feedback (11 components)
+            ["alert"] = () => FeedbackPages.BuildAlert(window),
             ["drawer"] = () => FeedbackPages.BuildDrawer(window),
             ["message"] = () => FeedbackPages.BuildMessage(window),
             ["modal"] = () => FeedbackPages.BuildModal(window),
@@ -122,6 +124,7 @@ internal static class Program
             ["popover"] = FeedbackPages.BuildPopover,
             ["progress"] = FeedbackPages.BuildProgress,
             ["result"] = () => FeedbackPages.BuildResult(window),
+            ["skeleton"] = FeedbackPages.BuildSkeleton,
             ["spin"] = FeedbackPages.BuildSpin,
         };
 
@@ -187,6 +190,7 @@ internal static class Program
                         new NaiveMenuOption("divider", "Divider"),
                         new NaiveMenuOption("dropdown", "Dropdown"),
                         new NaiveMenuOption("icon", "Icon"),
+                        new NaiveMenuOption("split", "Split"),
                         new NaiveMenuOption("tag", "Tag"),
                         new NaiveMenuOption("typography", "Typography"),
                     ]
@@ -232,6 +236,7 @@ internal static class Program
                         new NaiveMenuOption("highlight", "Highlight"),
                         new NaiveMenuOption("image", "Image"),
                         new NaiveMenuOption("list", "List"),
+                        new NaiveMenuOption("marquee", "Marquee"),
                         new NaiveMenuOption("number-animation", "NumberAnimation"),
                         new NaiveMenuOption("qr-code", "QRCode"),
                         new NaiveMenuOption("statistic", "Statistic"),
@@ -270,6 +275,7 @@ internal static class Program
                         new NaiveMenuOption("popover", "Popover"),
                         new NaiveMenuOption("progress", "Progress"),
                         new NaiveMenuOption("result", "Result"),
+                        new NaiveMenuOption("skeleton", "Skeleton"),
                         new NaiveMenuOption("spin", "Spin"),
                     ]
                 ),

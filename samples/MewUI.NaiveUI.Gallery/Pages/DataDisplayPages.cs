@@ -40,11 +40,37 @@ internal static class DataDisplayPages
     {
         StackPanel page = GalleryHelpers.CreatePage(
             "Badge (NaiveBadge)",
-            "Displays numeric counters, max-value overflow pills, dot indicators, and semantic status badges."
+            "Numeric counters, max overflow pills, string badges, VSync processing pulse ripples, ShowZero toggle, custom colors, and coordinate offsets."
         );
 
-        WrapPanel attachedRow = GalleryHelpers.CreateWrapRow(22.0);
-        attachedRow.Add(new NaiveBadge(5, new NaiveAvatar("NU").Colors(Color.FromHex("#18A058"))));
+        // 1. Interactive counter + ShowZero + Dot + Max Overflow
+        NaiveBadge liveBadge = new(5, new NaiveAvatar("NU").Colors(Color.FromHex("#18A058")));
+        NaiveBadge zeroBadge = new NaiveBadge(
+            0,
+            new NaiveAvatar("Z0").Colors(Color.FromHex("#2080F0"))
+        ).SetShowZero(true);
+
+        NaiveButton minusBtn = new NaiveButton("-1").Size(NaiveSize.Small);
+        minusBtn.Click += () => liveBadge.Value = Math.Max(0, liveBadge.Value - 1);
+        NaiveButton plusBtn = new NaiveButton("+1")
+            .Type(NaiveButtonType.Primary)
+            .Size(NaiveSize.Small);
+        plusBtn.Click += () => liveBadge.Value += 1;
+        NaiveSwitch showZeroSwitch = new(true)
+        {
+            CheckedText = "ShowZero",
+            UncheckedText = "Hide 0",
+        };
+        showZeroSwitch.CheckedChanged += show => zeroBadge.ShowZero = show;
+
+        WrapPanel controls = GalleryHelpers.CreateWrapRow(10.0);
+        controls.Add(minusBtn);
+        controls.Add(plusBtn);
+        controls.Add(showZeroSwitch);
+
+        WrapPanel attachedRow = GalleryHelpers.CreateWrapRow(24.0);
+        attachedRow.Add(liveBadge);
+        attachedRow.Add(zeroBadge);
         attachedRow.Add(
             new NaiveBadge(
                 128,
@@ -52,14 +78,130 @@ internal static class DataDisplayPages
             ).SetMax(99)
         );
         attachedRow.Add(new NaiveBadge(1, new NaiveButton("Inbox").Secondary()).Dot());
-        page.Add(new NaiveCard("Attached Counters, Overflow & Dot").Body(attachedRow));
+        attachedRow.Add(
+            new NaiveBadge("New", new NaiveButton("Release Notes").Secondary()).SetStatus(
+                NaiveStatus.Success
+            )
+        );
+        attachedRow.Add(
+            new NaiveBadge("Hot", new NaiveAvatar("UI").Colors(Color.FromHex("#F0A020")))
+                .SetColor(Color.FromHex("#722ED1"))
+                .SetOffset(-4.0, 4.0)
+        );
 
-        WrapPanel standaloneRow = GalleryHelpers.CreateWrapRow(16.0);
-        standaloneRow.Add(new NaiveBadge(9).SetStatus(NaiveStatus.Success));
-        standaloneRow.Add(new NaiveBadge(24).SetStatus(NaiveStatus.Info));
-        standaloneRow.Add(new NaiveBadge(42).SetStatus(NaiveStatus.Warning));
-        standaloneRow.Add(new NaiveBadge(999).SetMax(99).SetStatus(NaiveStatus.Error));
-        page.Add(new NaiveCard("Standalone Semantic Badges").Body(standaloneRow));
+        StackPanel attachedStack = GalleryHelpers.CreateVerticalStack(14.0);
+        attachedStack.Add(controls);
+        attachedStack.Add(attachedRow);
+        page.Add(
+            new NaiveCard("Attached Counters, ShowZero, Text Labels, Overflow & Offset").Body(
+                attachedStack
+            )
+        );
+
+        // 2. Processing pulse ripple & standalone semantic badges
+        WrapPanel processingRow = GalleryHelpers.CreateWrapRow(24.0);
+        processingRow.Add(
+            new NaiveBadge(1, new NaiveAvatar("ON").Colors(Color.FromHex("#18A058")))
+                .Dot()
+                .SetStatus(NaiveStatus.Success)
+                .SetProcessing(true)
+        );
+        processingRow.Add(
+            new NaiveBadge(12, new NaiveAvatar("PR").Colors(Color.FromHex("#2080F0")))
+                .SetStatus(NaiveStatus.Info)
+                .SetProcessing(true)
+        );
+        processingRow.Add(
+            new NaiveBadge(3, new NaiveButton("Alerts").Secondary())
+                .SetStatus(NaiveStatus.Warning)
+                .SetProcessing(true)
+        );
+        processingRow.Add(
+            new NaiveBadge(1).Dot().SetStatus(NaiveStatus.Success).SetProcessing(true)
+        );
+        processingRow.Add(new NaiveBadge(9).SetStatus(NaiveStatus.Success));
+        processingRow.Add(new NaiveBadge(24).SetStatus(NaiveStatus.Info));
+        processingRow.Add(new NaiveBadge(42).SetStatus(NaiveStatus.Warning));
+        processingRow.Add(new NaiveBadge(999).SetMax(99).SetStatus(NaiveStatus.Error));
+        processingRow.Add(new NaiveBadge("VIP").SetColor(Color.FromHex("#FAAD14")));
+        page.Add(
+            new NaiveCard("VSync Processing Pulse Ripple & Standalone Badges").Body(processingRow)
+        );
+
+        return page;
+    }
+
+    /// <summary>
+    /// Builds the dedicated <see cref="NaiveMarquee"/> showcase page.
+    /// </summary>
+    /// <returns>
+    /// Root section element.
+    /// </returns>
+    internal static Element BuildMarquee()
+    {
+        StackPanel page = GalleryHelpers.CreatePage(
+            "Marquee (NaiveMarquee)",
+            "Continuous VSync horizontal ticker supporting AutoFill seamless tiling, Left/Right direction, speed control, hover pause, and arbitrary MewUI components."
+        );
+
+        // 1. Basic AutoFill text marquee with Pause/Resume & Direction controls
+        NaiveMarquee basicMarquee = new NaiveMarquee(
+            "MewUI.NaiveUI brings NaiveUI design tokens to native .NET desktop apps",
+            "Hardware-accelerated VSync rendering on Direct2D / OpenGL",
+            "Multi-targeting net8.0 & net10.0 with NativeAOT & Trimming"
+        ).SetSpeed(56.0);
+
+        NaiveButton togglePauseBtn = new NaiveButton("Pause").Size(NaiveSize.Small);
+        togglePauseBtn.Click += () =>
+        {
+            basicMarquee.IsPaused = !basicMarquee.IsPaused;
+            togglePauseBtn.Text = basicMarquee.IsPaused ? "Resume" : "Pause";
+        };
+        NaiveButton reverseBtn = new NaiveButton("Reverse Direction")
+            .Type(NaiveButtonType.Primary)
+            .Secondary()
+            .Size(NaiveSize.Small);
+        reverseBtn.Click += () =>
+            basicMarquee.Direction =
+                basicMarquee.Direction == NaiveMarqueeDirection.Left
+                    ? NaiveMarqueeDirection.Right
+                    : NaiveMarqueeDirection.Left;
+        NaiveButton slowBtn = new NaiveButton("Slow (28)").Size(NaiveSize.Small).Quaternary();
+        slowBtn.Click += () => basicMarquee.Speed = 28.0;
+        NaiveButton fastBtn = new NaiveButton("Fast (110)").Size(NaiveSize.Small).Quaternary();
+        fastBtn.Click += () => basicMarquee.Speed = 110.0;
+
+        WrapPanel controls = GalleryHelpers.CreateWrapRow();
+        controls.Add(togglePauseBtn);
+        controls.Add(reverseBtn);
+        controls.Add(slowBtn);
+        controls.Add(fastBtn);
+
+        StackPanel basicStack = GalleryHelpers.CreateVerticalStack(12.0);
+        basicStack.Add(controls);
+        basicStack.Add(basicMarquee);
+        page.Add(new NaiveCard("Basic AutoFill Marquee (Hover to Pause)").Body(basicStack));
+
+        // 2. Rich component ticker (Tags & Badges)
+        NaiveMarquee richMarquee = new NaiveMarquee()
+            .SetSpeed(44.0)
+            .SetItemGap(20.0)
+            .Add(new NaiveTag("Alert + Animation", NaiveStatus.Success).Round())
+            .Add(new NaiveTag("Badge + Pulse", NaiveStatus.Info).Round())
+            .Add(new NaiveTag("Popconfirm + Slots", NaiveStatus.Warning).Round())
+            .Add(new NaiveTag("Progress Dashboard", NaiveStatus.Primary).Round())
+            .Add(new NaiveTag("Skeleton Shimmer", NaiveStatus.Default).Round())
+            .Add(new NaiveTag("Split Panes", NaiveStatus.Error).Round());
+        page.Add(new NaiveCard("Rich Component Marquee").Body(richMarquee));
+
+        // 3. Single-pass (AutoFill = false) Right-to-Left & Left-to-Right
+        NaiveMarquee singlePass = new NaiveMarquee(
+            "Single-pass ticker (AutoFill = false) scrolling rightwards across the container"
+        )
+            .SetAutoFill(false)
+            .SetDirection(NaiveMarqueeDirection.Right)
+            .SetSpeed(72.0);
+        page.Add(new NaiveCard("Single-Pass & Rightward Direction").Body(singlePass));
 
         return page;
     }

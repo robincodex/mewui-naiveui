@@ -134,6 +134,8 @@ var vertical = new NaiveDivider().Vertical();
 
 ### `NaiveAvatar` & `NaiveBadge`
 
+`NaiveBadge` supports numeric counters, `Max` overflow (`99+`), string labels (`"New"`, `"Hot"`), `Dot`, `ShowZero`, `Show`, VSync `Processing` pulse ripples, custom `ColorOverride` with luminance-aware text contrast, and `Offset` positioning.
+
 ```csharp
 var avatar = new NaiveAvatar("NU")
     .SetSize(NaiveSize.Large) // Small=28, Medium=34, Large=40; or .SetDiameter(48)
@@ -142,8 +144,31 @@ var avatar = new NaiveAvatar("NU")
 
 // Badge wrapping an avatar or button
 var badgedAvatar = new NaiveBadge(128, avatar).SetMax(99); // displays "99+"
-var dotBadge     = new NaiveBadge(1, new NaiveButton("Inbox").Secondary()).Dot();
+var textBadge    = new NaiveBadge("New", new NaiveButton("Inbox").Secondary())
+    .SetColor(Color.FromHex("#722ED1"))
+    .SetOffset(-4, 4);
+var pulsingDot   = new NaiveBadge(1, avatar).Dot().SetStatus(NaiveStatus.Success).SetProcessing(true);
 var standalone   = new NaiveBadge(5).SetStatus(NaiveStatus.Success);
+```
+
+### `NaiveSplit`
+
+Draggable horizontal or vertical split-pane container mirroring `<n-split>` with `Ratio` or `Pixel` sizing, `Min`/`Max` clamping, custom `#resize-trigger` handles, `Disabled` lock, nested splits, and `SplitSizeChanged` / `DragStart` / `DragMove` / `DragEnd` events.
+
+```csharp
+var split = new NaiveSplit(
+    pane1: new NaiveCard("Left").Body(new NaiveText("Pane 1")),
+    pane2: new NaiveCard("Right").Body(new NaiveText("Pane 2")),
+    direction: NaiveSplitDirection.Horizontal // or Vertical
+)
+    .SetRange(0.2, 0.8)
+    .SetSize(0.5);
+
+split.SplitSizeChanged += ratio => { /* track split size */ };
+
+// Pixel-unit mode
+var pxSplit = new NaiveSplit(paneA, paneB)
+    .SetSizeUnit(NaiveSplitSizeUnit.Pixel, size: 200, min: 120, max: 360);
 ```
 
 ### `NaiveCollapse`

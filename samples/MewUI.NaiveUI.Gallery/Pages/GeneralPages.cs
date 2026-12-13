@@ -836,6 +836,110 @@ internal static class GeneralPages
     }
 
     /// <summary>
+    /// Builds the dedicated <see cref="NaiveSplit"/> showcase page.
+    /// </summary>
+    /// <returns>
+    /// Root section element.
+    /// </returns>
+    internal static Element BuildSplit()
+    {
+        StackPanel page = GalleryHelpers.CreatePage(
+            "Split (NaiveSplit)",
+            "Draggable horizontal and vertical split-pane container with ratio/pixel sizing, min/max clamping, custom trigger handles, disabled mode, and nested splits."
+        );
+
+        static NaiveCard MakePane(string title, string subtitle, NaiveStatus status)
+        {
+            StackPanel stack = GalleryHelpers.CreateVerticalStack(6.0);
+            stack.Add(new NaiveTag(title, status).SetSize(NaiveSize.Small));
+            stack.Add(new NaiveText(subtitle).SetDepth(NaiveTypographyDepth.Depth2));
+            return new NaiveCard().Body(stack);
+        }
+
+        // 1. Basic Horizontal Split with live size readout
+        NaiveText ratioReadout = new NaiveText("Current Size: 50%").SetDepth(
+            NaiveTypographyDepth.Depth3
+        );
+        NaiveSplit horizontalSplit = new NaiveSplit(
+            MakePane("Pane 1", "Drag the divider left or right to resize.", NaiveStatus.Success),
+            MakePane("Pane 2", "Clamped between 20% and 80%.", NaiveStatus.Info),
+            NaiveSplitDirection.Horizontal
+        )
+            .SetRange(0.2, 0.8)
+            .SetSize(0.5);
+        horizontalSplit.Height = 160.0;
+        horizontalSplit.SplitSizeChanged += s =>
+            ratioReadout.Text = $"Current Size: {s * 100.0:0.#}%";
+
+        StackPanel horizStack = GalleryHelpers.CreateVerticalStack(8.0);
+        horizStack.Add(ratioReadout);
+        horizStack.Add(horizontalSplit);
+        page.Add(new NaiveCard("Horizontal Split (Min 0.2 / Max 0.8)").Body(horizStack));
+
+        // 2. Nested Split (Horizontal outer + Vertical inner)
+        NaiveSplit innerVertical = new NaiveSplit(
+            MakePane("Pane 2-A (Top)", "Nested vertical top pane.", NaiveStatus.Warning),
+            MakePane("Pane 2-B (Bottom)", "Nested vertical bottom pane.", NaiveStatus.Error),
+            NaiveSplitDirection.Vertical
+        )
+            .SetRange(0.25, 0.75)
+            .SetSize(0.5);
+
+        NaiveSplit nestedSplit = new NaiveSplit(
+            MakePane("Pane 1 (Sidebar)", "Outer horizontal left pane.", NaiveStatus.Primary),
+            innerVertical,
+            NaiveSplitDirection.Horizontal
+        )
+            .SetRange(0.2, 0.7)
+            .SetSize(0.35);
+        nestedSplit.Height = 220.0;
+        page.Add(new NaiveCard("Nested Horizontal + Vertical Split").Body(nestedSplit));
+
+        // 3. Pixel-unit split + Disabled + Custom #resize-trigger
+        NaiveSplit pixelSplit = new NaiveSplit(
+            MakePane("Fixed 180px", "Pixel unit (Min 110px, Max 320px).", NaiveStatus.Info),
+            MakePane("Flex Remainder", "Automatically fills remaining width.", NaiveStatus.Default),
+            NaiveSplitDirection.Horizontal
+        ).SetSizeUnit(NaiveSplitSizeUnit.Pixel, size: 180.0, min: 110.0, max: 320.0);
+        pixelSplit.Height = 130.0;
+        page.Add(new NaiveCard("Pixel-Unit Split (NaiveSplitSizeUnit.Pixel)").Body(pixelSplit));
+
+        Border customHandle = new()
+        {
+            Background = Color.FromHex("#18A058"),
+            CornerRadius = 4.0,
+            Width = 10.0,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Stretch,
+            Child = new NaiveIcon(NaiveIconKind.ChevronRight, 10.0)
+            {
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+            }.SetColor(Color.FromHex("#FFFFFF")),
+        };
+
+        NaiveSplit customTriggerSplit = new NaiveSplit(
+            MakePane(
+                "Custom Trigger Pane 1",
+                "Drag the custom emerald grip bar.",
+                NaiveStatus.Success
+            ),
+            MakePane(
+                "Custom Trigger Pane 2",
+                "Supplied via SetCustomTrigger(...).",
+                NaiveStatus.Info
+            ),
+            NaiveSplitDirection.Horizontal
+        )
+            .SetSize(0.45)
+            .SetCustomTrigger(customHandle);
+        customTriggerSplit.Height = 130.0;
+        page.Add(new NaiveCard("Custom #resize-trigger Handle").Body(customTriggerSplit));
+
+        return page;
+    }
+
+    /// <summary>
     /// Builds the dedicated Typography showcase page (<see cref="NaiveHeading"/>, <see cref="NaiveText"/>, and <see cref="NaiveGradientText"/>).
     /// </summary>
     /// <returns>
