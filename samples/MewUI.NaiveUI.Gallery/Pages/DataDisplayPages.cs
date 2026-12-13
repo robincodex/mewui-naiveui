@@ -1360,4 +1360,306 @@ internal static class DataDisplayPages
 
         return ImageSource.FromBgraPixels(width, height, bgra, hasAlpha: false);
     }
+
+    /// <summary>
+    /// Builds the dedicated <see cref="NaiveList"/>, <see cref="NaiveListItem"/>, and <see cref="NaiveThing"/> showcase page.
+    /// </summary>
+    /// <param name="owner">
+    /// Host gallery window for click feedback toasts.
+    /// </param>
+    /// <returns>
+    /// Root section element.
+    /// </returns>
+    internal static Element BuildList(Window owner)
+    {
+        StackPanel page = GalleryHelpers.CreatePage(
+            "List (NaiveList, NaiveListItem & NaiveThing)",
+            "Mirrors n-list and n-thing with bordered cards, header/footer slots, hoverable & clickable rows, prefix/suffix slots, and indented rich content."
+        );
+
+        // 1. Bordered list with Header, Footer, Prefix & Suffix
+        NaiveList basicList = new NaiveList()
+            .SetBordered(true)
+            .SetHeader("Release Checklist")
+            .SetFooter("3 items · Updated just now")
+            .AddItem(
+                new NaiveThing(
+                    "NativeAOT & Trimming",
+                    "Zero runtime reflection across net8.0 and net10.0"
+                ),
+                prefix: new NaiveTag("Core", NaiveStatus.Primary).SetSize(NaiveSize.Small),
+                suffix: new NaiveButton("Inspect").Size(NaiveSize.Small).Secondary()
+            )
+            .AddItem(
+                new NaiveThing(
+                    "Direct2D & Skia Rendering",
+                    "Hardware-accelerated vector icons and VSync AnimationClock"
+                ),
+                prefix: new NaiveTag("GFX", NaiveStatus.Info).SetSize(NaiveSize.Small),
+                suffix: new NaiveButton("Inspect").Size(NaiveSize.Small).Secondary()
+            )
+            .AddItem(
+                new NaiveThing(
+                    "Light & Dark Palettes",
+                    "Dynamic ThemeOverrides and live accent switching"
+                ),
+                prefix: new NaiveTag("Theme", NaiveStatus.Success).SetSize(NaiveSize.Small),
+                suffix: new NaiveButton("Inspect").Size(NaiveSize.Small).Secondary()
+            );
+        page.Add(
+            new NaiveCard("Bordered List with Header, Footer, Prefix & Suffix").Body(basicList)
+        );
+
+        // 2. Hoverable & Clickable list with NaiveThing (Avatar + ContentIndented + Tags + Footer)
+        NaiveList interactiveList = new NaiveList()
+            .SetBordered(true)
+            .SetHoverable(true)
+            .SetClickable(true);
+
+        (string Name, string Role, string Bio, string TagLabel, NaiveStatus Status)[] rows =
+        [
+            (
+                "Lin Wei",
+                "Design Systems",
+                "Maintains Sketch design token extraction and NaiveUI Light/Dark parity.",
+                "Maintainer",
+                NaiveStatus.Success
+            ),
+            (
+                "Alex Rivera",
+                "Rendering & Motion",
+                "Owns VSync AnimationClock transitions and retained-surface repaint guards.",
+                "Core",
+                NaiveStatus.Info
+            ),
+            (
+                "Hana Sato",
+                "Accessibility & QA",
+                "Verifies keyboard navigation, DPI scaling, and headless xUnit coverage.",
+                "QA",
+                NaiveStatus.Warning
+            ),
+        ];
+
+        foreach (
+            (string name, string role, string bio, string tagLabel, NaiveStatus status) in rows
+        )
+        {
+            NaiveThing thing = new NaiveThing(
+                name,
+                role,
+                new NaiveText(bio).SetDepth(NaiveTypographyDepth.Depth2)
+            )
+                .SetAvatar(new NaiveAvatar(name[..1]).SetSize(NaiveSize.Medium))
+                .SetHeaderExtra(new NaiveTag(tagLabel, status).SetSize(NaiveSize.Small))
+                .SetContentIndented(true);
+            interactiveList.AddItem(thing);
+        }
+
+        interactiveList.ItemClicked += (idx, _) =>
+            NaiveMessage.Info(owner, $"Clicked list row #{idx + 1}: {rows[idx].Name}");
+
+        page.Add(
+            new NaiveCard("Hoverable & Clickable List with Indented NaiveThing").Body(
+                interactiveList
+            )
+        );
+
+        return page;
+    }
+
+    /// <summary>
+    /// Builds the dedicated <see cref="NaiveNumberAnimation"/> showcase page.
+    /// </summary>
+    /// <param name="owner">
+    /// Host gallery window for completion toast notifications.
+    /// </param>
+    /// <returns>
+    /// Root section element.
+    /// </returns>
+    internal static Element BuildNumberAnimation(Window owner)
+    {
+        StackPanel page = GalleryHelpers.CreatePage(
+            "Number Animation (NaiveNumberAnimation)",
+            "Mirrors n-number-animation with VSync smooth numeric interpolation, decimal precision, thousands separators, affixes, and manual Play/Reset controls."
+        );
+
+        // 1. Basic animated counter with Play / Reset
+        StackPanel basicBody = GalleryHelpers.CreateVerticalStack(12.0);
+        NaiveNumberAnimation basicAnim = new NaiveNumberAnimation(0.0, 12039.0, durationMs: 2200.0)
+            .SetShowSeparator(true)
+            .SetStatus(NaiveStatus.Primary);
+        basicAnim.TextFontSize = 32.0;
+        basicAnim.Finished += () => NaiveMessage.Success(owner, "Number animation finished!");
+
+        WrapPanel basicBtns = GalleryHelpers.CreateWrapRow();
+        basicBtns.Add(
+            GalleryHelpers.CreateActionButton(
+                "Play",
+                NaiveButtonType.Primary,
+                secondary: true,
+                () => basicAnim.Play()
+            )
+        );
+        basicBtns.Add(
+            GalleryHelpers.CreateActionButton(
+                "Reset",
+                NaiveButtonType.Default,
+                secondary: false,
+                () => basicAnim.Reset()
+            )
+        );
+        basicBody.Add(
+            new NaiveText("Monthly Active Desktop Users").SetDepth(NaiveTypographyDepth.Depth3)
+        );
+        basicBody.Add(basicAnim);
+        basicBody.Add(basicBtns);
+        page.Add(new NaiveCard("Basic & Manual Playback").Body(basicBody));
+
+        // 2. Precision, Separator & Semantic Affixes
+        WrapPanel metricRow = GalleryHelpers.CreateWrapRow(28.0);
+        NaiveNumberAnimation revAnim = new NaiveNumberAnimation(0.0, 98456.75, durationMs: 2600.0)
+            .SetPrecision(2)
+            .SetShowSeparator(true)
+            .SetAffixes("$", " USD")
+            .SetStatus(NaiveStatus.Success);
+
+        NaiveNumberAnimation uptimeAnim = new NaiveNumberAnimation(90.0, 99.985, durationMs: 1800.0)
+            .SetPrecision(3)
+            .SetAffixes(suffix: "%")
+            .SetStatus(NaiveStatus.Info);
+
+        NaiveNumberAnimation latencyAnim = new NaiveNumberAnimation(120.0, 14.2, durationMs: 1600.0)
+            .SetPrecision(1)
+            .SetAffixes(suffix: " ms")
+            .SetStatus(NaiveStatus.Warning);
+
+        StackPanel m1 = GalleryHelpers.CreateVerticalStack(4.0);
+        m1.Add(new NaiveText("Quarterly Revenue").SetDepth(NaiveTypographyDepth.Depth3));
+        m1.Add(revAnim);
+
+        StackPanel m2 = GalleryHelpers.CreateVerticalStack(4.0);
+        m2.Add(new NaiveText("Service Uptime").SetDepth(NaiveTypographyDepth.Depth3));
+        m2.Add(uptimeAnim);
+
+        StackPanel m3 = GalleryHelpers.CreateVerticalStack(4.0);
+        m3.Add(new NaiveText("P99 Frame Latency").SetDepth(NaiveTypographyDepth.Depth3));
+        m3.Add(latencyAnim);
+
+        metricRow.Add(m1);
+        metricRow.Add(m2);
+        metricRow.Add(m3);
+
+        StackPanel precisionCardBody = GalleryHelpers.CreateVerticalStack(12.0);
+        precisionCardBody.Add(metricRow);
+        precisionCardBody.Add(
+            GalleryHelpers.CreateActionButton(
+                "Replay All Metrics",
+                NaiveButtonType.Info,
+                secondary: true,
+                () =>
+                {
+                    revAnim.Play();
+                    uptimeAnim.Play();
+                    latencyAnim.Play();
+                }
+            )
+        );
+        page.Add(new NaiveCard("Precision, Separators & Affixes").Body(precisionCardBody));
+
+        return page;
+    }
+
+    /// <summary>
+    /// Builds the dedicated <see cref="NaiveHighlight"/> showcase page.
+    /// </summary>
+    /// <returns>
+    /// Root section element.
+    /// </returns>
+    internal static Element BuildHighlight()
+    {
+        StackPanel page = GalleryHelpers.CreatePage(
+            "Highlight (NaiveHighlight)",
+            "Mirrors n-highlight with multi-pattern substring or regex matching, case-sensitivity toggle, and customizable highlight pill styles."
+        );
+
+        // 1. Basic multi-keyword highlight
+        NaiveHighlight basicHighlight = new(
+            "MewUI.NaiveUI brings NaiveUI's clean Light and Dark design system to native .NET desktop apps with NativeAOT and zero reflection.",
+            "NaiveUI",
+            "NativeAOT",
+            "Light",
+            "Dark"
+        );
+        page.Add(new NaiveCard("Basic Multi-Pattern Highlight").Body(basicHighlight));
+
+        // 2. Interactive live search & case-sensitivity toggle
+        StackPanel liveBody = GalleryHelpers.CreateVerticalStack(10.0);
+        NaiveHighlight liveHighlight = new(
+            "In NativeAOT desktop apps, NaiveHighlight wraps prose cleanly across lines and highlights every keyword match in real time (NaiveUI / naiveui).",
+            "Naive"
+        );
+        NaiveInput queryInput = new NaiveInput("Type comma-separated keywords...")
+        {
+            Value = "Naive, desktop",
+            Width = 280.0,
+        };
+        NaiveSwitch caseSwitch = new() { IsChecked = false };
+
+        void UpdateLivePatterns()
+        {
+            string[] tokens = (queryInput.Value ?? string.Empty).Split(
+                ',',
+                StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries
+            );
+            liveHighlight.Patterns = tokens;
+            liveHighlight.CaseSensitive = caseSwitch.IsChecked;
+        }
+
+        queryInput.ValueChanged += _ => UpdateLivePatterns();
+        caseSwitch.CheckedChanged += _ => UpdateLivePatterns();
+        UpdateLivePatterns();
+
+        WrapPanel controls = GalleryHelpers.CreateWrapRow(12.0);
+        controls.Add(queryInput);
+        controls.Add(new NaiveText("Case Sensitive:"));
+        controls.Add(caseSwitch);
+
+        liveBody.Add(controls);
+        liveBody.Add(liveHighlight);
+        page.Add(new NaiveCard("Live Search & Case Sensitivity").Body(liveBody));
+
+        // 3. Custom highlight pill styling & Regex mode (AutoEscape = false)
+        StackPanel styledBody = GalleryHelpers.CreateVerticalStack(12.0);
+        NaiveHighlight customStyleHighlight = new NaiveHighlight(
+            "Build succeeded in 1.24s — 95 passed, 0 failed across net8.0 and net10.0.",
+            "1.24s",
+            "95 passed",
+            "net10.0"
+        ).SetHighlightStyle(
+            background: Color.FromHex("#18A058"),
+            foreground: Color.FromRgb(255, 255, 255),
+            cornerRadius: 4.0,
+            fontWeight: FontWeight.SemiBold
+        );
+
+        NaiveHighlight regexHighlight = new NaiveHighlight(
+            "Release tags: v0.22.1, v1.4.0, and v2.0.0-preview (matched via regex AutoEscape = false).",
+            @"v\d+\.\d+\.\d+(?:-[a-z0-9]+)?"
+        )
+            .SetAutoEscape(false)
+            .SetHighlightStyle(
+                background: Color.FromArgb(64, 240, 160, 32),
+                cornerRadius: 3.0,
+                fontWeight: FontWeight.Medium
+            );
+
+        styledBody.Add(customStyleHighlight);
+        styledBody.Add(regexHighlight);
+        page.Add(
+            new NaiveCard("Custom Pill Style & Regex Mode (AutoEscape = false)").Body(styledBody)
+        );
+
+        return page;
+    }
 }

@@ -343,4 +343,100 @@ public sealed class NaiveDataDisplayControlsTests
         NaiveImageGroup group = new NaiveImageGroup().AddImage(broken);
         Assert.Single(group.Images);
     }
+
+    /// <summary>
+    /// Verifies <see cref="NaiveList"/>, <see cref="NaiveListItem"/>, and <see cref="NaiveThing"/> item registration and click dispatch.
+    /// </summary>
+    [Fact]
+    public void NaiveList_ManagesItemsAndClickEvents()
+    {
+        int clickedIndex = -1;
+        NaiveThing thing = new NaiveThing("Title", "Desc", new NaiveText("Body"))
+            .SetAvatar(new NaiveAvatar("A"))
+            .SetContentIndented(true);
+
+        NaiveList list = new NaiveList()
+            .SetBordered(true)
+            .SetHoverable(true)
+            .SetClickable(true)
+            .SetHeader("Header")
+            .SetFooter("Footer")
+            .AddItem(thing)
+            .AddItem(new NaiveText("Second"));
+
+        list.ItemClicked += (idx, _) => clickedIndex = idx;
+        Assert.Equal(2, list.Items.Count);
+        Assert.True(thing.ContentIndented);
+
+        list.NotifyItemClicked(list.Items[1]);
+        Assert.Equal(1, clickedIndex);
+
+        list.ClearItems();
+        Assert.Empty(list.Items);
+    }
+
+    /// <summary>
+    /// Verifies <see cref="NaiveNumberAnimation"/> headless playback, formatting, precision, and separator options.
+    /// </summary>
+    [Fact]
+    public void NaiveNumberAnimation_FormatsPrecisionSeparatorsAndCompletesHeadless()
+    {
+        bool finished = false;
+        NaiveNumberAnimation anim = new NaiveNumberAnimation(0.0, 12345.678, active: false)
+            .SetPrecision(2)
+            .SetShowSeparator(true)
+            .SetAffixes("$", " USD");
+        anim.Finished += () => finished = true;
+
+        Assert.Equal(0.0, anim.CurrentValue);
+        Assert.Equal("$0.00 USD", anim.FormatNumber(anim.CurrentValue));
+
+        anim.Play();
+        Assert.True(finished);
+        Assert.Equal(12345.678, anim.CurrentValue);
+        Assert.Equal("$12,345.68 USD", anim.FormatNumber(anim.CurrentValue));
+
+        anim.Reset();
+        Assert.Equal(0.0, anim.CurrentValue);
+    }
+
+    /// <summary>
+    /// Verifies <see cref="NaiveHighlight.BuildSegments"/> merges overlapping matches, handles case sensitivity, and supports regex mode.
+    /// </summary>
+    [Fact]
+    public void NaiveHighlight_BuildsMergedSegmentsCaseAndRegexModes()
+    {
+        List<NaiveHighlightSegment> segs = NaiveHighlight.BuildSegments(
+            "Hello NaiveUI and naive world",
+            ["NaiveUI", "naive"],
+            caseSensitive: false,
+            autoEscape: true
+        );
+        Assert.Equal(5, segs.Count);
+        Assert.Equal(new NaiveHighlightSegment("Hello ", false), segs[0]);
+        Assert.Equal(new NaiveHighlightSegment("NaiveUI", true), segs[1]);
+        Assert.Equal(new NaiveHighlightSegment(" and ", false), segs[2]);
+        Assert.Equal(new NaiveHighlightSegment("naive", true), segs[3]);
+        Assert.Equal(new NaiveHighlightSegment(" world", false), segs[4]);
+
+        List<NaiveHighlightSegment> caseSegs = NaiveHighlight.BuildSegments(
+            "Naive and naive",
+            ["Naive"],
+            caseSensitive: true,
+            autoEscape: true
+        );
+        Assert.Equal(2, caseSegs.Count);
+        Assert.True(caseSegs[0].IsHighlighted);
+        Assert.Equal("Naive", caseSegs[0].Text);
+
+        List<NaiveHighlightSegment> regexSegs = NaiveHighlight.BuildSegments(
+            "Version v1.2.3 released",
+            [@"v\d+\.\d+\.\d+"],
+            caseSensitive: false,
+            autoEscape: false
+        );
+        Assert.Equal(3, regexSegs.Count);
+        Assert.True(regexSegs[1].IsHighlighted);
+        Assert.Equal("v1.2.3", regexSegs[1].Text);
+    }
 }
