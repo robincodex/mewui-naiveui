@@ -207,3 +207,25 @@ Distilled root-cause findings verified directly against `Aprillz.MewUI` `0.22.1`
   - `Control.CornerRadius` and `FrameworkElement.SizeChanged` already exist on base classes — avoid shadowing them without `new` (prefer `BorderRadiusOverride` / `SplitSizeChanged`).
   - `Bounds` is declared on `Element` (not `UIElement`); write `<see cref="Element.Bounds"/>` in XML docs to avoid `CS1574`.
   - When resetting a `ScrollViewer` on page switch, call `SetScrollOffsets(0.0, 0.0)` before replacing `Content`, immediately after replacing `Content`, and once more inside `Dispatcher.BeginInvoke` so stale viewport clamps never preserve old scroll offsets.
+
+## 19. Repo-Wide Bug & Performance Audit Lessons (Lifecycle, Measure, Viewport Culling & Static Field Order)
+
+Hard-won findings from auditing every control in `src/MewUI.NaiveUI/Controls/`:
+
+- **Never Use `Window.Bounds` for Overlay Clamping (Audit Rule)**:
+  - In MewUI 0.22.1, `window.Bounds` can be `Rect(0, 0, 0, 0)` while `window.ClientSize` holds the real DIP viewport size. Four separate controls (`NaiveSlider`, `NaiveSelect`, `NaiveAutoComplete`, `NaiveTreeSelect`) silently clamped tooltips/popups against `window.Bounds` until audited. Always grep-verify zero `window.Bounds` usage in overlay positioning.
+- **Overlay Teardown, Reusable Slot Detachment & Pre-Base `GetPosition` (`NaivePopover`, `NaiveDropdown`, `NaiveSwitch`)**:
+  - Any control mounting overlays into `Window.OverlayLayer` MUST close them in **both** `OnVisualRootChanged(Element? oldRoot, Element? newRoot)` (when `newRoot is null`) and `OnDispose()`, and MUST clear `.Content = null` on hosts holding caller-owned `UIElement`s (`PopoverContent`, `HeaderContent`, `ActionContent`, `EmptyContent`) in `Close()` so reopening never throws stale-parent exceptions.
+  - Even simple interactive controls (`NaiveSwitch`) can be detached inside `base.OnMouseUp(e)` / click handlers — always guard with `_isAttached`, sample `e.GetPosition(this)` *before* `base.OnMouseUp(e)`, and re-check `_isAttached` afterward.
+  - Headless xUnit tests call `Measure` without a graphics backend; wrap `MeasureEngineText` helpers (such as in `NaiveDropdownMenuList.MeasureContent`) in `try/catch (InvalidOperationException)` with an approximate width fallback.
+- **Window-Scoped Service Timer Leaks & Duplicate-Close Races (`NaiveMessage`, `NaiveNotification`)**:
+  - `ConditionalWeakTable<Window, Service>` services that manage `DispatcherTimer` auto-dismiss timers MUST subscribe `window.Closed += service.ClearAllImmediate` to stop/dispose all pending timers immediately on window close without launching leave animations.
+  - Guard `RemoveToast` / `Close` with an idempotent state check so racing clicks and timer expirations never double-trigger leave animations or `Closed` events.
+- **Missing `InvalidateMeasure()` on Row/Density Changes (`NaiveTree`, `NaiveDataTable`)**:
+  - Calling only `InvalidateVisual()` in `SetItems`, `SetNodes`, `AddColumn`, `ExpandAll`, `CollapseAll`, `ToggleExpanded`, or `TableSize` leaves parent `StackPanel`/`ScrollViewer` extents stale until an unrelated resize. Always call `InvalidateMeasure()` whenever intrinsic size can change.
+- **Viewport Culling Patterns Across All Scrollable Custom Controls**:
+  - **Uniform-height controls (`NaiveDataTable`, `NaiveTree`, `NaiveTreeSelect`, `NaiveTimePicker`, `NaiveCascader`)**: compute visible `[firstRow, lastRow]` and `HitTestRow` in **O(1)** via arithmetic against `context.GetClipBoundsLocal()` (`Rect?`), dropping 60-row time columns or 1,000-row tables down to ~8–20 visible rows per frame without storing per-frame `_rowRects`.
+  - **Variable-height controls (`NaiveMenu`, `NaiveSelect`, `NaiveAutoComplete`)**: cache `_rows`/`_entryRects` (`EnsureEntryRects`) and binary-search (`O(log N)`) both the first visible entry and pointer hit testing.
+- **Eliminating Per-Frame Render Allocations & C# Static Field Ordering**:
+  - Reuse scratch arrays (e.g., `_colWidths` in `NaiveDataTable`), eliminate LINQ (`Any`/`Select`) inside `OnRender` (`NaiveCascaderFilterList`), and guard `Cursor` property updates (`if (Cursor != next) Cursor = next;`) in `OnMouseMove`.
+  - Replace per-frame `new StrokeStyle { ... }` (`NaiveSpinClock`, `NaiveProgress`, `NaiveButton`, `NaiveDivider`, `NaiveUpload`) with `private static readonly StrokeStyle` fields — and **always declare `DashPattern` / `DashedPattern` arrays *before* the `StrokeStyle` field that references them**, because C# executes static field initializers strictly in textual declaration order (declaring `DashedStrokeStyle` before `DashedPattern` silently sets `DashArray = null`).
