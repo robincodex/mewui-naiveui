@@ -3889,7 +3889,7 @@ public class NaiveTreeSelect : UserControl
     /// </returns>
     private double ComputeAvailablePopupHeight(Window window)
     {
-        double winH = window.Bounds.Height > 0.0 ? window.Bounds.Height : 768.0;
+        double winH = window.ClientSize.Height > 0.0 ? window.ClientSize.Height : 768.0;
         double below = Math.Max(0.0, winH - Bounds.Bottom - 16.0);
         double above = Math.Max(0.0, Bounds.Y - 16.0);
         return Math.Max(below, above);
@@ -3961,7 +3961,7 @@ public class NaiveTreeSelect : UserControl
     /// </returns>
     private bool ComputePopupOpensUpward(Window window)
     {
-        double winH = window.Bounds.Height > 0.0 ? window.Bounds.Height : 768.0;
+        double winH = window.ClientSize.Height > 0.0 ? window.ClientSize.Height : 768.0;
         double below = winH - Bounds.Bottom - 12.0;
         double above = Bounds.Y - 12.0;
         bool preferTop =
@@ -3992,8 +3992,8 @@ public class NaiveTreeSelect : UserControl
     /// </returns>
     private Thickness ComputePopupMargin(Window window, double popupWidth, double estimatedHeight)
     {
-        double winW = window.Bounds.Width > 0.0 ? window.Bounds.Width : 1024.0;
-        double winH = window.Bounds.Height > 0.0 ? window.Bounds.Height : 768.0;
+        double winW = window.ClientSize.Width > 0.0 ? window.ClientSize.Width : 1024.0;
+        double winH = window.ClientSize.Height > 0.0 ? window.ClientSize.Height : 768.0;
 
         bool alignEnd =
             _placement is NaiveTreeSelectPlacement.BottomEnd or NaiveTreeSelectPlacement.TopEnd;
@@ -4618,9 +4618,25 @@ public class NaiveTreeSelect : UserControl
             NaivePalette palette = NaiveTheme.ResolvePalette(Theme);
             double radius = NaiveTheme.Metrics.BorderRadius;
             IReadOnlyList<FlattenedTreeRow> rows = _owner._visibleRows;
-            double indent = _owner._indent;
+            if (rows.Count == 0)
+            {
+                return;
+            }
 
-            for (int i = 0; i < rows.Count; i++)
+            double indent = _owner._indent;
+            int firstRow = 0;
+            int lastRow = rows.Count - 1;
+            Rect? clipOpt = context.GetClipBoundsLocal();
+            if (clipOpt is { Width: > 0.0, Height: > 0.0 } clip)
+            {
+                firstRow = Math.Max(0, (int)Math.Floor((clip.Y - Bounds.Y) / RowHeight));
+                lastRow = Math.Min(
+                    rows.Count - 1,
+                    (int)Math.Floor((clip.Bottom - Bounds.Y) / RowHeight)
+                );
+            }
+
+            for (int i = firstRow; i <= lastRow; i++)
             {
                 FlattenedTreeRow row = rows[i];
                 NaiveTreeSelectOption opt = row.Option;

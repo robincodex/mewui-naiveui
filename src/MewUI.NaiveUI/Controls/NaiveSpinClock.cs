@@ -44,6 +44,15 @@ internal static class NaiveSpinClock
     private const double UniformRadiansPerSecond = Math.PI * 2.0;
 
     /// <summary>
+    /// Shared rounded stroke cap/join style avoiding per-frame allocations on 60/120Hz spinner redraws.
+    /// </summary>
+    private static readonly StrokeStyle SpinnerCapStyle = new()
+    {
+        LineCap = StrokeLineCap.Round,
+        LineJoin = StrokeLineJoin.Round,
+    };
+
+    /// <summary>
     /// Synchronization lock protecting subscriber set and shared animation clock lifecycle.
     /// </summary>
     private static readonly object SyncRoot = new();
@@ -203,12 +212,7 @@ internal static class NaiveSpinClock
             counterClockwise: false
         );
 
-        StrokeStyle capStyle = new()
-        {
-            LineCap = StrokeLineCap.Round,
-            LineJoin = StrokeLineJoin.Round,
-        };
-        context.DrawPath(arc, new Pen(color, stroke, capStyle));
+        context.DrawPath(arc, new Pen(color, stroke, SpinnerCapStyle));
     }
 
     /// <summary>

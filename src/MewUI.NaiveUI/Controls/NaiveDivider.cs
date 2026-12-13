@@ -18,6 +18,11 @@ public class NaiveDivider : Control
     private static readonly double[] DashedPattern = [4.0, 4.0];
 
     /// <summary>
+    /// Cached stroke style for dashed divider segments.
+    /// </summary>
+    private static readonly StrokeStyle DashedStrokeStyle = new() { DashArray = DashedPattern };
+
+    /// <summary>
     /// Identifies the <see cref="Orientation"/> property.
     /// </summary>
     public static readonly MewProperty<Orientation> OrientationProperty =
@@ -337,8 +342,7 @@ public class NaiveDivider : Control
     {
         if (IsDashed)
         {
-            StrokeStyle dashed = new() { DashArray = DashedPattern };
-            context.DrawLine(start, end, new Pen(color, thickness, dashed));
+            context.DrawLine(start, end, new Pen(color, thickness, DashedStrokeStyle));
         }
         else
         {

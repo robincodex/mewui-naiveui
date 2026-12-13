@@ -2751,11 +2751,6 @@ internal sealed class NaiveCascaderFilterList : Control
     private readonly IReadOnlyList<IReadOnlyList<NaiveCascaderOption>> _paths;
 
     /// <summary>
-    /// Cached row hit rectangles aligned with <see cref="_paths"/>.
-    /// </summary>
-    private readonly List<Rect> _rowRects = [];
-
-    /// <summary>
     /// Currently hovered row index, or <c>-1</c>.
     /// </summary>
     private int _hoveredIndex = -1;
@@ -2806,7 +2801,6 @@ internal sealed class NaiveCascaderFilterList : Control
     /// </param>
     protected override void OnRender(IGraphicsContext context)
     {
-        _rowRects.Clear();
         NaivePalette palette = NaiveTheme.ResolvePalette(Theme);
         IGraphicsFactory factory = GetGraphicsFactory();
         uint dpi = GetDpi();
@@ -2820,15 +2814,30 @@ internal sealed class NaiveCascaderFilterList : Control
         bool multiple = _owner.IsMultiple;
         string? selectedSingleValue = _owner.SelectedValue;
 
-        for (int i = 0; i < _paths.Count; i++)
+        if (_paths.Count == 0)
+        {
+            return;
+        }
+
+        int firstRow = 0;
+        int lastRow = _paths.Count - 1;
+        Rect? clipOpt = context.GetClipBoundsLocal();
+        if (clipOpt is { Width: > 0.0, Height: > 0.0 } clip)
+        {
+            firstRow = Math.Max(0, (int)Math.Floor((clip.Y - Bounds.Y) / RowHeight));
+            lastRow = Math.Min(
+                _paths.Count - 1,
+                (int)Math.Floor((clip.Bottom - Bounds.Y) / RowHeight)
+            );
+        }
+
+        for (int i = firstRow; i <= lastRow; i++)
         {
             IReadOnlyList<NaiveCascaderOption> path = _paths[i];
             NaiveCascaderOption leaf = path[^1];
-            bool disabled = path.Any(p => p.Disabled);
+            bool disabled = IsPathDisabled(path);
             double y = i * RowHeight;
-            Rect localRect = new(0.0, y, Bounds.Width, RowHeight);
             Rect drawRect = new(Bounds.X, Bounds.Y + y, Bounds.Width, RowHeight);
-            _rowRects.Add(localRect);
 
             if (!disabled && i == _hoveredIndex)
             {
@@ -2863,7 +2872,7 @@ internal sealed class NaiveCascaderFilterList : Control
                 : isSelected ? palette.Primary
                 : palette.Text2;
 
-            string display = string.Join(_owner.Separator, path.Select(o => o.Label));
+            string display = FormatPathLabel(path, _owner.Separator);
             Rect textRect = new(
                 textLeft,
                 drawRect.Y,
@@ -2911,18 +2920,13 @@ internal sealed class NaiveCascaderFilterList : Control
     protected override void OnMouseMove(MouseEventArgs e)
     {
         base.OnMouseMove(e);
-        Point pos = e.GetPosition(this);
-        int hit = -1;
-        for (int i = 0; i < _rowRects.Count; i++)
+        int hit = HitTestFilteredRow(e.GetPosition(this));
+        CursorType? nextCursor = hit >= 0 ? CursorType.Hand : null;
+        if (Cursor != nextCursor)
         {
-            if (!_paths[i].Any(p => p.Disabled) && _rowRects[i].Contains(pos))
-            {
-                hit = i;
-                break;
-            }
+            Cursor = nextCursor;
         }
 
-        Cursor = hit >= 0 ? CursorType.Hand : null;
         if (hit != _hoveredIndex)
         {
             _hoveredIndex = hit;
@@ -2944,25 +2948,100 @@ internal sealed class NaiveCascaderFilterList : Control
             return;
         }
 
-        Point pos = e.GetPosition(this);
-        for (int i = 0; i < _rowRects.Count; i++)
+        int hit = HitTestFilteredRow(e.GetPosition(this));
+        if (hit < 0)
         {
-            if (_paths[i].Any(p => p.Disabled) || !_rowRects[i].Contains(pos))
-            {
-                continue;
-            }
-
-            e.Handled = true;
-            if (_owner.IsMultiple)
-            {
-                _owner.ToggleOptionChecked(_paths[i][^1]);
-            }
-            else
-            {
-                _owner.CommitSingleSelection(_paths[i], closePopup: true);
-            }
-
             return;
         }
+
+        e.Handled = true;
+        if (_owner.IsMultiple)
+        {
+            _owner.ToggleOptionChecked(_paths[hit][^1]);
+        }
+        else
+        {
+            _owner.CommitSingleSelection(_paths[hit], closePopup: true);
+        }
+    }
+
+    /// <summary>
+    /// Resolves the enabled filtered row index at <paramref name="pos"/> in O(1) time.
+    /// </summary>
+    /// <param name="pos">
+    /// Local pointer position.
+    /// </param>
+    /// <returns>
+    /// Matching enabled row index, or <c>-1</c>.
+    /// </returns>
+    private int HitTestFilteredRow(Point pos)
+    {
+        if (pos.X < 0.0 || pos.X > Bounds.Width || pos.Y < 0.0 || _paths.Count == 0)
+        {
+            return -1;
+        }
+
+        int idx = (int)(pos.Y / RowHeight);
+        if (idx >= 0 && idx < _paths.Count && !IsPathDisabled(_paths[idx]))
+        {
+            return idx;
+        }
+
+        return -1;
+    }
+
+    /// <summary>
+    /// Checks whether any segment in <paramref name="path"/> is disabled without LINQ allocations.
+    /// </summary>
+    /// <param name="path">
+    /// Cascader option path.
+    /// </param>
+    /// <returns>
+    /// <c>true</c> if any option in the path is disabled; otherwise <c>false</c>.
+    /// </returns>
+    private static bool IsPathDisabled(IReadOnlyList<NaiveCascaderOption> path)
+    {
+        for (int i = 0; i < path.Count; i++)
+        {
+            if (path[i].Disabled)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Joins option labels along <paramref name="path"/> using <paramref name="separator"/> without LINQ iterator allocations.
+    /// </summary>
+    /// <param name="path">
+    /// Cascader option path.
+    /// </param>
+    /// <param name="separator">
+    /// Display separator string.
+    /// </param>
+    /// <returns>
+    /// Joined path string.
+    /// </returns>
+    private static string FormatPathLabel(IReadOnlyList<NaiveCascaderOption> path, string separator)
+    {
+        if (path.Count == 0)
+        {
+            return string.Empty;
+        }
+
+        if (path.Count == 1)
+        {
+            return path[0].Label;
+        }
+
+        string[] labels = new string[path.Count];
+        for (int i = 0; i < path.Count; i++)
+        {
+            labels[i] = path[i].Label;
+        }
+
+        return string.Join(separator, labels);
     }
 }

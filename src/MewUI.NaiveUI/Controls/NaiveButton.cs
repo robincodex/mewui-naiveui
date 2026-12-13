@@ -23,6 +23,15 @@ public class NaiveButton : Button
     private static readonly double[] DashedPattern = [4.0, 3.0];
 
     /// <summary>
+    /// Cached stroke style for dashed button outlines.
+    /// </summary>
+    private static readonly StrokeStyle DashedStrokeStyle = new()
+    {
+        DashArray = DashedPattern,
+        LineCap = StrokeLineCap.Flat,
+    };
+
+    /// <summary>
     /// NaiveUI wave and transition easing curve matching CSS <c>cubic-bezier(0, 0, 0.2, 1)</c>.
     /// </summary>
     private static readonly Func<double, double> EaseOutCurve = Easing.CubicBezier(
@@ -1016,11 +1025,6 @@ public class NaiveButton : Button
         {
             if (IsDashed)
             {
-                StrokeStyle dashedStyle = new()
-                {
-                    DashArray = DashedPattern,
-                    LineCap = StrokeLineCap.Flat,
-                };
                 Rect strokeRect = new(
                     rect.X + 0.5,
                     rect.Y + 0.5,
@@ -1031,7 +1035,7 @@ public class NaiveButton : Button
                     context,
                     strokeRect,
                     radius,
-                    new Pen(border, metrics.BorderThickness, dashedStyle),
+                    new Pen(border, metrics.BorderThickness, DashedStrokeStyle),
                     _groupCornerMask
                 );
             }

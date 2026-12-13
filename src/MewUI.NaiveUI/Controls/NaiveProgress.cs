@@ -17,6 +17,15 @@ namespace MewUI.NaiveUI.Controls;
 public class NaiveProgress : Control
 {
     /// <summary>
+    /// Shared rounded stroke style reused across circular, dashboard, and multiple-circle progress arcs.
+    /// </summary>
+    private static readonly StrokeStyle RoundedCapStyle = new()
+    {
+        LineCap = StrokeLineCap.Round,
+        LineJoin = StrokeLineJoin.Round,
+    };
+
+    /// <summary>
     /// Cycle period in seconds for the linear <see cref="Processing"/> shimmer wave.
     /// </summary>
     private const double ProcessingPeriodSeconds = 2.0;
@@ -1351,12 +1360,7 @@ public class NaiveProgress : Control
         PathGeometry arcPath = new();
         arcPath.Arc(cx, cy, radius, radius, startAngle, endAngle, counterClockwise: false);
 
-        StrokeStyle capStyle = new()
-        {
-            LineCap = StrokeLineCap.Round,
-            LineJoin = StrokeLineJoin.Round,
-        };
-        context.DrawPath(arcPath, new Pen(color, stroke, capStyle));
+        context.DrawPath(arcPath, new Pen(color, stroke, RoundedCapStyle));
     }
 
     /// <summary>

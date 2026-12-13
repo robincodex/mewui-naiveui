@@ -1,6 +1,7 @@
 using Aprillz.MewUI;
 using Aprillz.MewUI.Controls;
 using Aprillz.MewUI.Rendering;
+using Aprillz.MewUI.Text;
 
 namespace MewUI.NaiveUI.Controls;
 
@@ -134,9 +135,24 @@ public class NaiveTree : Control
     private readonly HashSet<string> _checkedKeys = new(StringComparer.Ordinal);
 
     /// <summary>
-    /// Flattened visible rows rebuilt during render.
+    /// Flattened visible rows cached across frames and rebuilt only when tree structure or width changes.
     /// </summary>
     private readonly List<FlattenedNode> _rows = [];
+
+    /// <summary>
+    /// Indicates whether <see cref="_rows"/> must be rebuilt before rendering or hit testing.
+    /// </summary>
+    private bool _rowsDirty = true;
+
+    /// <summary>
+    /// Last width used to populate <see cref="_rows"/>.
+    /// </summary>
+    private double _rowsBuiltWidth = -1.0;
+
+    /// <summary>
+    /// Last <see cref="IsCheckable"/> value used to populate <see cref="_rows"/>.
+    /// </summary>
+    private bool _rowsBuiltCheckable;
 
     /// <summary>
     /// Hovered row index, or <c>-1</c>.
@@ -209,6 +225,7 @@ public class NaiveTree : Control
             if (_isCheckable != value)
             {
                 _isCheckable = value;
+                _rowsDirty = true;
                 InvalidateVisual();
             }
         }
@@ -228,6 +245,8 @@ public class NaiveTree : Control
         ArgumentNullException.ThrowIfNull(nodes);
         _nodes.Clear();
         _nodes.AddRange(nodes);
+        _rowsDirty = true;
+        InvalidateMeasure();
         InvalidateVisual();
         return this;
     }
@@ -256,6 +275,8 @@ public class NaiveTree : Control
     public NaiveTree ExpandAll()
     {
         CollectParentKeys(_nodes, _expandedKeys);
+        _rowsDirty = true;
+        InvalidateMeasure();
         InvalidateVisual();
         return this;
     }
@@ -269,6 +290,8 @@ public class NaiveTree : Control
     public NaiveTree CollapseAll()
     {
         _expandedKeys.Clear();
+        _rowsDirty = true;
+        InvalidateMeasure();
         InvalidateVisual();
         return this;
     }
@@ -297,6 +320,8 @@ public class NaiveTree : Control
             _expandedKeys.Remove(key);
         }
 
+        _rowsDirty = true;
+        InvalidateMeasure();
         InvalidateVisual();
     }
 
@@ -344,17 +369,40 @@ public class NaiveTree : Control
     /// </param>
     protected override void OnRender(IGraphicsContext context)
     {
-        _rows.Clear();
-        NaivePalette palette = NaiveTheme.ResolvePalette(Theme);
-        double cursorY = 0;
-        BuildRows(_nodes, 0, Bounds.Width, ref cursorY);
+        EnsureRows(Bounds.Width);
+        if (_rows.Count == 0)
+        {
+            return;
+        }
 
-        for (int i = 0; i < _rows.Count; i++)
+        NaivePalette palette = NaiveTheme.ResolvePalette(Theme);
+        IGraphicsFactory factory = GetGraphicsFactory();
+        uint dpi = GetDpi();
+        TextRunStyle baseStyle = GetTextRunStyle();
+        Color activeBg = palette.IsDark
+            ? palette.Primary.WithAlpha(36)
+            : palette.Primary.WithAlpha(24);
+        bool effectivelyEnabled = IsEffectivelyEnabled;
+
+        // O(1) viewport culling for fixed-height tree rows inside ScrollViewer.
+        int firstRow = 0;
+        int lastRow = _rows.Count - 1;
+        Rect? clipOpt = context.GetClipBoundsLocal();
+        if (clipOpt is { Width: > 0.0, Height: > 0.0 } clip)
+        {
+            firstRow = Math.Max(0, (int)Math.Floor((clip.Y - Bounds.Y) / RowHeight));
+            lastRow = Math.Min(
+                _rows.Count - 1,
+                (int)Math.Floor((clip.Bottom - Bounds.Y) / RowHeight)
+            );
+        }
+
+        for (int i = firstRow; i <= lastRow; i++)
         {
             FlattenedNode row = _rows[i];
             NaiveTreeNode node = row.Node;
             bool selected = string.Equals(_selectedKey, node.Key, StringComparison.Ordinal);
-            bool hovered = i == _hoveredRow && !node.Disabled && IsEffectivelyEnabled;
+            bool hovered = i == _hoveredRow && !node.Disabled && effectivelyEnabled;
 
             Rect drawRow = new(
                 Bounds.X + row.RowRect.X,
@@ -365,9 +413,6 @@ public class NaiveTree : Control
 
             if (selected)
             {
-                Color activeBg = palette.IsDark
-                    ? palette.Primary.WithAlpha(36)
-                    : palette.Primary.WithAlpha(24);
                 context.FillRoundedRectangle(drawRow, 3.0, 3.0, activeBg);
             }
             else if (hovered)
@@ -450,9 +495,9 @@ public class NaiveTree : Control
             );
             NaiveTextDrawing.Draw(
                 context,
-                GetGraphicsFactory(),
-                GetDpi(),
-                GetTextRunStyle(),
+                factory,
+                dpi,
+                in baseStyle,
                 node.Label,
                 textRect,
                 fg,
@@ -480,7 +525,12 @@ public class NaiveTree : Control
         if (hit != _hoveredRow)
         {
             _hoveredRow = hit;
-            Cursor = hit >= 0 && !_rows[hit].Node.Disabled ? CursorType.Hand : null;
+            CursorType? nextCursor = hit >= 0 && !_rows[hit].Node.Disabled ? CursorType.Hand : null;
+            if (Cursor != nextCursor)
+            {
+                Cursor = nextCursor;
+            }
+
             InvalidateVisual();
         }
     }
@@ -667,7 +717,32 @@ public class NaiveTree : Control
     }
 
     /// <summary>
-    /// Finds the visible row index containing <paramref name="localPos"/>, or <c>-1</c>.
+    /// Rebuilds the cached flattened <see cref="_rows"/> list only when structure, width, or checkable state changed.
+    /// </summary>
+    /// <param name="width">
+    /// Current tree width in DIPs.
+    /// </param>
+    private void EnsureRows(double width)
+    {
+        if (
+            !_rowsDirty
+            && Math.Abs(_rowsBuiltWidth - width) <= 0.01
+            && _rowsBuiltCheckable == _isCheckable
+        )
+        {
+            return;
+        }
+
+        _rows.Clear();
+        double cursorY = 0.0;
+        BuildRows(_nodes, 0, width, ref cursorY);
+        _rowsBuiltWidth = width;
+        _rowsBuiltCheckable = _isCheckable;
+        _rowsDirty = false;
+    }
+
+    /// <summary>
+    /// Finds the visible row index containing <paramref name="localPos"/> in O(1) time, or <c>-1</c>.
     /// </summary>
     /// <param name="localPos">
     /// Local pointer position.
@@ -677,12 +752,16 @@ public class NaiveTree : Control
     /// </returns>
     private int HitTestRow(Point localPos)
     {
-        for (int i = 0; i < _rows.Count; i++)
+        EnsureRows(Bounds.Width);
+        if (localPos.Y < 0.0 || _rows.Count == 0)
         {
-            if (_rows[i].RowRect.Contains(localPos))
-            {
-                return i;
-            }
+            return -1;
+        }
+
+        int idx = (int)(localPos.Y / RowHeight);
+        if (idx >= 0 && idx < _rows.Count && _rows[idx].RowRect.Contains(localPos))
+        {
+            return idx;
         }
 
         return -1;

@@ -1579,7 +1579,23 @@ internal sealed class NaiveTimeColumnList : Control
         };
 
         int selectedValue = _getSelectedValue();
-        for (int i = 0; i < _items.Count; i++)
+        int firstRow = 0;
+        int lastRow = _items.Count - 1;
+        Rect? clipOpt = context.GetClipBoundsLocal();
+        if (clipOpt is { Width: > 0.0, Height: > 0.0 } clip)
+        {
+            firstRow = Math.Max(0, (int)Math.Floor((clip.Y - Bounds.Y) / RowHeight));
+            lastRow = Math.Min(
+                _items.Count - 1,
+                (int)Math.Floor((clip.Bottom - Bounds.Y) / RowHeight)
+            );
+        }
+
+        Color activeBg = palette.IsDark
+            ? palette.Primary.WithAlpha(42)
+            : palette.Primary.WithAlpha(28);
+
+        for (int i = firstRow; i <= lastRow; i++)
         {
             (int value, string label) = _items[i];
             bool disabled = _isItemDisabled(value);
@@ -1595,9 +1611,6 @@ internal sealed class NaiveTimeColumnList : Control
 
             if (active)
             {
-                Color activeBg = palette.IsDark
-                    ? palette.Primary.WithAlpha(42)
-                    : palette.Primary.WithAlpha(28);
                 context.FillRoundedRectangle(rowRect, 3.0, 3.0, activeBg);
             }
             else if (hovered)

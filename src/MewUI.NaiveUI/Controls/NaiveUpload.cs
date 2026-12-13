@@ -37,6 +37,11 @@ internal sealed class NaiveUploadDraggerSurface : UserControl
     private static readonly double[] DashPattern = [5.0, 4.0];
 
     /// <summary>
+    /// Cached stroke style for the dashed upload drop-zone border.
+    /// </summary>
+    private static readonly StrokeStyle DashedStrokeStyle = new() { DashArray = DashPattern };
+
+    /// <summary>
     /// Primary instructional text.
     /// </summary>
     private readonly TextBlock _titleBlock;
@@ -184,7 +189,7 @@ internal sealed class NaiveUploadDraggerSurface : UserControl
             strokeRect,
             radius,
             radius,
-            new Pen(border, 1.0, new StrokeStyle { DashArray = DashPattern })
+            new Pen(border, 1.0, DashedStrokeStyle)
         );
     }
 

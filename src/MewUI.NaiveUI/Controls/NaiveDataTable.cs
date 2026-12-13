@@ -1,6 +1,7 @@
 using Aprillz.MewUI;
 using Aprillz.MewUI.Controls;
 using Aprillz.MewUI.Rendering;
+using Aprillz.MewUI.Text;
 
 namespace MewUI.NaiveUI.Controls;
 
@@ -119,6 +120,11 @@ public class NaiveDataTable<TItem> : Control
     private readonly List<Rect> _headerRects = [];
 
     /// <summary>
+    /// Reusable column width buffer avoiding per-frame array allocations during rendering.
+    /// </summary>
+    private double[] _colWidths = [];
+
+    /// <summary>
     /// Backing field for <see cref="TableSize"/>.
     /// </summary>
     private NaiveSize _tableSize = NaiveSize.Medium;
@@ -200,8 +206,12 @@ public class NaiveDataTable<TItem> : Control
         get => _tableSize;
         set
         {
-            _tableSize = value;
-            InvalidateVisual();
+            if (_tableSize != value)
+            {
+                _tableSize = value;
+                InvalidateMeasure();
+                InvalidateVisual();
+            }
         }
     }
 
@@ -289,6 +299,7 @@ public class NaiveDataTable<TItem> : Control
     {
         ArgumentNullException.ThrowIfNull(column);
         _columns.Add(column);
+        InvalidateMeasure();
         InvalidateVisual();
         return this;
     }
@@ -309,6 +320,7 @@ public class NaiveDataTable<TItem> : Control
         _sourceItems.AddRange(items);
         _selectedIndex = -1;
         RebuildDisplayItems();
+        InvalidateMeasure();
         InvalidateVisual();
         return this;
     }
@@ -421,6 +433,12 @@ public class NaiveDataTable<TItem> : Control
         double[] colWidths = ComputeColumnWidths(rect.Width);
         double headerH = GetHeaderHeight();
         double rowH = GetRowHeight();
+        IGraphicsFactory factory = GetGraphicsFactory();
+        uint dpi = GetDpi();
+        TextRunStyle baseStyle = GetTextRunStyle();
+        Rect? clipOpt = context.GetClipBoundsLocal();
+        bool useClipCull = clipOpt is { Width: > 0.0, Height: > 0.0 };
+        Rect clip = clipOpt ?? default;
 
         // Header background strip.
         Color headerBg = palette.IsDark
@@ -451,9 +469,9 @@ public class NaiveDataTable<TItem> : Control
             Rect textRect = new(colX + 12.0, rect.Y, Math.Max(0, cw - 24.0 - sortReserve), headerH);
             NaiveTextDrawing.Draw(
                 context,
-                GetGraphicsFactory(),
-                GetDpi(),
-                GetTextRunStyle(),
+                factory,
+                dpi,
+                in baseStyle,
                 col.Title,
                 textRect,
                 palette.Text1,
@@ -499,7 +517,7 @@ public class NaiveDataTable<TItem> : Control
             pixelSnap: true
         );
 
-        // Render empty placeholder or data rows.
+        // Render empty placeholder or viewport-culled data rows.
         if (_displayItems.Count == 0)
         {
             Rect emptyRect = new(
@@ -508,31 +526,50 @@ public class NaiveDataTable<TItem> : Control
                 rect.Width,
                 Math.Max(40.0, rect.Height - headerH)
             );
-            DrawEngineText(
+            NaiveTextDrawing.Draw(
                 context,
-                EmptyText.AsSpan(),
+                factory,
+                dpi,
+                in baseStyle,
+                EmptyText,
                 emptyRect,
                 palette.Text3,
-                TextAlignment.Center,
-                TextAlignment.Center,
-                TextWrapping.NoWrap,
-                TextTrimming.None,
+                horizontalAlignment: TextAlignment.Center,
+                verticalAlignment: TextAlignment.Center,
+                wrapping: TextWrapping.NoWrap,
+                trimming: TextTrimming.None,
                 owner: this,
                 transient: true
             );
         }
         else
         {
-            for (int r = 0; r < _displayItems.Count; r++)
+            int firstRow = 0;
+            int lastRow = _displayItems.Count - 1;
+            if (useClipCull)
+            {
+                double bodyTop = rect.Y + headerH;
+                firstRow = Math.Max(0, (int)Math.Floor((clip.Y - bodyTop) / rowH));
+                lastRow = Math.Min(
+                    _displayItems.Count - 1,
+                    (int)Math.Floor((clip.Bottom - bodyTop) / rowH)
+                );
+            }
+
+            Color selectedFill = palette.IsDark
+                ? palette.Primary.WithAlpha(34)
+                : palette.Primary.WithAlpha(22);
+            Color stripeFill = palette.IsDark
+                ? Color.FromArgb(10, 255, 255, 255)
+                : palette.ActionBackground;
+
+            for (int r = firstRow; r <= lastRow; r++)
             {
                 double rowY = rect.Y + headerH + r * rowH;
                 Rect rowRect = new(rect.X, rowY, rect.Width, rowH);
 
                 if (r == _selectedIndex)
                 {
-                    Color selectedFill = palette.IsDark
-                        ? palette.Primary.WithAlpha(34)
-                        : palette.Primary.WithAlpha(22);
                     context.FillRectangle(rowRect, selectedFill);
                 }
                 else if (r == _hoveredRow)
@@ -541,9 +578,6 @@ public class NaiveDataTable<TItem> : Control
                 }
                 else if (_isStriped && r % 2 == 1)
                 {
-                    Color stripeFill = palette.IsDark
-                        ? Color.FromArgb(10, 255, 255, 255)
-                        : palette.ActionBackground;
                     context.FillRectangle(rowRect, stripeFill);
                 }
 
@@ -555,15 +589,18 @@ public class NaiveDataTable<TItem> : Control
                     double cw = colWidths[c];
                     string text = col.TextSelector(item) ?? string.Empty;
                     Rect textRect = new(cellX + 12.0, rowY, Math.Max(0, cw - 24.0), rowH);
-                    DrawEngineText(
+                    NaiveTextDrawing.Draw(
                         context,
-                        text.AsSpan(),
+                        factory,
+                        dpi,
+                        in baseStyle,
+                        text,
                         textRect,
                         palette.Text2,
-                        col.Alignment,
-                        TextAlignment.Center,
-                        TextWrapping.NoWrap,
-                        TextTrimming.CharacterEllipsis,
+                        horizontalAlignment: col.Alignment,
+                        verticalAlignment: TextAlignment.Center,
+                        wrapping: TextWrapping.NoWrap,
+                        trimming: TextTrimming.CharacterEllipsis,
                         owner: this,
                         transient: true
                     );
@@ -630,7 +667,12 @@ public class NaiveDataTable<TItem> : Control
             _hoveredHeader = nextHeader;
             _hoveredRow = nextRow;
             bool hand = (nextHeader >= 0 && _columns[nextHeader].IsSortable) || nextRow >= 0;
-            Cursor = hand ? CursorType.Hand : null;
+            CursorType? nextCursor = hand ? CursorType.Hand : null;
+            if (Cursor != nextCursor)
+            {
+                Cursor = nextCursor;
+            }
+
             InvalidateVisual();
         }
     }
@@ -731,7 +773,12 @@ public class NaiveDataTable<TItem> : Control
     /// </returns>
     private double[] ComputeColumnWidths(double totalWidth)
     {
-        double[] widths = new double[_columns.Count];
+        if (_colWidths.Length != _columns.Count)
+        {
+            _colWidths = new double[_columns.Count];
+        }
+
+        double[] widths = _colWidths;
         double fixedSum = 0;
         int flexCount = 0;
 

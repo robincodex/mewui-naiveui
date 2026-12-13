@@ -2006,8 +2006,8 @@ public class NaiveAutoComplete : UserControl
     )
     {
         Rect a = Bounds;
-        double maxW = window.Bounds.Width > 0 ? window.Bounds.Width : 1024.0;
-        double maxH = window.Bounds.Height > 0 ? window.Bounds.Height : 768.0;
+        double maxW = window.ClientSize.Width > 0.0 ? window.ClientSize.Width : 1024.0;
+        double maxH = window.ClientSize.Height > 0.0 ? window.ClientSize.Height : 768.0;
 
         bool alignEnd =
             _placement is NaiveAutoCompletePlacement.BottomEnd or NaiveAutoCompletePlacement.TopEnd;
@@ -2381,7 +2381,12 @@ internal sealed class NaiveAutoCompleteMenuList : Control
     /// </param>
     protected override void OnRender(IGraphicsContext context)
     {
-        _entryRects.Clear();
+        EnsureEntryRects(Bounds.Width);
+        if (_entries.Count == 0)
+        {
+            return;
+        }
+
         NaivePalette palette = NaiveTheme.ResolvePalette(Theme);
         IGraphicsFactory factory = GetGraphicsFactory();
         uint dpi = GetDpi();
@@ -2392,16 +2397,27 @@ internal sealed class NaiveAutoCompleteMenuList : Control
             Weight = FontWeight.Normal,
         };
 
-        double cursorY = 0.0;
-        for (int i = 0; i < _entries.Count; i++)
+        Rect? clipOpt = context.GetClipBoundsLocal();
+        bool useClipCull = clipOpt is { Width: > 0.0, Height: > 0.0 };
+        Rect clip = clipOpt ?? default;
+        double visTop = useClipCull ? clip.Y - Bounds.Y : double.NegativeInfinity;
+        double visBottom = useClipCull ? clip.Bottom - Bounds.Y : double.PositiveInfinity;
+        int startIdx = useClipCull ? FindFirstVisibleEntry(visTop) : 0;
+
+        for (int i = startIdx; i < _entries.Count; i++)
         {
+            Rect localRect = _entryRects[i];
+            if (useClipCull && localRect.Y > visBottom)
+            {
+                break;
+            }
+
             NaiveAutoCompleteMenuEntry entry = _entries[i];
             if (entry.IsGroupHeader)
             {
-                _entryRects.Add(default);
                 Rect headerRect = new(
                     Bounds.X + 10.0,
-                    Bounds.Y + cursorY,
+                    Bounds.Y + localRect.Y,
                     Math.Max(0.0, Bounds.Width - 20.0),
                     GroupHeaderHeight
                 );
@@ -2422,14 +2438,11 @@ internal sealed class NaiveAutoCompleteMenuList : Control
                     owner: this,
                     transient: true
                 );
-                cursorY += GroupHeaderHeight;
                 continue;
             }
 
             NaiveAutoCompleteOption option = entry.Option!;
-            Rect localRect = new(0.0, cursorY, Bounds.Width, ItemHeight);
-            Rect drawRect = new(Bounds.X, Bounds.Y + cursorY, Bounds.Width, ItemHeight);
-            _entryRects.Add(localRect);
+            Rect drawRect = new(Bounds.X, Bounds.Y + localRect.Y, Bounds.Width, ItemHeight);
 
             if (i == _highlightedIndex && !option.Disabled)
             {
@@ -2461,8 +2474,6 @@ internal sealed class NaiveAutoCompleteMenuList : Control
                 owner: this,
                 transient: true
             );
-
-            cursorY += ItemHeight;
         }
     }
 
@@ -2480,22 +2491,13 @@ internal sealed class NaiveAutoCompleteMenuList : Control
             return;
         }
 
-        Point pos = e.GetPosition(this);
-        int hit = -1;
-        for (int i = 0; i < _entryRects.Count; i++)
+        int hit = HitTestEnabledEntry(e.GetPosition(this));
+        CursorType? nextCursor = hit >= 0 ? CursorType.Hand : null;
+        if (Cursor != nextCursor)
         {
-            if (
-                !_entries[i].IsGroupHeader
-                && _entries[i].Option is { Disabled: false }
-                && _entryRects[i].Contains(pos)
-            )
-            {
-                hit = i;
-                break;
-            }
+            Cursor = nextCursor;
         }
 
-        Cursor = hit >= 0 ? CursorType.Hand : null;
         if (hit >= 0 && hit != _highlightedIndex)
         {
             _highlightedIndex = hit;
@@ -2518,20 +2520,107 @@ internal sealed class NaiveAutoCompleteMenuList : Control
             return;
         }
 
-        Point pos = e.GetPosition(this);
-        for (int i = 0; i < _entryRects.Count; i++)
+        int hit = HitTestEnabledEntry(e.GetPosition(this));
+        if (hit >= 0 && _entries[hit].Option is { } opt)
         {
-            if (
-                !_entries[i].IsGroupHeader
-                && _entries[i].Option is { Disabled: false } opt
-                && _entryRects[i].Contains(pos)
-            )
+            e.Handled = true;
+            _onSelect(opt);
+        }
+    }
+
+    /// <summary>
+    /// Ensures cached local entry rectangles match the current entry list and width.
+    /// </summary>
+    /// <param name="width">
+    /// Current list width in DIPs.
+    /// </param>
+    private void EnsureEntryRects(double width)
+    {
+        if (
+            _entryRects.Count == _entries.Count
+            && (_entryRects.Count == 0 || Math.Abs(_entryRects[0].Width - width) <= 0.01)
+        )
+        {
+            return;
+        }
+
+        _entryRects.Clear();
+        double cursorY = 0.0;
+        for (int i = 0; i < _entries.Count; i++)
+        {
+            double h = _entries[i].IsGroupHeader ? GroupHeaderHeight : ItemHeight;
+            _entryRects.Add(new Rect(0.0, cursorY, width, h));
+            cursorY += h;
+        }
+    }
+
+    /// <summary>
+    /// Binary-searches entry rectangles for the first entry whose bottom edge reaches <paramref name="visTop"/>.
+    /// </summary>
+    /// <param name="visTop">
+    /// Visible top Y coordinate in local DIPs.
+    /// </param>
+    /// <returns>
+    /// Index of the first potentially visible entry.
+    /// </returns>
+    private int FindFirstVisibleEntry(double visTop)
+    {
+        int lo = 0;
+        int hi = _entryRects.Count;
+        while (lo < hi)
+        {
+            int mid = lo + ((hi - lo) >> 1);
+            if (_entryRects[mid].Bottom < visTop)
             {
-                e.Handled = true;
-                _onSelect(opt);
-                return;
+                lo = mid + 1;
+            }
+            else
+            {
+                hi = mid;
             }
         }
+
+        return lo;
+    }
+
+    /// <summary>
+    /// Binary-searches for an enabled non-header entry containing <paramref name="pos"/>.
+    /// </summary>
+    /// <param name="pos">
+    /// Local pointer position.
+    /// </param>
+    /// <returns>
+    /// Matching entry index, or <c>-1</c>.
+    /// </returns>
+    private int HitTestEnabledEntry(Point pos)
+    {
+        EnsureEntryRects(Bounds.Width);
+        int lo = 0;
+        int hi = _entryRects.Count - 1;
+        while (lo <= hi)
+        {
+            int mid = lo + ((hi - lo) >> 1);
+            Rect rect = _entryRects[mid];
+            if (pos.Y < rect.Y)
+            {
+                hi = mid - 1;
+            }
+            else if (pos.Y > rect.Bottom)
+            {
+                lo = mid + 1;
+            }
+            else
+            {
+                return
+                    !_entries[mid].IsGroupHeader
+                    && _entries[mid].Option is { Disabled: false }
+                    && rect.Contains(pos)
+                    ? mid
+                    : -1;
+            }
+        }
+
+        return -1;
     }
 }
 
