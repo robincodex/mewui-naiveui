@@ -5,7 +5,9 @@ using Aprillz.MewUI.Rendering;
 namespace MewUI.NaiveUI.Controls;
 
 /// <summary>
-/// NaiveUI notification badge supporting standalone pills, numeric overflow (<c>99+</c>), and dot indicators overlaid on a child element.
+/// NaiveUI notification badge matching <c>n-badge</c>, supporting numeric overflow (<c>99+</c>),
+/// string text badges (<c>"New"</c>), dot indicators, animated VSync <see cref="Processing"/> pulse waves,
+/// custom colors with automatic luminance contrast, and pixel <see cref="Offset"/> fine-tuning.
 /// </summary>
 /// <remarks>
 /// Mirrors <c>通用/头像/亮色/数量</c> from the Sketch design library with 18px capsule height and error-red default accent.
@@ -18,6 +20,11 @@ public class NaiveBadge : UserControl
     private int _value;
 
     /// <summary>
+    /// Backing field for <see cref="TextValue"/>.
+    /// </summary>
+    private string? _textValue;
+
+    /// <summary>
     /// Backing field for <see cref="Max"/>.
     /// </summary>
     private int _max = 99;
@@ -28,14 +35,39 @@ public class NaiveBadge : UserControl
     private bool _isDot;
 
     /// <summary>
+    /// Backing field for <see cref="Show"/>.
+    /// </summary>
+    private bool _show = true;
+
+    /// <summary>
     /// Backing field for <see cref="ShowZero"/>.
     /// </summary>
     private bool _showZero;
 
     /// <summary>
+    /// Backing field for <see cref="Processing"/>.
+    /// </summary>
+    private bool _processing;
+
+    /// <summary>
     /// Backing field for <see cref="Status"/>.
     /// </summary>
     private NaiveStatus _status = NaiveStatus.Error;
+
+    /// <summary>
+    /// Backing field for <see cref="ColorOverride"/>.
+    /// </summary>
+    private Color? _colorOverride;
+
+    /// <summary>
+    /// Backing field for <see cref="Offset"/>.
+    /// </summary>
+    private Point _offset;
+
+    /// <summary>
+    /// Tracks whether this badge is attached to a live visual root (for <see cref="Processing"/> animation subscription).
+    /// </summary>
+    private bool _isAttached;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="NaiveBadge"/> class.
@@ -68,6 +100,25 @@ public class NaiveBadge : UserControl
     }
 
     /// <summary>
+    /// Initializes a new instance of the <see cref="NaiveBadge"/> class with a string badge label and optional target child.
+    /// </summary>
+    /// <param name="text">
+    /// String badge label (for example, <c>"New"</c> or <c>"Hot"</c>).
+    /// </param>
+    /// <param name="target">
+    /// Optional wrapped child control.
+    /// </param>
+    public NaiveBadge(string text, Element? target = null)
+        : this()
+    {
+        _textValue = text;
+        if (target is not null)
+        {
+            Target = target;
+        }
+    }
+
+    /// <summary>
     /// Gets or sets the numeric badge value.
     /// </summary>
     public int Value
@@ -75,8 +126,29 @@ public class NaiveBadge : UserControl
         get => _value;
         set
         {
-            _value = value;
-            InvalidateVisual();
+            if (_value != value)
+            {
+                _value = value;
+                InvalidateMeasure();
+                InvalidateVisual();
+            }
+        }
+    }
+
+    /// <summary>
+    /// Gets or sets an optional string label rendered instead of <see cref="Value"/> (mirrors NaiveUI string <c>value</c>).
+    /// </summary>
+    public string? TextValue
+    {
+        get => _textValue;
+        set
+        {
+            if (!string.Equals(_textValue, value, StringComparison.Ordinal))
+            {
+                _textValue = value;
+                InvalidateMeasure();
+                InvalidateVisual();
+            }
         }
     }
 
@@ -88,21 +160,47 @@ public class NaiveBadge : UserControl
         get => _max;
         set
         {
-            _max = Math.Max(1, value);
-            InvalidateVisual();
+            int normalized = Math.Max(1, value);
+            if (_max != normalized)
+            {
+                _max = normalized;
+                InvalidateMeasure();
+                InvalidateVisual();
+            }
         }
     }
 
     /// <summary>
-    /// Gets or sets a value indicating whether to draw an 8px notification dot instead of a numeric pill.
+    /// Gets or sets a value indicating whether to draw an 8px notification dot instead of a numeric/text pill.
     /// </summary>
     public bool IsDot
     {
         get => _isDot;
         set
         {
-            _isDot = value;
-            InvalidateVisual();
+            if (_isDot != value)
+            {
+                _isDot = value;
+                InvalidateMeasure();
+                InvalidateVisual();
+            }
+        }
+    }
+
+    /// <summary>
+    /// Gets or sets a value indicating whether the badge is displayed (mirrors <c>show</c>; defaults to <c>true</c>).
+    /// </summary>
+    public bool Show
+    {
+        get => _show;
+        set
+        {
+            if (_show != value)
+            {
+                _show = value;
+                SyncProcessingSubscription();
+                InvalidateVisual();
+            }
         }
     }
 
@@ -114,8 +212,28 @@ public class NaiveBadge : UserControl
         get => _showZero;
         set
         {
-            _showZero = value;
-            InvalidateVisual();
+            if (_showZero != value)
+            {
+                _showZero = value;
+                InvalidateVisual();
+            }
+        }
+    }
+
+    /// <summary>
+    /// Gets or sets a value indicating whether an animated VSync pulse ripple expands around the badge (mirrors <c>processing</c>).
+    /// </summary>
+    public bool Processing
+    {
+        get => _processing;
+        set
+        {
+            if (_processing != value)
+            {
+                _processing = value;
+                SyncProcessingSubscription();
+                InvalidateVisual();
+            }
         }
     }
 
@@ -127,8 +245,43 @@ public class NaiveBadge : UserControl
         get => _status;
         set
         {
-            _status = value;
-            InvalidateVisual();
+            if (_status != value)
+            {
+                _status = value;
+                InvalidateVisual();
+            }
+        }
+    }
+
+    /// <summary>
+    /// Gets or sets an explicit custom badge background color overriding <see cref="Status"/> (mirrors <c>color</c>).
+    /// </summary>
+    public Color? ColorOverride
+    {
+        get => _colorOverride;
+        set
+        {
+            if (_colorOverride != value)
+            {
+                _colorOverride = value;
+                InvalidateVisual();
+            }
+        }
+    }
+
+    /// <summary>
+    /// Gets or sets an explicit <c>(X, Y)</c> pixel offset applied to the badge position (mirrors <c>offset</c>).
+    /// </summary>
+    public Point Offset
+    {
+        get => _offset;
+        set
+        {
+            if (_offset != value)
+            {
+                _offset = value;
+                InvalidateVisual();
+            }
         }
     }
 
@@ -176,6 +329,51 @@ public class NaiveBadge : UserControl
     }
 
     /// <summary>
+    /// Configures <see cref="Show"/> fluently.
+    /// </summary>
+    /// <param name="show">
+    /// Whether the badge is shown.
+    /// </param>
+    /// <returns>
+    /// The current <see cref="NaiveBadge"/> instance.
+    /// </returns>
+    public NaiveBadge SetShow(bool show)
+    {
+        Show = show;
+        return this;
+    }
+
+    /// <summary>
+    /// Configures <see cref="ShowZero"/> fluently.
+    /// </summary>
+    /// <param name="showZero">
+    /// Whether zero values remain visible.
+    /// </param>
+    /// <returns>
+    /// The current <see cref="NaiveBadge"/> instance.
+    /// </returns>
+    public NaiveBadge SetShowZero(bool showZero = true)
+    {
+        ShowZero = showZero;
+        return this;
+    }
+
+    /// <summary>
+    /// Configures <see cref="Processing"/> fluently.
+    /// </summary>
+    /// <param name="processing">
+    /// Whether to animate the pulsing ripple wave.
+    /// </param>
+    /// <returns>
+    /// The current <see cref="NaiveBadge"/> instance.
+    /// </returns>
+    public NaiveBadge SetProcessing(bool processing = true)
+    {
+        Processing = processing;
+        return this;
+    }
+
+    /// <summary>
     /// Configures <see cref="Status"/> fluently.
     /// </summary>
     /// <param name="status">
@@ -191,15 +389,51 @@ public class NaiveBadge : UserControl
     }
 
     /// <summary>
-    /// Formats the badge display string respecting <see cref="Max"/> overflow clamping.
+    /// Configures <see cref="ColorOverride"/> fluently.
     /// </summary>
+    /// <param name="color">
+    /// Custom badge background color.
+    /// </param>
     /// <returns>
-    /// Formatted badge label (e.g., <c>"99+"</c>).
+    /// The current <see cref="NaiveBadge"/> instance.
     /// </returns>
-    public string FormatBadgeText() => _value > _max ? $"{_max}+" : _value.ToString();
+    public NaiveBadge SetColor(Color color)
+    {
+        ColorOverride = color;
+        return this;
+    }
 
     /// <summary>
-    /// Measures either the wrapped child plus badge overhang or a standalone badge pill.
+    /// Configures <see cref="Offset"/> fluently.
+    /// </summary>
+    /// <param name="offsetX">
+    /// Horizontal offset in DIPs.
+    /// </param>
+    /// <param name="offsetY">
+    /// Vertical offset in DIPs.
+    /// </param>
+    /// <returns>
+    /// The current <see cref="NaiveBadge"/> instance.
+    /// </returns>
+    public NaiveBadge SetOffset(double offsetX, double offsetY)
+    {
+        Offset = new Point(offsetX, offsetY);
+        return this;
+    }
+
+    /// <summary>
+    /// Formats the badge display string respecting <see cref="TextValue"/> and <see cref="Max"/> overflow clamping.
+    /// </summary>
+    /// <returns>
+    /// Formatted badge label (e.g., <c>"99+"</c> or <c>"New"</c>).
+    /// </returns>
+    public string FormatBadgeText() =>
+        !string.IsNullOrEmpty(_textValue)
+            ? _textValue
+            : (_value > _max ? $"{_max}+" : _value.ToString());
+
+    /// <summary>
+    /// Measures either the wrapped child plus badge overhang or a standalone badge pill with headless fallback.
     /// </summary>
     /// <param name="availableSize">
     /// Available layout space.
@@ -220,18 +454,13 @@ public class NaiveBadge : UserControl
         }
 
         string text = FormatBadgeText();
-        Size textSize = MeasureEngineText(
-            text.AsSpan(),
-            double.PositiveInfinity,
-            TextWrapping.NoWrap,
-            transient: true
-        );
-        double pillW = Math.Max(18.0, Math.Ceiling(textSize.Width) + 10.0);
+        double textW = MeasureLabelWidth(text);
+        double pillW = Math.Max(18.0, Math.Ceiling(textW) + 10.0);
         return new Size(pillW, 18.0);
     }
 
     /// <summary>
-    /// Renders the wrapped child subtree first, then draws the elevated badge capsule on top.
+    /// Renders the wrapped child subtree first, then draws the elevated badge capsule and optional pulsing wave on top.
     /// </summary>
     /// <param name="context">
     /// Target graphics context.
@@ -240,49 +469,222 @@ public class NaiveBadge : UserControl
     {
         base.RenderSubtree(context);
 
-        if (!_isDot && _value <= 0 && !_showZero)
+        if (!IsBadgeVisible())
         {
             return;
         }
 
         NaivePalette palette = NaiveTheme.ResolvePalette(Theme);
-        Color badgeColor = palette.GetSemanticColor(_status);
-        Color textColor = palette.IsDark ? Color.FromHex("#000000") : Color.FromHex("#FFFFFF");
+        Color badgeColor = _colorOverride ?? palette.GetSemanticColor(_status);
+        // Compute perceived luminance so bright custom/dark-mode accents always get high-contrast text.
+        double luminance = 0.299 * badgeColor.R + 0.587 * badgeColor.G + 0.114 * badgeColor.B;
+        Color textColor = luminance > 165.0 ? Color.FromHex("#18181C") : Color.FromHex("#FFFFFF");
 
         if (_isDot)
         {
-            double dotX = Content is not null ? Bounds.X + Bounds.Width - 10.0 : Bounds.X;
-            double dotY = Content is not null ? Bounds.Y + 2.0 : Bounds.Y;
-            context.FillEllipse(new Rect(dotX, dotY, 8.0, 8.0), badgeColor);
+            double dotX =
+                (Content is not null ? Bounds.X + Bounds.Width - 10.0 : Bounds.X) + _offset.X;
+            double dotY = (Content is not null ? Bounds.Y + 2.0 : Bounds.Y) + _offset.Y;
+            Rect dotRect = new(dotX, dotY, 8.0, 8.0);
+
+            if (_processing)
+            {
+                DrawProcessingWave(context, dotRect, 4.0, badgeColor);
+            }
+
+            if (Content is not null)
+            {
+                Rect halo = new(dotX - 1.0, dotY - 1.0, 10.0, 10.0);
+                context.FillEllipse(halo, palette.CardBackground);
+            }
+
+            context.FillEllipse(dotRect, badgeColor);
             return;
         }
 
         string text = FormatBadgeText();
-        Size textSize = MeasureEngineText(
-            text.AsSpan(),
-            double.PositiveInfinity,
-            TextWrapping.NoWrap,
-            transient: true
-        );
+        double textW = MeasureLabelWidth(text);
         const double pillH = 18.0;
-        double pillW = Math.Max(pillH, Math.Ceiling(textSize.Width) + 10.0);
+        double pillW = Math.Max(pillH, Math.Ceiling(textW) + 10.0);
 
-        double pillX = Content is not null ? Bounds.X + Bounds.Width - pillW : Bounds.X;
-        double pillY = Bounds.Y;
+        double pillX =
+            (Content is not null ? Bounds.X + Bounds.Width - pillW : Bounds.X) + _offset.X;
+        double pillY = Bounds.Y + _offset.Y;
         Rect pillRect = new(pillX, pillY, pillW, pillH);
+        double radius = pillH * 0.5;
 
-        context.FillRoundedRectangle(pillRect, pillH * 0.5, pillH * 0.5, badgeColor);
-        DrawEngineText(
+        if (_processing)
+        {
+            DrawProcessingWave(context, pillRect, radius, badgeColor);
+        }
+
+        if (Content is not null)
+        {
+            Rect halo = new(pillX - 1.0, pillY - 1.0, pillW + 2.0, pillH + 2.0);
+            context.FillRoundedRectangle(halo, radius + 1.0, radius + 1.0, palette.CardBackground);
+        }
+
+        context.FillRoundedRectangle(pillRect, radius, radius, badgeColor);
+        NaiveTextDrawing.Draw(
             context,
-            text.AsSpan(),
+            GetGraphicsFactory(),
+            GetDpi(),
+            GetTextRunStyle(),
+            text,
             pillRect,
             textColor,
-            TextAlignment.Center,
-            TextAlignment.Center,
-            TextWrapping.NoWrap,
-            TextTrimming.None,
+            fontSize: 11.5,
+            fontWeight: FontWeight.Medium,
+            horizontalAlignment: TextAlignment.Center,
+            verticalAlignment: TextAlignment.Center,
+            wrapping: TextWrapping.NoWrap,
+            trimming: TextTrimming.None,
             owner: this,
             transient: true
         );
+    }
+
+    /// <summary>
+    /// Tracks visual attachment for <see cref="Processing"/> VSync clock subscription.
+    /// </summary>
+    /// <param name="oldRoot">
+    /// Previous visual root.
+    /// </param>
+    /// <param name="newRoot">
+    /// New visual root, or <c>null</c> when detached.
+    /// </param>
+    protected override void OnVisualRootChanged(Element? oldRoot, Element? newRoot)
+    {
+        base.OnVisualRootChanged(oldRoot, newRoot);
+        _isAttached = newRoot is not null;
+        SyncProcessingSubscription();
+    }
+
+    /// <summary>
+    /// Unsubscribes from the shared animation clock on disposal.
+    /// </summary>
+    protected override void OnDispose()
+    {
+        _isAttached = false;
+        NaiveSpinClock.Unsubscribe(this);
+        base.OnDispose();
+    }
+
+    /// <summary>
+    /// Determines whether the badge indicator should be painted given <see cref="Show"/>, <see cref="IsDot"/>, <see cref="TextValue"/>, <see cref="Value"/>, and <see cref="ShowZero"/>.
+    /// </summary>
+    /// <returns>
+    /// <c>true</c> if visible; otherwise <c>false</c>.
+    /// </returns>
+    internal bool IsBadgeVisible()
+    {
+        if (!_show)
+        {
+            return false;
+        }
+
+        if (_isDot || !string.IsNullOrEmpty(_textValue))
+        {
+            return true;
+        }
+
+        return _value > 0 || _showZero;
+    }
+
+    /// <summary>
+    /// Subscribes or unsubscribes from <see cref="NaiveSpinClock"/> for smooth VSync processing pulse waves.
+    /// </summary>
+    private void SyncProcessingSubscription()
+    {
+        if (_processing && _show && _isAttached)
+        {
+            NaiveSpinClock.Subscribe(this);
+        }
+        else
+        {
+            NaiveSpinClock.Unsubscribe(this);
+        }
+    }
+
+    /// <summary>
+    /// Draws an expanding, fading NaiveUI pulse ring around <paramref name="rect"/> synchronized with <see cref="NaiveSpinClock.ElapsedSeconds"/>.
+    /// </summary>
+    /// <param name="context">
+    /// Target graphics context.
+    /// </param>
+    /// <param name="rect">
+    /// Base badge pill or dot bounds.
+    /// </param>
+    /// <param name="radius">
+    /// Base corner radius.
+    /// </param>
+    /// <param name="color">
+    /// Badge accent color.
+    /// </param>
+    private static void DrawProcessingWave(
+        IGraphicsContext context,
+        Rect rect,
+        double radius,
+        Color color
+    )
+    {
+        double phase = (NaiveSpinClock.ElapsedSeconds % 1.4) / 1.4;
+        double expand = phase * 6.0;
+        byte alpha = (byte)Math.Clamp(Math.Round((1.0 - phase) * 145.0), 0.0, 255.0);
+        if (alpha == 0)
+        {
+            return;
+        }
+
+        Rect waveRect = new(
+            rect.X - expand,
+            rect.Y - expand,
+            rect.Width + expand * 2.0,
+            rect.Height + expand * 2.0
+        );
+        context.DrawRoundedRectangle(
+            waveRect,
+            radius + expand,
+            radius + expand,
+            color.WithAlpha(alpha),
+            1.5
+        );
+    }
+
+    /// <summary>
+    /// Measures a badge label width with a headless fallback when no graphics backend is registered.
+    /// </summary>
+    /// <param name="text">
+    /// Label text.
+    /// </param>
+    /// <returns>
+    /// Measured width in DIPs.
+    /// </returns>
+    private double MeasureLabelWidth(string text)
+    {
+        if (string.IsNullOrEmpty(text))
+        {
+            return 0.0;
+        }
+
+        try
+        {
+            Size s = NaiveTextDrawing.Measure(
+                GetGraphicsFactory(),
+                GetDpi(),
+                GetTextRunStyle(),
+                text,
+                double.PositiveInfinity,
+                fontSize: 11.5,
+                fontWeight: FontWeight.Medium,
+                wrapping: TextWrapping.NoWrap,
+                transient: true
+            );
+            return s.Width;
+        }
+        catch (InvalidOperationException)
+        {
+            return text.Length * 7.2;
+        }
     }
 }

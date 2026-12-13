@@ -175,6 +175,16 @@ public enum NaiveProgressType
     /// Circular ring progress indicator.
     /// </summary>
     Circle,
+
+    /// <summary>
+    /// Open-bottom dashboard gauge arc progress indicator.
+    /// </summary>
+    Dashboard,
+
+    /// <summary>
+    /// Concentric multi-ring circular progress indicator.
+    /// </summary>
+    MultipleCircle,
 }
 
 /// <summary>
@@ -730,4 +740,78 @@ public enum NaiveQrCodeErrorCorrectionLevel
     /// High error correction (~30% codeword recovery, recommended when displaying a center icon).
     /// </summary>
     H,
+}
+
+/// <summary>
+/// Defines preferred anchor placements for <c>NaivePopconfirm</c> relative to its trigger control.
+/// </summary>
+public enum NaivePopconfirmPlacement
+{
+    /// <summary>
+    /// Places the confirmation bubble above the trigger, flipping below if space is insufficient.
+    /// </summary>
+    Top,
+
+    /// <summary>
+    /// Places the confirmation bubble below the trigger, flipping above if space is insufficient.
+    /// </summary>
+    Bottom,
+
+    /// <summary>
+    /// Places the confirmation bubble to the left of the trigger, flipping right if space is insufficient.
+    /// </summary>
+    Left,
+
+    /// <summary>
+    /// Places the confirmation bubble to the right of the trigger, flipping left if space is insufficient.
+    /// </summary>
+    Right,
+}
+
+/// <summary>
+/// Defines horizontal scroll directions for <c>NaiveMarquee</c>.
+/// </summary>
+public enum NaiveMarqueeDirection
+{
+    /// <summary>
+    /// Scrolls content continuously from right to left (default).
+    /// </summary>
+    Left,
+
+    /// <summary>
+    /// Scrolls content continuously from left to right.
+    /// </summary>
+    Right,
+}
+
+/// <summary>
+/// Defines pane layout orientation for <c>NaiveSplit</c>.
+/// </summary>
+public enum NaiveSplitDirection
+{
+    /// <summary>
+    /// Arranges two panes side by side with a vertical draggable divider.
+    /// </summary>
+    Horizontal,
+
+    /// <summary>
+    /// Arranges two panes stacked vertically with a horizontal draggable divider.
+    /// </summary>
+    Vertical,
+}
+
+/// <summary>
+/// Defines measurement units for <c>NaiveSplit</c> pane sizing.
+/// </summary>
+public enum NaiveSplitSizeUnit
+{
+    /// <summary>
+    /// Interprets pane size, minimum, and maximum as normalized ratios in <c>[0, 1]</c>.
+    /// </summary>
+    Ratio,
+
+    /// <summary>
+    /// Interprets pane size, minimum, and maximum as absolute DIP lengths.
+    /// </summary>
+    Pixel,
 }

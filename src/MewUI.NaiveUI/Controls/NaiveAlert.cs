@@ -1,11 +1,13 @@
 using Aprillz.MewUI;
+using Aprillz.MewUI.Animation;
 using Aprillz.MewUI.Controls;
 using Aprillz.MewUI.Rendering;
 
 namespace MewUI.NaiveUI.Controls;
 
 /// <summary>
-/// NaiveUI alert banner supporting Default, Info, Success, Warning, and Error semantic styles, optional icons, and dismissal.
+/// NaiveUI alert banner matching <c>n-alert</c> with Default, Info, Success, Warning, and Error semantic styles,
+/// custom <c>#header</c> / <c>#icon</c> / body slots, borderless mode, and VSync smooth dismiss animation.
 /// </summary>
 /// <remarks>
 /// Mirrors <c>反馈/警示信息</c> in the Sketch design library with semantic pastel fills and borders in Light Mode
@@ -14,19 +16,44 @@ namespace MewUI.NaiveUI.Controls;
 public class NaiveAlert : UserControl
 {
     /// <summary>
-    /// Root horizontal layout aligning the leading icon, text column, and optional close button.
+    /// NaiveUI leave easing curve <c>cubic-bezier(0.4, 0, 1, 1)</c> for smooth dismiss fade-and-collapse.
+    /// </summary>
+    private static readonly Func<double, double> LeaveEasing = Easing.CubicBezier(
+        0.4,
+        0.0,
+        1.0,
+        1.0
+    );
+
+    /// <summary>
+    /// Dismiss animation duration in milliseconds.
+    /// </summary>
+    private const double DismissDurationMs = 200.0;
+
+    /// <summary>
+    /// Root horizontal layout aligning the leading icon slot, text column, and optional close button.
     /// </summary>
     private readonly DockPanel _rootPanel;
 
     /// <summary>
-    /// Leading semantic vector icon displayed when <see cref="ShowIcon"/> is enabled.
+    /// Leading icon host switching between the default semantic <see cref="_defaultIcon"/> and custom <see cref="IconContent"/>.
     /// </summary>
-    private readonly NaiveIcon _icon;
+    private readonly ContentControl _iconHost;
 
     /// <summary>
-    /// Vertical column holding the alert title and message/custom content.
+    /// Default leading semantic vector icon displayed when <see cref="ShowIcon"/> is enabled and <see cref="IconContent"/> is <c>null</c>.
+    /// </summary>
+    private readonly NaiveIcon _defaultIcon;
+
+    /// <summary>
+    /// Vertical column holding the alert header/title, message, and custom content.
     /// </summary>
     private readonly StackPanel _textStack;
+
+    /// <summary>
+    /// Header host switching between <see cref="_titleBlock"/> and custom <see cref="HeaderContent"/>.
+    /// </summary>
+    private readonly ContentControl _headerHost;
 
     /// <summary>
     /// Title text block rendered in medium emphasis.
@@ -69,9 +96,39 @@ public class NaiveAlert : UserControl
     private bool _isClosable;
 
     /// <summary>
-    /// Occurs when the user dismisses the alert via its close button.
+    /// Backing field for <see cref="HeaderContent"/>.
+    /// </summary>
+    private Element? _headerContent;
+
+    /// <summary>
+    /// Backing field for <see cref="IconContent"/>.
+    /// </summary>
+    private Element? _iconContent;
+
+    /// <summary>
+    /// Active VSync dismiss animation clock, or <c>null</c> when idle.
+    /// </summary>
+    private AnimationClock? _dismissClock;
+
+    /// <summary>
+    /// Current vertical collapse scale in <c>[0, 1]</c> during close animation.
+    /// </summary>
+    private double _visibleScale = 1.0;
+
+    /// <summary>
+    /// Tracks whether this alert is attached to a live visual root.
+    /// </summary>
+    private bool _isAttached;
+
+    /// <summary>
+    /// Occurs when the user initiates alert dismissal via the close button (mirrors <c>on-close</c>).
     /// </summary>
     public event Action? Closed;
+
+    /// <summary>
+    /// Occurs after the alert finishes its dismiss animation and becomes hidden (mirrors <c>on-after-leave</c>).
+    /// </summary>
+    public event Action? AfterLeave;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="NaiveAlert"/> class.
@@ -81,8 +138,10 @@ public class NaiveAlert : UserControl
         HorizontalAlignment = HorizontalAlignment.Stretch;
         Padding = new Thickness(16, 12, 16, 12);
 
-        _icon = new NaiveIcon(NaiveIconKind.Info, 20.0)
+        _defaultIcon = new NaiveIcon(NaiveIconKind.Info, 20.0);
+        _iconHost = new ContentControl
         {
+            Content = _defaultIcon,
             VerticalAlignment = VerticalAlignment.Top,
             Margin = new Thickness(0, 1, 12, 0),
         };
@@ -103,8 +162,9 @@ public class NaiveAlert : UserControl
             FontSize = 15.0,
             FontWeight = FontWeight.Medium,
             TextWrapping = TextWrapping.Wrap,
-            IsVisible = false,
         };
+
+        _headerHost = new ContentControl { Content = _titleBlock, IsVisible = false };
 
         _messageBlock = new TextBlock
         {
@@ -116,14 +176,14 @@ public class NaiveAlert : UserControl
         _customContentHost = new ContentControl { IsVisible = false };
 
         _textStack = new StackPanel { Orientation = Orientation.Vertical, Spacing = 4.0 };
-        _textStack.Add(_titleBlock);
+        _textStack.Add(_headerHost);
         _textStack.Add(_messageBlock);
         _textStack.Add(_customContentHost);
 
         _rootPanel = new DockPanel { LastChildFill = true };
-        DockPanel.SetDock(_icon, Dock.Left);
+        DockPanel.SetDock(_iconHost, Dock.Left);
         DockPanel.SetDock(_closeButton, Dock.Right);
-        _rootPanel.Add(_icon);
+        _rootPanel.Add(_iconHost);
         _rootPanel.Add(_closeButton);
         _rootPanel.Add(_textStack);
 
@@ -177,7 +237,42 @@ public class NaiveAlert : UserControl
         set
         {
             _titleBlock.Text = value ?? string.Empty;
-            _titleBlock.IsVisible = !string.IsNullOrWhiteSpace(value);
+            SyncHeaderVisibility();
+        }
+    }
+
+    /// <summary>
+    /// Gets or sets a custom header element overriding <see cref="Title"/> (mirrors NaiveUI <c>#header</c>).
+    /// </summary>
+    public Element? HeaderContent
+    {
+        get => _headerContent;
+        set
+        {
+            if (!ReferenceEquals(_headerContent, value))
+            {
+                _headerContent = value;
+                _headerHost.Content = value ?? _titleBlock;
+                SyncHeaderVisibility();
+            }
+        }
+    }
+
+    /// <summary>
+    /// Gets or sets a custom leading icon element overriding the default status icon (mirrors NaiveUI <c>#icon</c>).
+    /// </summary>
+    public Element? IconContent
+    {
+        get => _iconContent;
+        set
+        {
+            if (!ReferenceEquals(_iconContent, value))
+            {
+                _iconContent = value;
+                _iconHost.Content = value ?? _defaultIcon;
+                InvalidateMeasure();
+                InvalidateVisual();
+            }
         }
     }
 
@@ -191,6 +286,7 @@ public class NaiveAlert : UserControl
         {
             _messageBlock.Text = value ?? string.Empty;
             _messageBlock.IsVisible = !string.IsNullOrWhiteSpace(value);
+            SyncIconAlignment();
         }
     }
 
@@ -204,6 +300,7 @@ public class NaiveAlert : UserControl
         {
             _customContentHost.Content = value;
             _customContentHost.IsVisible = value is not null;
+            SyncIconAlignment();
         }
     }
 
@@ -216,7 +313,7 @@ public class NaiveAlert : UserControl
         set
         {
             _showIcon = value;
-            _icon.IsVisible = value;
+            _iconHost.IsVisible = value;
         }
     }
 
@@ -245,6 +342,16 @@ public class NaiveAlert : UserControl
             _closeButton.IsVisible = value;
         }
     }
+
+    /// <summary>
+    /// Gets or sets a value indicating whether closing animates smoothly via VSync <see cref="AnimationClock"/>.
+    /// </summary>
+    public bool AnimateClose { get; set; } = true;
+
+    /// <summary>
+    /// Gets or sets an optional guard invoked before closing; returning <c>false</c> cancels dismissal.
+    /// </summary>
+    public Func<bool>? BeforeClose { get; set; }
 
     /// <summary>
     /// Configures <see cref="Status"/> fluently.
@@ -277,6 +384,36 @@ public class NaiveAlert : UserControl
     }
 
     /// <summary>
+    /// Configures <see cref="HeaderContent"/> fluently.
+    /// </summary>
+    /// <param name="header">
+    /// Custom header element.
+    /// </param>
+    /// <returns>
+    /// The current <see cref="NaiveAlert"/> instance.
+    /// </returns>
+    public NaiveAlert SetHeader(Element? header)
+    {
+        HeaderContent = header;
+        return this;
+    }
+
+    /// <summary>
+    /// Configures <see cref="IconContent"/> fluently.
+    /// </summary>
+    /// <param name="icon">
+    /// Custom leading icon element.
+    /// </param>
+    /// <returns>
+    /// The current <see cref="NaiveAlert"/> instance.
+    /// </returns>
+    public NaiveAlert SetIcon(Element? icon)
+    {
+        IconContent = icon;
+        return this;
+    }
+
+    /// <summary>
     /// Configures <see cref="Message"/> fluently.
     /// </summary>
     /// <param name="message">
@@ -288,6 +425,21 @@ public class NaiveAlert : UserControl
     public NaiveAlert SetMessage(string message)
     {
         Message = message;
+        return this;
+    }
+
+    /// <summary>
+    /// Configures <see cref="AlertContent"/> fluently.
+    /// </summary>
+    /// <param name="content">
+    /// Custom body element.
+    /// </param>
+    /// <returns>
+    /// The current <see cref="NaiveAlert"/> instance.
+    /// </returns>
+    public NaiveAlert SetContent(Element? content)
+    {
+        AlertContent = content;
         return this;
     }
 
@@ -307,6 +459,21 @@ public class NaiveAlert : UserControl
     }
 
     /// <summary>
+    /// Configures <see cref="IsBordered"/> fluently.
+    /// </summary>
+    /// <param name="bordered">
+    /// Whether to draw the 1px alert border.
+    /// </param>
+    /// <returns>
+    /// The current <see cref="NaiveAlert"/> instance.
+    /// </returns>
+    public NaiveAlert Bordered(bool bordered = true)
+    {
+        IsBordered = bordered;
+        return this;
+    }
+
+    /// <summary>
     /// Configures <see cref="IsClosable"/> fluently.
     /// </summary>
     /// <param name="closable">
@@ -319,6 +486,71 @@ public class NaiveAlert : UserControl
     {
         IsClosable = closable;
         return this;
+    }
+
+    /// <summary>
+    /// Programmatically closes the alert (honoring <see cref="BeforeClose"/> and smooth close animation).
+    /// </summary>
+    public void Close() => HandleCloseClick();
+
+    /// <summary>
+    /// Restores a previously closed alert to visible full-opacity state.
+    /// </summary>
+    public void Restore()
+    {
+        StopDismissAnimation();
+        _visibleScale = 1.0;
+        Opacity = 1.0;
+        IsVisible = true;
+        InvalidateMeasure();
+        InvalidateVisual();
+    }
+
+    /// <summary>
+    /// Scales alert height smoothly during the VSync dismiss transition.
+    /// </summary>
+    /// <param name="availableSize">
+    /// Available layout space.
+    /// </param>
+    /// <returns>
+    /// Measured size in DIPs.
+    /// </returns>
+    protected override Size MeasureContent(Size availableSize)
+    {
+        Size natural = base.MeasureContent(availableSize);
+        if (_visibleScale < 0.999)
+        {
+            return new Size(natural.Width, Math.Max(0.0, natural.Height * _visibleScale));
+        }
+
+        return natural;
+    }
+
+    /// <summary>
+    /// Clips alert contents cleanly during the VSync close collapse transition.
+    /// </summary>
+    /// <param name="context">
+    /// Target graphics context.
+    /// </param>
+    protected override void RenderSubtree(IGraphicsContext context)
+    {
+        if (_visibleScale < 0.999)
+        {
+            context.Save();
+            context.SetClip(Bounds);
+            try
+            {
+                base.RenderSubtree(context);
+            }
+            finally
+            {
+                context.Restore();
+            }
+
+            return;
+        }
+
+        base.RenderSubtree(context);
     }
 
     /// <summary>
@@ -366,12 +598,116 @@ public class NaiveAlert : UserControl
     }
 
     /// <summary>
-    /// Hides the alert and notifies subscribers when the close button is clicked.
+    /// Tracks visual attachment and stops running dismiss animations on detach.
+    /// </summary>
+    /// <param name="oldRoot">
+    /// Previous visual root.
+    /// </param>
+    /// <param name="newRoot">
+    /// New visual root, or <c>null</c> when detached.
+    /// </param>
+    protected override void OnVisualRootChanged(Element? oldRoot, Element? newRoot)
+    {
+        base.OnVisualRootChanged(oldRoot, newRoot);
+        _isAttached = newRoot is not null;
+        if (!_isAttached)
+        {
+            StopDismissAnimation();
+        }
+    }
+
+    /// <summary>
+    /// Cleans up any active dismiss animation clock on disposal.
+    /// </summary>
+    protected override void OnDispose()
+    {
+        _isAttached = false;
+        StopDismissAnimation();
+        base.OnDispose();
+    }
+
+    /// <summary>
+    /// Evaluates <see cref="BeforeClose"/>, raises <see cref="Closed"/>, and animates or immediately hides the alert.
     /// </summary>
     private void HandleCloseClick()
     {
-        IsVisible = false;
+        if (!IsVisible || _dismissClock is not null)
+        {
+            return;
+        }
+
+        if (BeforeClose is not null && !BeforeClose())
+        {
+            return;
+        }
+
         Closed?.Invoke();
+
+        if (!AnimateClose || !Application.IsRunning || !_isAttached)
+        {
+            IsVisible = false;
+            AfterLeave?.Invoke();
+            return;
+        }
+
+        AnimationClock clock = new(TimeSpan.FromMilliseconds(DismissDurationMs), LeaveEasing)
+        {
+            TickCallback = p =>
+            {
+                double remain = Math.Clamp(1.0 - p, 0.0, 1.0);
+                _visibleScale = remain;
+                Opacity = remain;
+                InvalidateMeasure();
+                InvalidateVisual();
+            },
+            CompletedCallback = () =>
+            {
+                _dismissClock = null;
+                _visibleScale = 1.0;
+                Opacity = 1.0;
+                IsVisible = false;
+                InvalidateMeasure();
+                AfterLeave?.Invoke();
+            },
+        };
+        _dismissClock = clock;
+        clock.Start();
+    }
+
+    /// <summary>
+    /// Stops any active dismiss clock.
+    /// </summary>
+    private void StopDismissAnimation()
+    {
+        if (_dismissClock is not null)
+        {
+            _dismissClock.Stop();
+            _dismissClock = null;
+        }
+    }
+
+    /// <summary>
+    /// Updates header host visibility based on <see cref="HeaderContent"/> or <see cref="Title"/>.
+    /// </summary>
+    private void SyncHeaderVisibility()
+    {
+        _headerHost.IsVisible =
+            _headerContent is not null || !string.IsNullOrWhiteSpace(_titleBlock.Text);
+        SyncIconAlignment();
+    }
+
+    /// <summary>
+    /// Centers the leading icon vertically for single-section alerts and top-aligns it for multi-section alerts.
+    /// </summary>
+    private void SyncIconAlignment()
+    {
+        int visibleParts =
+            (_headerHost.IsVisible ? 1 : 0)
+            + (_messageBlock.IsVisible ? 1 : 0)
+            + (_customContentHost.IsVisible ? 1 : 0);
+        bool singlePart = visibleParts <= 1;
+        _iconHost.VerticalAlignment = singlePart ? VerticalAlignment.Center : VerticalAlignment.Top;
+        _iconHost.Margin = singlePart ? new Thickness(0, 0, 12, 0) : new Thickness(0, 1, 12, 0);
     }
 
     /// <summary>
@@ -385,8 +721,8 @@ public class NaiveAlert : UserControl
         NaivePalette palette = NaiveTheme.ResolvePalette(theme);
         NaiveAlertColorSet colors = palette.GetAlertColors(_status);
 
-        _icon.Kind = NaiveIcons.FromStatus(_status);
-        _icon.ColorOverride = colors.Accent;
+        _defaultIcon.Kind = NaiveIcons.FromStatus(_status);
+        _defaultIcon.ColorOverride = colors.Accent;
         _titleBlock.Foreground = palette.Text1;
         _messageBlock.Foreground = palette.Text2;
         InvalidateVisual();

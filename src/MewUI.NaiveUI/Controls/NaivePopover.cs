@@ -60,8 +60,8 @@ internal static class NaiveOverlayAnchorHelper
     )
     {
         Rect a = anchor.Bounds;
-        double maxW = window.Bounds.Width > 0 ? window.Bounds.Width : 1024.0;
-        double maxH = window.Bounds.Height > 0 ? window.Bounds.Height : 768.0;
+        double maxW = window.ClientSize.Width > 0 ? window.ClientSize.Width : 1024.0;
+        double maxH = window.ClientSize.Height > 0 ? window.ClientSize.Height : 768.0;
 
         double left = Math.Clamp(a.X, 12.0, Math.Max(12.0, maxW - estimatedWidth - 12.0));
         double top = a.Y + a.Height + 6.0;
@@ -166,9 +166,28 @@ internal sealed class NaiveAnchoredOverlayBackdrop : UserControl
         _onDismiss = onDismiss;
         HorizontalAlignment = HorizontalAlignment.Stretch;
         VerticalAlignment = VerticalAlignment.Stretch;
+        BorderThickness = 0.0;
+        Padding = new Thickness(0.0);
         IsHitTestVisible = captureBackdropClicks;
         Focusable = captureBackdropClicks;
         Content = popupSurface;
+    }
+
+    /// <summary>
+    /// Explicitly arranges the hosted popup surface honoring updated <see cref="FrameworkElement.Margin"/> offsets
+    /// even when the full-window backdrop bounds do not change between layout passes.
+    /// </summary>
+    /// <param name="bounds">
+    /// Full overlay layer bounds.
+    /// </param>
+    protected override void ArrangeContent(Rect bounds)
+    {
+        if (Content is null)
+        {
+            return;
+        }
+
+        Content.Arrange(bounds);
     }
 
     /// <summary>
