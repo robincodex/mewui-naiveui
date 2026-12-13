@@ -1674,6 +1674,7 @@ public class NaiveColorPicker : Control
             _modeButton = new NaiveButton(FormatModeLabel(owner.ActiveMode))
                 .Size(NaiveSize.Small)
                 .Quaternary();
+            _modeButton.VerticalAlignment = VerticalAlignment.Center;
             _modeButton.Margin = new Thickness(0.0, 0.0, 6.0, 0.0);
             _modeButton.Click += CycleMode;
             DockPanel.SetDock(_modeButton, Dock.Left);
@@ -1685,6 +1686,7 @@ public class NaiveColorPicker : Control
                 {
                     Width = 24.0,
                     Height = 24.0,
+                    VerticalAlignment = VerticalAlignment.Center,
                     Margin = new Thickness(0.0, 0.0, 6.0, 0.0),
                 };
                 DockPanel.SetDock(_previewChip, Dock.Left);
@@ -1695,6 +1697,7 @@ public class NaiveColorPicker : Control
             {
                 Text = FormatColor(_draftColor, owner.ActiveMode, owner.ShowAlpha),
                 HorizontalAlignment = HorizontalAlignment.Stretch,
+                VerticalAlignment = VerticalAlignment.Center,
             }.NaiveSize(NaiveSize.Small);
             _colorInput.TextChanged += OnInputTextChanged;
             inputRow.Add(_colorInput);
@@ -1716,7 +1719,10 @@ public class NaiveColorPicker : Control
                 ShowAlpha = owner.ShowAlpha,
                 SelectedColor = _draftColor,
                 HorizontalAlignment = HorizontalAlignment.Stretch,
+                VerticalAlignment = VerticalAlignment.Center,
+                MinHeight = 28.0,
                 Height = 28.0,
+                Padding = new Thickness(6.0, 4.0, 6.0, 4.0),
             };
             _nativePicker.SelectedColorChanged += OnNativeColorChanged;
             nativeRow.Add(_nativePicker);
