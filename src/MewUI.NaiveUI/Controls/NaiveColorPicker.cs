@@ -758,8 +758,8 @@ public class NaiveColorPicker : Control
 
         _hostWindow = window;
         NaiveColorPickerPopup popup = new(this);
-        double popupW = _pickerKind == ColorPickerKind.Both ? 420.0 : 264.0;
-        double estimatedH = _swatches is { Count: > 0 } ? 360.0 : 310.0;
+        double popupW = 268.0;
+        double estimatedH = _swatches is { Count: > 0 } ? 430.0 : 375.0;
 
         double belowSpace = Math.Max(0.0, window.ClientSize.Height - Bounds.Bottom - 12.0);
         double aboveSpace = Math.Max(0.0, Bounds.Y - 12.0);
@@ -1594,7 +1594,12 @@ public class NaiveColorPicker : Control
         private readonly NaiveColorPicker _owner;
 
         /// <summary>
-        /// Built-in MewUI <see cref="ColorPicker"/> driving HSV/Wheel/Alpha color selection.
+        /// Interactive inline HSV Saturation-Value 2D spectrum + Hue rainbow + Alpha bar powered by MewUI's <see cref="HsvColor"/> and <see cref="ImageSource"/>.
+        /// </summary>
+        private readonly NaiveColorSpectrumCanvas _spectrumCanvas;
+
+        /// <summary>
+        /// Built-in MewUI <see cref="ColorPicker"/> synchronized with this popup (provides direct access to MewUI's native Wheel/Panel/Both picker).
         /// </summary>
         private readonly ColorPicker _nativePicker;
 
@@ -1642,16 +1647,13 @@ public class NaiveColorPicker : Control
 
             StackPanel root = new() { Orientation = Orientation.Vertical, Spacing = 10.0 };
 
-            // 1. Built-in MewUI ColorPicker (Panel / Wheel / Both + optional Alpha slider)
-            _nativePicker = new ColorPicker
+            // 1. Inline NaiveUI SV Spectrum + Hue Rainbow + Alpha Slider powered by MewUI HsvColor & ImageSource
+            _spectrumCanvas = new NaiveColorSpectrumCanvas(_draftColor, owner.ShowAlpha)
             {
-                Kind = owner.PickerKind,
-                ShowAlpha = owner.ShowAlpha,
-                SelectedColor = _draftColor,
                 HorizontalAlignment = HorizontalAlignment.Stretch,
             };
-            _nativePicker.SelectedColorChanged += OnNativeColorChanged;
-            root.Add(_nativePicker);
+            _spectrumCanvas.ColorChanged += OnNativeColorChanged;
+            root.Add(_spectrumCanvas);
 
             // 2. Mode switcher + optional preview chip + editable color string input
             DockPanel inputRow = new() { LastChildFill = true };
@@ -1684,6 +1686,28 @@ public class NaiveColorPicker : Control
             _colorInput.TextChanged += OnInputTextChanged;
             inputRow.Add(_colorInput);
             root.Add(inputRow);
+
+            // 3. Synchronized MewUI built-in ColorPicker launcher (Wheel / Panel / Both)
+            DockPanel nativeRow = new() { LastChildFill = true };
+            NaiveText nativeCaption = new NaiveText($"MewUI {owner.PickerKind}:").SetDepth(
+                NaiveTypographyDepth.Depth3
+            );
+            nativeCaption.VerticalAlignment = VerticalAlignment.Center;
+            nativeCaption.Margin = new Thickness(0.0, 0.0, 8.0, 0.0);
+            DockPanel.SetDock(nativeCaption, Dock.Left);
+            nativeRow.Add(nativeCaption);
+
+            _nativePicker = new ColorPicker
+            {
+                Kind = owner.PickerKind,
+                ShowAlpha = owner.ShowAlpha,
+                SelectedColor = _draftColor,
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                Height = 28.0,
+            };
+            _nativePicker.SelectedColorChanged += OnNativeColorChanged;
+            nativeRow.Add(_nativePicker);
+            root.Add(nativeRow);
 
             // 3. Optional preset swatches wrap grid
             if (owner.Swatches is { Count: > 0 } swatches)
@@ -1818,6 +1842,8 @@ public class NaiveColorPicker : Control
             try
             {
                 _draftColor = _owner.ShowAlpha ? color : color.WithAlpha(255);
+                _spectrumCanvas.SetColor(_draftColor);
+                _nativePicker.SelectedColor = _draftColor;
                 _colorInput.Text = FormatColor(_draftColor, _owner.ActiveMode, _owner.ShowAlpha);
                 if (_previewChip is not null)
                 {
@@ -1836,7 +1862,7 @@ public class NaiveColorPicker : Control
         }
 
         /// <summary>
-        /// Parses manually edited color strings and updates the native picker and owner state.
+        /// Parses manually edited color strings and updates the spectrum canvas, native picker, and owner state.
         /// </summary>
         /// <param name="text">
         /// Current text inside <see cref="_colorInput"/>.
@@ -1852,6 +1878,7 @@ public class NaiveColorPicker : Control
             try
             {
                 _draftColor = _owner.ShowAlpha ? parsed : parsed.WithAlpha(255);
+                _spectrumCanvas.SetColor(_draftColor);
                 _nativePicker.SelectedColor = _draftColor;
                 if (_previewChip is not null)
                 {
@@ -1870,7 +1897,7 @@ public class NaiveColorPicker : Control
         }
 
         /// <summary>
-        /// Applies a clicked preset swatch to the native picker, text box, and owner color.
+        /// Applies a clicked preset swatch to the spectrum canvas, native picker, text box, and owner color.
         /// </summary>
         /// <param name="swatch">
         /// Clicked swatch color.
@@ -1881,6 +1908,7 @@ public class NaiveColorPicker : Control
             try
             {
                 _draftColor = _owner.ShowAlpha ? swatch : swatch.WithAlpha(255);
+                _spectrumCanvas.SetColor(_draftColor);
                 _nativePicker.SelectedColor = _draftColor;
                 _colorInput.Text = FormatColor(_draftColor, _owner.ActiveMode, _owner.ShowAlpha);
                 if (_previewChip is not null)
@@ -1952,6 +1980,435 @@ public class NaiveColorPicker : Control
                 NaiveColorMode.Hsv => "HSV",
                 _ => "HEX",
             };
+    }
+
+    /// <summary>
+    /// Interactive hardware-accelerated inline 2D HSV Saturation-Value palette + Hue rainbow slider + Alpha opacity slider
+    /// built on MewUI's <see cref="HsvColor"/> and <see cref="ImageSource.FromBgraPixels(int, int, byte[], bool)"/>.
+    /// </summary>
+    private sealed class NaiveColorSpectrumCanvas : Control
+    {
+        /// <summary>
+        /// Height of the 2D Saturation-Value gradient square in DIPs.
+        /// </summary>
+        private const double SvHeight = 148.0;
+
+        /// <summary>
+        /// Height of the horizontal Hue and Alpha slider tracks in DIPs.
+        /// </summary>
+        private const double SliderHeight = 12.0;
+
+        /// <summary>
+        /// Vertical spacing between tracks in DIPs.
+        /// </summary>
+        private const double TrackGap = 10.0;
+
+        /// <summary>
+        /// Shared static Hue rainbow spectrum bitmap source.
+        /// </summary>
+        private static readonly ImageSource HueBarSource = BuildHueBarSource();
+
+        /// <summary>
+        /// Whether the alpha opacity slider is rendered.
+        /// </summary>
+        private readonly bool _showAlpha;
+
+        /// <summary>
+        /// Current hue angle in <c>[0, 360)</c>.
+        /// </summary>
+        private float _hue;
+
+        /// <summary>
+        /// Current saturation in <c>[0, 1]</c>.
+        /// </summary>
+        private float _sat;
+
+        /// <summary>
+        /// Current value/brightness in <c>[0, 1]</c>.
+        /// </summary>
+        private float _val;
+
+        /// <summary>
+        /// Current alpha opacity in <c>[0, 1]</c>.
+        /// </summary>
+        private float _alpha;
+
+        /// <summary>
+        /// Active drag target (<c>0</c> = none, <c>1</c> = SV square, <c>2</c> = Hue bar, <c>3</c> = Alpha bar).
+        /// </summary>
+        private int _dragTarget;
+
+        /// <summary>
+        /// Cached SV bitmap image for the current hue.
+        /// </summary>
+        private IImage? _svImage;
+
+        /// <summary>
+        /// Hue angle for which <see cref="_svImage"/> was generated.
+        /// </summary>
+        private float _cachedSvHue = -1f;
+
+        /// <summary>
+        /// Cached GPU image for <see cref="HueBarSource"/>.
+        /// </summary>
+        private IImage? _hueImage;
+
+        /// <summary>
+        /// Cached GPU image for the current RGB alpha ramp.
+        /// </summary>
+        private IImage? _alphaImage;
+
+        /// <summary>
+        /// RGB base color for which <see cref="_alphaImage"/> was generated.
+        /// </summary>
+        private Color _cachedAlphaRgb;
+
+        /// <summary>
+        /// Occurs whenever the user drags on the SV square, Hue bar, or Alpha bar.
+        /// </summary>
+        public event Action<Color>? ColorChanged;
+
+        /// <summary>
+        /// Initializes a new instance of the <see cref="NaiveColorSpectrumCanvas"/> class.
+        /// </summary>
+        /// <param name="initial">
+        /// Initial color.
+        /// </param>
+        /// <param name="showAlpha">
+        /// Whether to render the alpha slider.
+        /// </param>
+        public NaiveColorSpectrumCanvas(Color initial, bool showAlpha)
+        {
+            _showAlpha = showAlpha;
+            Cursor = CursorType.Hand;
+            SetColor(initial);
+        }
+
+        /// <summary>
+        /// Synchronizes HSVA state from an external <see cref="Color"/>.
+        /// </summary>
+        /// <param name="color">
+        /// Target color.
+        /// </param>
+        public void SetColor(Color color)
+        {
+            HsvColor hsv = HsvColor.FromColor(color);
+            if (hsv.S > 0.001f)
+            {
+                _hue = hsv.H;
+            }
+
+            _sat = hsv.S;
+            _val = hsv.V;
+            _alpha = _showAlpha ? color.A / 255f : 1f;
+            InvalidateVisual();
+        }
+
+        /// <summary>
+        /// Measures the combined height of the SV square, Hue bar, and optional Alpha bar.
+        /// </summary>
+        /// <param name="availableSize">
+        /// Available layout space.
+        /// </param>
+        /// <returns>
+        /// Desired spectrum panel size in DIPs.
+        /// </returns>
+        protected override Size MeasureContent(Size availableSize)
+        {
+            double w = double.IsInfinity(availableSize.Width) ? 240.0 : availableSize.Width;
+            double h =
+                SvHeight + TrackGap + SliderHeight + (_showAlpha ? TrackGap + SliderHeight : 0.0);
+            return new Size(w, h);
+        }
+
+        /// <summary>
+        /// Renders the 2D SV gradient, Hue rainbow slider, optional Alpha slider, and crisp circular selection handles.
+        /// </summary>
+        /// <param name="context">
+        /// Target graphics context.
+        /// </param>
+        protected override void OnRender(IGraphicsContext context)
+        {
+            IGraphicsFactory factory = GetGraphicsFactory();
+            Rect svRect = new(Bounds.X, Bounds.Y, Bounds.Width, SvHeight);
+            Rect hueRect = new(Bounds.X, svRect.Bottom + TrackGap, Bounds.Width, SliderHeight);
+            Rect alphaRect = new(Bounds.X, hueRect.Bottom + TrackGap, Bounds.Width, SliderHeight);
+
+            // 1. 2D Saturation-Value square
+            EnsureSvImage(factory);
+            if (_svImage is not null)
+            {
+                context.Save();
+                context.SetClipRoundedRect(svRect, 3.0, 3.0);
+                context.DrawImage(_svImage, svRect);
+                context.Restore();
+            }
+
+            // SV handle circle
+            double svX = svRect.X + _sat * svRect.Width;
+            double svY = svRect.Y + (1.0 - _val) * svRect.Height;
+            Rect svHandle = new(svX - 6.0, svY - 6.0, 12.0, 12.0);
+            context.DrawEllipse(svHandle, Color.FromArgb(140, 0, 0, 0), 2.5);
+            context.DrawEllipse(
+                new Rect(svX - 5.0, svY - 5.0, 10.0, 10.0),
+                Color.FromRgb(255, 255, 255),
+                2.0
+            );
+
+            // 2. Hue rainbow slider
+            _hueImage ??= HueBarSource.CreateImage(factory);
+            context.Save();
+            context.SetClipRoundedRect(hueRect, SliderHeight * 0.5, SliderHeight * 0.5);
+            context.DrawImage(_hueImage, hueRect);
+            context.Restore();
+
+            double hueX = hueRect.X + Math.Clamp(_hue / 360.0, 0.0, 1.0) * hueRect.Width;
+            DrawSliderThumb(context, hueX, hueRect.Y + hueRect.Height * 0.5);
+
+            // 3. Optional Alpha opacity slider
+            if (_showAlpha)
+            {
+                DrawCheckerboard(context, alphaRect, SliderHeight * 0.5, 4.0);
+                Color pureRgb = HsvColor.HsvToRgb(_hue, _sat, _val);
+                EnsureAlphaImage(factory, pureRgb);
+                if (_alphaImage is not null)
+                {
+                    context.Save();
+                    context.SetClipRoundedRect(alphaRect, SliderHeight * 0.5, SliderHeight * 0.5);
+                    context.DrawImage(_alphaImage, alphaRect);
+                    context.Restore();
+                }
+
+                double alphaX = alphaRect.X + Math.Clamp(_alpha, 0.0, 1.0) * alphaRect.Width;
+                DrawSliderThumb(context, alphaX, alphaRect.Y + alphaRect.Height * 0.5);
+            }
+        }
+
+        /// <summary>
+        /// Begins dragging on the SV square, Hue bar, or Alpha bar.
+        /// </summary>
+        /// <param name="e">
+        /// Mouse event arguments.
+        /// </param>
+        protected override void OnMouseDown(MouseEventArgs e)
+        {
+            base.OnMouseDown(e);
+            if (e.Button != MouseButton.Left || NaiveOverlayAnchorHelper.FindWindow(this) is null)
+            {
+                return;
+            }
+
+            Point p = e.GetPosition(this);
+            if (p.Y <= SvHeight + 3.0)
+            {
+                _dragTarget = 1;
+            }
+            else if (p.Y <= SvHeight + TrackGap + SliderHeight + 4.0)
+            {
+                _dragTarget = 2;
+            }
+            else if (_showAlpha)
+            {
+                _dragTarget = 3;
+            }
+
+            if (_dragTarget != 0)
+            {
+                e.Handled = true;
+                ApplyPointer(p);
+            }
+        }
+
+        /// <summary>
+        /// Updates live HSVA values while dragging.
+        /// </summary>
+        /// <param name="e">
+        /// Mouse event arguments.
+        /// </param>
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            base.OnMouseMove(e);
+            if (_dragTarget != 0 && NaiveOverlayAnchorHelper.FindWindow(this) is not null)
+            {
+                e.Handled = true;
+                ApplyPointer(e.GetPosition(this));
+            }
+        }
+
+        /// <summary>
+        /// Ends dragging on pointer release.
+        /// </summary>
+        /// <param name="e">
+        /// Mouse event arguments.
+        /// </param>
+        protected override void OnMouseUp(MouseEventArgs e)
+        {
+            _dragTarget = 0;
+            base.OnMouseUp(e);
+        }
+
+        /// <summary>
+        /// Releases cached GPU gradient bitmaps on disposal.
+        /// </summary>
+        protected override void OnDispose()
+        {
+            _svImage?.Dispose();
+            _hueImage?.Dispose();
+            _alphaImage?.Dispose();
+            _svImage = null;
+            _hueImage = null;
+            _alphaImage = null;
+            base.OnDispose();
+        }
+
+        /// <summary>
+        /// Applies a local pointer position to the active drag track and emits <see cref="ColorChanged"/>.
+        /// </summary>
+        /// <param name="p">
+        /// Control-local pointer coordinates.
+        /// </param>
+        private void ApplyPointer(Point p)
+        {
+            double w = Math.Max(1.0, Bounds.Width);
+            double nx = Math.Clamp(p.X / w, 0.0, 1.0);
+
+            if (_dragTarget == 1)
+            {
+                _sat = (float)nx;
+                _val = (float)(1.0 - Math.Clamp(p.Y / SvHeight, 0.0, 1.0));
+            }
+            else if (_dragTarget == 2)
+            {
+                _hue = (float)(nx * 359.9);
+            }
+            else if (_dragTarget == 3)
+            {
+                _alpha = (float)nx;
+            }
+
+            InvalidateVisual();
+            byte a = _showAlpha
+                ? (byte)Math.Clamp(Math.Round(_alpha * 255.0), 0.0, 255.0)
+                : (byte)255;
+            Color next = HsvColor.HsvToRgb(_hue, _sat, _val).WithAlpha(a);
+            ColorChanged?.Invoke(next);
+        }
+
+        /// <summary>
+        /// Rebuilds the cached SV gradient bitmap whenever <see cref="_hue"/> changes.
+        /// </summary>
+        /// <param name="factory">
+        /// Active graphics factory.
+        /// </param>
+        private void EnsureSvImage(IGraphicsFactory factory)
+        {
+            if (_svImage is not null && Math.Abs(_cachedSvHue - _hue) < 0.25f)
+            {
+                return;
+            }
+
+            _svImage?.Dispose();
+            const int size = 64;
+            byte[] bgra = new byte[size * size * 4];
+            Color hueRgb = HsvColor.HueToRgb(_hue);
+
+            for (int y = 0; y < size; y++)
+            {
+                float v = 1f - y / (float)(size - 1);
+                for (int x = 0; x < size; x++)
+                {
+                    float s = x / (float)(size - 1);
+                    float r = (255f + (hueRgb.R - 255f) * s) * v;
+                    float g = (255f + (hueRgb.G - 255f) * s) * v;
+                    float b = (255f + (hueRgb.B - 255f) * s) * v;
+                    int idx = (y * size + x) * 4;
+                    bgra[idx] = (byte)Math.Clamp((int)Math.Round(b), 0, 255);
+                    bgra[idx + 1] = (byte)Math.Clamp((int)Math.Round(g), 0, 255);
+                    bgra[idx + 2] = (byte)Math.Clamp((int)Math.Round(r), 0, 255);
+                    bgra[idx + 3] = 255;
+                }
+            }
+
+            using ImageSource src = ImageSource.FromBgraPixels(size, size, bgra, hasAlpha: false);
+            _svImage = src.CreateImage(factory);
+            _cachedSvHue = _hue;
+        }
+
+        /// <summary>
+        /// Rebuilds the cached alpha gradient bitmap whenever the base RGB color changes.
+        /// </summary>
+        /// <param name="factory">
+        /// Active graphics factory.
+        /// </param>
+        /// <param name="rgb">
+        /// Current opaque RGB color.
+        /// </param>
+        private void EnsureAlphaImage(IGraphicsFactory factory, Color rgb)
+        {
+            if (_alphaImage is not null && _cachedAlphaRgb == rgb)
+            {
+                return;
+            }
+
+            _alphaImage?.Dispose();
+            const int w = 64;
+            byte[] bgra = new byte[w * 4];
+            for (int x = 0; x < w; x++)
+            {
+                byte a = (byte)Math.Round(x * 255.0 / (w - 1));
+                int idx = x * 4;
+                bgra[idx] = rgb.B;
+                bgra[idx + 1] = rgb.G;
+                bgra[idx + 2] = rgb.R;
+                bgra[idx + 3] = a;
+            }
+
+            using ImageSource src = ImageSource.FromBgraPixels(w, 1, bgra, hasAlpha: true);
+            _alphaImage = src.CreateImage(factory);
+            _cachedAlphaRgb = rgb;
+        }
+
+        /// <summary>
+        /// Builds the static 360-degree horizontal Hue rainbow bitmap source.
+        /// </summary>
+        /// <returns>
+        /// Decoded Hue rainbow <see cref="ImageSource"/>.
+        /// </returns>
+        private static ImageSource BuildHueBarSource()
+        {
+            const int w = 180;
+            byte[] bgra = new byte[w * 4];
+            for (int x = 0; x < w; x++)
+            {
+                Color c = HsvColor.HueToRgb(x * 360f / w);
+                int idx = x * 4;
+                bgra[idx] = c.B;
+                bgra[idx + 1] = c.G;
+                bgra[idx + 2] = c.R;
+                bgra[idx + 3] = 255;
+            }
+
+            return ImageSource.FromBgraPixels(w, 1, bgra, hasAlpha: false);
+        }
+
+        /// <summary>
+        /// Draws a crisp circular white slider thumb centered at <c>(cx, cy)</c>.
+        /// </summary>
+        /// <param name="context">
+        /// Target graphics context.
+        /// </param>
+        /// <param name="cx">
+        /// Center X coordinate.
+        /// </param>
+        /// <param name="cy">
+        /// Center Y coordinate.
+        /// </param>
+        private static void DrawSliderThumb(IGraphicsContext context, double cx, double cy)
+        {
+            Rect thumb = new(cx - 6.0, cy - 6.0, 12.0, 12.0);
+            context.FillEllipse(thumb, Color.FromRgb(255, 255, 255));
+            context.DrawEllipse(thumb, Color.FromArgb(140, 0, 0, 0), 1.5);
+        }
     }
 
     /// <summary>

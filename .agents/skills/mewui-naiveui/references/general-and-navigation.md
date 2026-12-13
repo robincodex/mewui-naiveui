@@ -215,12 +215,18 @@ header.BackClicked += () => { /* navigate back */ };
 
 ### `NaiveMenu`
 
-Vertical navigation menu (42px row height) with collapsible submenu groups and a 64px collapsed icon-rail mode.
+Navigation menu matching `<n-menu>` supporting Vertical & Horizontal modes (`NaiveMenuMode`), Inverted dark navy chrome (`#001428`), `Accordion` single-open submenus, item groups (`NaiveMenuOption.Group`) & dividers (`NaiveMenuOption.Divider`), trailing `Extra` labels, collapsed icon-rail floating popup submenus, and `ShowOption(key)` ancestor expansion.
 
 ```csharp
 var menu = new NaiveMenu()
+    .SetMode(NaiveMenuMode.Vertical) // or Horizontal
+    .SetAccordion(true)
+    .SetInverted(false)
     .SetOptions([
-        new NaiveMenuOption("home", "Overview", NaiveIconKind.Info),
+        NaiveMenuOption.Group("sec", "CORE", [
+            new NaiveMenuOption("home", "Overview", NaiveIconKind.Info, extra: "⌘1"),
+        ]),
+        NaiveMenuOption.Divider("d1"),
         new NaiveMenuOption(
             "settings",
             "Settings",
@@ -235,19 +241,22 @@ var menu = new NaiveMenu()
 
 menu.SelectedKey = "home";
 menu.Selected += opt => { /* switch page by opt.Key */ };
-
-// Collapse to 64px icon-only rail
-menu.IsCollapsed = true;
+menu.ShowOption("billing"); // expands ancestor submenus
+menu.IsCollapsed = true;    // 64px icon rail with floating popup submenus
 ```
 
 ### `NaiveTabs`
 
-Supports `NaiveTabType.Line`, `NaiveTabType.Segment`, and `NaiveTabType.Card`, plus closable tabs.
+Supports `NaiveTabType.Line`, `Bar`, `Segment`, and `Card` with smooth VSync sliding active indicators, 4 edge placements (`NaiveTabPlacement`: `Top`, `Bottom`, `Left`, `Right`), `JustifyContent`, `TabSize`, `Prefix`/`Suffix` slots, `Addable` (`TabAdded`), `Closable` (`TabClosed`), per-tab icons, and `BeforeLeave` guards.
 
 ```csharp
 var tabs = new NaiveTabs()
-    .SetType(NaiveTabType.Line) // Line, Segment, Card
+    .SetType(NaiveTabType.Line) // Line, Bar, Segment, Card
+    .SetPlacement(NaiveTabPlacement.Top) // Top, Bottom, Left, Right
+    .SetJustifyContent(NaiveTabJustify.Start)
+    .SetSlots(prefix: new NaiveTag("v2", NaiveStatus.Primary).SetSize(NaiveSize.Small))
     .Closable(false)
+    .Addable(false)
     .AddTab("t1", "Overview", new NaiveText("Overview content"))
     .AddTab("t2", "Details", new NaiveText("Details content"))
     .AddTab("t3", "Locked", null, disabled: true);

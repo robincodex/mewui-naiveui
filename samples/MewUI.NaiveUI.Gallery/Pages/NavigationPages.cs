@@ -115,23 +115,81 @@ internal static class NavigationPages
     {
         StackPanel page = GalleryHelpers.CreatePage(
             "Menu (NaiveMenu)",
-            "Hierarchical navigation menu supporting nested submenus, icon rail collapsing, and active selection tracking."
+            "Mirrors n-menu with Vertical & Horizontal modes, Inverted dark navy chrome, Accordion submenus, item groups & dividers, collapsed rail floating submenus, and ShowOption."
         );
 
+        // 1. Horizontal Top Navigation Bar with Dropdown Submenus & Inverted Toggle
+        StackPanel horizBody = GalleryHelpers.CreateVerticalStack(10.0);
+        NaiveText horizReadout = new NaiveText("Selected: overview").SetDepth(
+            NaiveTypographyDepth.Depth3
+        );
+        NaiveMenu horizMenu = new NaiveMenu()
+            .SetMode(NaiveMenuMode.Horizontal)
+            .SetOptions([
+                new NaiveMenuOption("overview", "Overview", NaiveIconKind.Info),
+                new NaiveMenuOption(
+                    "products",
+                    "Products",
+                    NaiveIconKind.Star,
+                    children:
+                    [
+                        new NaiveMenuOption("desktop", "Desktop UI", extra: "New"),
+                        new NaiveMenuOption("themes", "Theme Studio"),
+                        NaiveMenuOption.Divider("d1"),
+                        new NaiveMenuOption("cli", "CLI Tools"),
+                    ]
+                ),
+                new NaiveMenuOption(
+                    "resources",
+                    "Resources",
+                    NaiveIconKind.File,
+                    children:
+                    [
+                        new NaiveMenuOption("docs", "Documentation"),
+                        new NaiveMenuOption("changelog", "Changelog"),
+                    ]
+                ),
+                new NaiveMenuOption("disabled", "Disabled", disabled: true),
+            ]);
+        horizMenu.SelectedKey = "overview";
+        horizMenu.Selected += opt =>
+        {
+            horizReadout.Text = $"Selected: {opt.Key} ({opt.Label})";
+            NaiveMessage.Info(owner, $"Horizontal menu: {opt.Label}");
+        };
+
+        NaiveSwitch horizInvertedSwitch = new(false);
+        horizInvertedSwitch.CheckedChanged += inv => horizMenu.Inverted = inv;
+        WrapPanel horizControls = GalleryHelpers.CreateWrapRow(10.0);
+        horizControls.Add(new NaiveText("Inverted (#001428):"));
+        horizControls.Add(horizInvertedSwitch);
+
+        horizBody.Add(horizControls);
+        horizBody.Add(horizMenu);
+        horizBody.Add(horizReadout);
+        page.Add(new NaiveCard("Horizontal Top Menu & Dropdown Submenus").Body(horizBody));
+
+        // 2. Vertical Accordion Menu with Groups, Dividers, Extra Badges, Inverted & Collapsed Rail
         NaiveText readout = new NaiveText("Selected Key: dashboard").SetDepth(
             NaiveTypographyDepth.Depth3
         );
 
         NaiveMenu demoMenu = new NaiveMenu()
+            .SetAccordion(true)
             .SetOptions([
-                new NaiveMenuOption("dashboard", "Dashboard", NaiveIconKind.Info),
+                NaiveMenuOption.Group(
+                    "sec-main",
+                    "CORE",
+                    [new NaiveMenuOption("dashboard", "Dashboard", NaiveIconKind.Info, extra: "⌘1")]
+                ),
+                NaiveMenuOption.Divider("div-1"),
                 new NaiveMenuOption(
                     "grp-workspace",
                     "Workspace",
                     NaiveIconKind.File,
                     children:
                     [
-                        new NaiveMenuOption("projects", "Projects"),
+                        new NaiveMenuOption("projects", "Projects", extra: "12"),
                         new NaiveMenuOption("releases", "Releases"),
                         new NaiveMenuOption("deployments", "Deployments"),
                     ]
@@ -156,27 +214,47 @@ internal static class NavigationPages
             NaiveMessage.Info(owner, $"Menu selected: {opt.Label}");
         };
 
-        NaiveSwitch collapseSwitch = new NaiveSwitch(false);
+        NaiveSwitch collapseSwitch = new(false);
         collapseSwitch.CheckedChanged += collapsed =>
         {
             demoMenu.IsCollapsed = collapsed;
             demoMenu.Width = collapsed ? 64.0 : 260.0;
         };
+        NaiveSwitch invertedSwitch = new(false);
+        invertedSwitch.CheckedChanged += inv => demoMenu.Inverted = inv;
+        NaiveSwitch accordionSwitch = new(true);
+        accordionSwitch.CheckedChanged += acc => demoMenu.Accordion = acc;
 
-        StackPanel controls = new()
-        {
-            Orientation = Orientation.Horizontal,
-            Spacing = 10.0,
-            VerticalAlignment = VerticalAlignment.Center,
-        };
+        WrapPanel controls = GalleryHelpers.CreateWrapRow(12.0);
         controls.Add(new NaiveText("Collapsed Rail:"));
         controls.Add(collapseSwitch);
+        controls.Add(new NaiveText("Inverted:"));
+        controls.Add(invertedSwitch);
+        controls.Add(new NaiveText("Accordion:"));
+        controls.Add(accordionSwitch);
+        controls.Add(
+            GalleryHelpers.CreateActionButton(
+                "ShowOption(security)",
+                NaiveButtonType.Primary,
+                secondary: true,
+                () =>
+                {
+                    demoMenu.ShowOption("security");
+                    demoMenu.SelectedKey = "security";
+                    readout.Text = "Revealed & selected: security";
+                }
+            )
+        );
 
         StackPanel body = GalleryHelpers.CreateVerticalStack();
         body.Add(controls);
         body.Add(demoMenu);
         body.Add(readout);
-        page.Add(new NaiveCard("Interactive Collapsible Menu").Body(body));
+        page.Add(
+            new NaiveCard("Vertical Accordion, Groups, Dividers, Inverted & Collapsed Rail").Body(
+                body
+            )
+        );
 
         return page;
     }
@@ -325,43 +403,159 @@ internal static class NavigationPages
     {
         StackPanel page = GalleryHelpers.CreatePage(
             "Tabs (NaiveTabs)",
-            "Organizes parallel content views across Line, Segment pill, and Closable Card tab styles."
+            "Mirrors n-tabs with VSync sliding active indicators across Line, Bar, Segment, and Card styles, Top/Bottom/Left/Right placements, Prefix/Suffix slots, Addable/Closable cards, and BeforeLeave guards."
         );
 
+        // 1. Line Tabs with Sliding Indicator, Icons, Prefix/Suffix & JustifyContent
         NaiveTabs lineTabs = new NaiveTabs()
             .SetType(NaiveTabType.Line)
+            .SetSlots(
+                prefix: new NaiveTag("v2", NaiveStatus.Primary).SetSize(NaiveSize.Small),
+                suffix: GalleryHelpers.CreateActionButton(
+                    "Sync",
+                    NaiveButtonType.Default,
+                    secondary: false,
+                    () => NaiveMessage.Info(owner, "Clicked #suffix slot action!")
+                )
+            )
             .AddTab(
                 "oasis",
                 "Oasis",
-                new NaiveText("Wonderwall — Line style tabs with 2px emerald active indicator.")
+                new NaiveText(
+                    "Wonderwall — Smooth VSync 2px emerald indicator slides between tabs."
+                ),
+                icon: NaiveIconKind.Star
             )
             .AddTab(
                 "beatles",
                 "The Beatles",
-                new NaiveText("Hey Jude — Instant content switching with clean layout alignment.")
+                new NaiveText(
+                    "Hey Jude — Supports leading icons, Prefix/Suffix slots, and disabled panes."
+                ),
+                icon: NaiveIconKind.Info
             )
             .AddTab(
                 "jay",
                 "Jay Chou",
                 new NaiveText("Fantasy — Matches NaiveUI design system tab typography.")
-            );
-        page.Add(new NaiveCard("Line Tabs").Body(lineTabs));
+            )
+            .AddTab("locked", "Disabled", null, disabled: true);
+        page.Add(
+            new NaiveCard("Line Tabs (Sliding Indicator, Icons & Prefix/Suffix)").Body(lineTabs)
+        );
+
+        // 2. Bar Tabs with Space-Evenly Justify & Segment Pill Tabs
+        NaiveTabs barTabs = new NaiveTabs()
+            .SetType(NaiveTabType.Bar)
+            .SetJustifyContent(NaiveTabJustify.SpaceEvenly)
+            .AddTab(
+                "b1",
+                "Overview",
+                new NaiveText("Bar style omits the full-width bottom divider track.")
+            )
+            .AddTab(
+                "b2",
+                "Metrics",
+                new NaiveText("Tabs distribute evenly via JustifyContent.SpaceEvenly.")
+            )
+            .AddTab("b3", "Logs", new NaiveText("Smooth animated bar follows selection."));
+        page.Add(new NaiveCard("Bar Tabs (SpaceEvenly)").Body(barTabs));
 
         NaiveTabs segmentTabs = new NaiveTabs()
             .SetType(NaiveTabType.Segment)
-            .AddTab("daily", "Daily", new NaiveText("Daily metrics summary."))
+            .AddTab(
+                "daily",
+                "Daily",
+                new NaiveText("Daily metrics summary with sliding pill indicator.")
+            )
             .AddTab("weekly", "Weekly", new NaiveText("Weekly aggregate report."))
             .AddTab("monthly", "Monthly", new NaiveText("Monthly overview dashboard."));
-        page.Add(new NaiveCard("Segment Tabs").Body(segmentTabs));
+        page.Add(new NaiveCard("Animated Segment Tabs").Body(segmentTabs));
 
+        // 3. Dynamic Addable & Closable Card Tabs
+        int nextTabNumber = 4;
         NaiveTabs cardTabs = new NaiveTabs()
             .SetType(NaiveTabType.Card)
             .Closable()
+            .Addable()
             .AddTab("tab1", "Document 1", new NaiveText("Closable card tab #1."))
             .AddTab("tab2", "Document 2", new NaiveText("Closable card tab #2."))
             .AddTab("tab3", "Pinned", new NaiveText("Non-closable pinned tab."), closable: false);
         cardTabs.TabClosed += (pane, _) => NaiveMessage.Warning(owner, $"Closed tab: {pane.Title}");
-        page.Add(new NaiveCard("Closable Card Tabs").Body(cardTabs));
+        cardTabs.TabAdded += () =>
+        {
+            int num = nextTabNumber++;
+            string key = $"tab{num}";
+            cardTabs.AddTab(
+                key,
+                $"Document {num}",
+                new NaiveText($"Dynamically created tab #{num}.")
+            );
+            cardTabs.SelectKey(key);
+        };
+        page.Add(new NaiveCard("Addable & Closable Card Tabs").Body(cardTabs));
+
+        // 4. Placement (Top / Bottom / Left / Right) & BeforeLeave Guard
+        StackPanel placementBody = GalleryHelpers.CreateVerticalStack(12.0);
+        NaiveTabs placedTabs = new NaiveTabs()
+            .SetType(NaiveTabType.Line)
+            .SetPlacement(NaiveTabPlacement.Left)
+            .AddTab(
+                "p1",
+                "General",
+                new NaiveText("General configuration panel (switch placement buttons above).")
+            )
+            .AddTab("p2", "Appearance", new NaiveText("Appearance and theme customization panel."))
+            .AddTab(
+                "p3",
+                "Protected",
+                new NaiveText("Protected tab — guarded when BeforeLeave is enabled.")
+            );
+
+        NaiveSwitch guardSwitch = new(false);
+        placedTabs.BeforeLeave = (nextKey, _) =>
+        {
+            if (guardSwitch.IsChecked && nextKey == "p3")
+            {
+                NaiveMessage.Warning(owner, "BeforeLeave blocked switching to Protected tab!");
+                return false;
+            }
+
+            return true;
+        };
+
+        WrapPanel placeBtns = GalleryHelpers.CreateWrapRow();
+        foreach (
+            NaiveTabPlacement pl in new[]
+            {
+                NaiveTabPlacement.Top,
+                NaiveTabPlacement.Bottom,
+                NaiveTabPlacement.Left,
+                NaiveTabPlacement.Right,
+            }
+        )
+        {
+            NaiveTabPlacement captured = pl;
+            placeBtns.Add(
+                GalleryHelpers.CreateActionButton(
+                    captured.ToString(),
+                    NaiveButtonType.Default,
+                    secondary: false,
+                    () => placedTabs.Placement = captured
+                )
+            );
+        }
+
+        placeBtns.Add(new NaiveText("Block 'Protected' (BeforeLeave):"));
+        placeBtns.Add(guardSwitch);
+
+        placementBody.Add(placeBtns);
+        placementBody.Add(placedTabs);
+        page.Add(
+            new NaiveCard("Placements (Top / Bottom / Left / Right) & BeforeLeave").Body(
+                placementBody
+            )
+        );
 
         return page;
     }

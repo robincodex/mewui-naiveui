@@ -581,3 +581,72 @@ var fullscreenWm = new NaiveWatermark("Internal Preview")
     .SetRotate(-18.0)
     .SetFullscreen(true, window);
 ```
+
+### `NaiveColorPicker`
+
+Powered by MewUI's built-in `ColorPicker` (`ColorPickerKind.Panel` / `Wheel` / `Both`) inside a NaiveUI popup with HEX/RGB/HSL/HSV live text input, alpha checkerboard, preset `Swatches`, `ShowPreview`, `Actions` (`Confirm` / `Clear`), sizes, and `NaiveFormItem` validation status.
+
+```csharp
+var picker = new NaiveColorPicker(Color.FromHex("#18A058"))
+    .SetPickerKind(ColorPickerKind.Panel)
+    .SetShowPreview(true)
+    .SetActions(NaiveColorPickerActions.ClearAndConfirm)
+    .SetSwatches(Color.FromHex("#18A058"), Color.FromHex("#2080F0"), Color.FromHex("#D03050"));
+picker.ValueChanged += color => { /* live color */ };
+picker.Confirmed += color => { /* committed color */ };
+```
+
+### `NaiveImage` & `NaiveImageGroup`
+
+Image viewer matching `<n-image>` and `<n-image-group>` with `NaiveImageFit` (`Contain`, `Cover`, `Fill`, `None`, `ScaleDown`), `CornerRadius`, `FallbackSource`, placeholder/error slots, and a fullscreen lightbox preview with zoom, pan, rotate, flip, reset, and prev/next group navigation.
+
+```csharp
+var group = new NaiveImageGroup()
+    .SetShowToolbar(true, showTooltip: true)
+    .AddImage(new NaiveImage(ImageSource.FromFile("a.png"), 160, 110).SetFit(NaiveImageFit.Cover).SetCornerRadius(4))
+    .AddImage(new NaiveImage(ImageSource.FromFile("b.png"), 160, 110).SetFit(NaiveImageFit.Cover).SetCornerRadius(4));
+```
+
+### `NaiveList`, `NaiveListItem` & `NaiveThing`
+
+Structured list matching `<n-list>` / `<n-thing>` with `Bordered`, `ShowDivider`, `Hoverable`, `Clickable`, `Header`/`Footer`, `Prefix`/`Suffix`, and `ContentIndented` rich items.
+
+```csharp
+var list = new NaiveList()
+    .SetBordered(true)
+    .SetHoverable(true)
+    .SetClickable(true)
+    .SetHeader("Updates")
+    .AddItem(new NaiveThing("Release 1.0", "2026-12-13", new NaiveText("All controls ready.")).SetContentIndented(true));
+```
+
+### `NaiveNumberAnimation`
+
+VSync animated numeric counter matching `<n-number-animation>` with `From`, `To`, `Duration`, `Precision`, `ShowSeparator`, `Prefix`/`Suffix`, `Play()`, `Reset()`, and `Finished`.
+
+```csharp
+var counter = new NaiveNumberAnimation(0, 12039, durationMs: 2200)
+    .SetShowSeparator(true)
+    .SetPrecision(0)
+    .SetStatus(NaiveStatus.Primary);
+```
+
+### `NaiveHighlight`
+
+Multi-pattern keyword highlighter matching `<n-highlight>` with literal (`AutoEscape = true`) or regex matching, `CaseSensitive`, multi-line wrapping, and customizable highlight pills.
+
+```csharp
+var hi = new NaiveHighlight("NaiveUI for NativeAOT desktop apps", "NaiveUI", "NativeAOT")
+    .SetHighlightStyle(background: Color.FromHex("#18A058"), foreground: Color.FromRgb(255, 255, 255), cornerRadius: 3);
+```
+
+### `NaiveHeatmap`
+
+Calendar activity heatmap matching `<n-heatmap>` with 5 built-in Light/Dark `NaiveHeatmapColorTheme` presets (`Green`, `Blue`, `Orange`, `Purple`, `Red`), custom `ActiveColors`, `FirstDayOfWeek`, `HeatmapSize`, hover tooltips, color legend, loading skeleton, and `CellClicked`.
+
+```csharp
+var heatmap = new NaiveHeatmap()
+    .SetColorTheme(NaiveHeatmapColorTheme.Green)
+    .SetData([new NaiveHeatmapDataPoint(new DateOnly(2026, 12, 13), 8)]);
+heatmap.CellClicked += pt => { /* pt.Date, pt.Value */ };
+```

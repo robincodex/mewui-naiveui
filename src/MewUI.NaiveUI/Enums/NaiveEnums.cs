@@ -262,6 +262,11 @@ public enum NaiveTabType
     Line,
 
     /// <summary>
+    /// Floating underline active indicator bar without a full-width baseline divider (mirrors NaiveUI <c>bar</c>).
+    /// </summary>
+    Bar,
+
+    /// <summary>
     /// Rounded pill segment track inspired by NaiveUI segment tabs.
     /// </summary>
     Segment,
