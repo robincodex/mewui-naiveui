@@ -439,4 +439,46 @@ public sealed class NaiveDataDisplayControlsTests
         Assert.True(regexSegs[1].IsHighlighted);
         Assert.Equal("v1.2.3", regexSegs[1].Text);
     }
+
+    /// <summary>
+    /// Verifies <see cref="NaiveHeatmap"/> calendar matrix construction, color level quantization, and headless sizing.
+    /// </summary>
+    [Fact]
+    public void NaiveHeatmap_BuildsMatrixAndQuantizesLevels()
+    {
+        Assert.Equal(-1, NaiveHeatmap.ResolveColorLevel(null, 10.0, 4));
+        Assert.Equal(-1, NaiveHeatmap.ResolveColorLevel(0.0, 10.0, 4));
+        Assert.Equal(0, NaiveHeatmap.ResolveColorLevel(1.0, 10.0, 4));
+        Assert.Equal(1, NaiveHeatmap.ResolveColorLevel(4.0, 10.0, 4));
+        Assert.Equal(2, NaiveHeatmap.ResolveColorLevel(7.0, 10.0, 4));
+        Assert.Equal(3, NaiveHeatmap.ResolveColorLevel(10.0, 10.0, 4));
+
+        DateOnly start = new(2026, 1, 1);
+        DateOnly end = new(2026, 3, 31);
+        NaiveHeatmap heatmap = new NaiveHeatmap()
+            .SetDateRange(start, end)
+            .SetData([
+                new NaiveHeatmapDataPoint(new DateOnly(2026, 1, 5), 3),
+                new NaiveHeatmapDataPoint(new DateOnly(2026, 2, 14), 10),
+                NaiveHeatmapDataPoint.FromUnixMilliseconds(
+                    new DateTimeOffset(
+                        2026,
+                        3,
+                        20,
+                        0,
+                        0,
+                        0,
+                        TimeSpan.Zero
+                    ).ToUnixTimeMilliseconds(),
+                    6
+                ),
+            ])
+            .SetColorTheme(NaiveHeatmapColorTheme.Purple);
+
+        Assert.Equal(90, heatmap.CellCount);
+        Assert.True(heatmap.WeekCount >= 13);
+        heatmap.Measure(new Size(800.0, 400.0));
+        Assert.True(heatmap.DesiredSize.Width > 150.0);
+        Assert.True(heatmap.DesiredSize.Height > 100.0);
+    }
 }

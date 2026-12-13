@@ -1662,4 +1662,116 @@ internal static class DataDisplayPages
 
         return page;
     }
+
+    /// <summary>
+    /// Builds the dedicated <see cref="NaiveHeatmap"/> contribution calendar showcase page.
+    /// </summary>
+    /// <param name="owner">
+    /// Host gallery window for cell click toast notifications.
+    /// </param>
+    /// <returns>
+    /// Root section element.
+    /// </returns>
+    internal static Element BuildHeatmap(Window owner)
+    {
+        StackPanel page = GalleryHelpers.CreatePage(
+            "Heatmap (NaiveHeatmap)",
+            "Mirrors n-heatmap with 5 built-in Light/Dark color themes, custom active color ramps, configurable first day of week, hover tooltips, loading skeleton, and click events."
+        );
+
+        DateOnly end = new(2026, 12, 13);
+        DateOnly start = end.AddDays(-240);
+        List<NaiveHeatmapDataPoint> sampleData = [];
+        Random rng = new(20261213);
+        for (DateOnly d = start; d <= end; d = d.AddDays(1))
+        {
+            double roll = rng.NextDouble();
+            double? val = roll < 0.25 ? 0 : Math.Round(roll * roll * 16.0);
+            sampleData.Add(new NaiveHeatmapDataPoint(d, val));
+        }
+
+        // 1. Basic Green Heatmap with interactive color theme & loading switcher
+        StackPanel mainBody = GalleryHelpers.CreateVerticalStack(12.0);
+        NaiveHeatmap mainHeatmap = new NaiveHeatmap()
+            .SetDateRange(start, end)
+            .SetData(sampleData)
+            .SetColorTheme(NaiveHeatmapColorTheme.Green);
+        mainHeatmap.FormatTooltip = pt => $"{pt.Date:yyyy-MM-dd} · {(pt.Value ?? 0):0} commits";
+        mainHeatmap.CellClicked += pt =>
+            NaiveMessage.Info(owner, $"{pt.Date:yyyy-MM-dd}: {(pt.Value ?? 0):0} commits");
+
+        WrapPanel themeBtns = GalleryHelpers.CreateWrapRow();
+        foreach (
+            NaiveHeatmapColorTheme theme in new[]
+            {
+                NaiveHeatmapColorTheme.Green,
+                NaiveHeatmapColorTheme.Blue,
+                NaiveHeatmapColorTheme.Orange,
+                NaiveHeatmapColorTheme.Purple,
+                NaiveHeatmapColorTheme.Red,
+            }
+        )
+        {
+            NaiveHeatmapColorTheme captured = theme;
+            themeBtns.Add(
+                GalleryHelpers.CreateActionButton(
+                    captured.ToString(),
+                    NaiveButtonType.Default,
+                    secondary: false,
+                    () =>
+                    {
+                        mainHeatmap.ActiveColors = null;
+                        mainHeatmap.ColorTheme = captured;
+                    }
+                )
+            );
+        }
+
+        NaiveSwitch loadingSwitch = new() { IsChecked = false };
+        loadingSwitch.CheckedChanged += v => mainHeatmap.Loading = v;
+        themeBtns.Add(new NaiveText("Loading:"));
+        themeBtns.Add(loadingSwitch);
+
+        ScrollViewer mainScroll = new()
+        {
+            HorizontalScroll = ScrollMode.Auto,
+            VerticalScroll = ScrollMode.Disabled,
+            Content = mainHeatmap,
+        };
+        mainBody.Add(themeBtns);
+        mainBody.Add(mainScroll);
+        page.Add(
+            new NaiveCard("Activity Calendar, Color Themes & Loading Skeleton").Body(mainBody)
+        );
+
+        // 2. Sizes, Sunday-First & Custom ActiveColors
+        StackPanel customBody = GalleryHelpers.CreateVerticalStack(12.0);
+        DateOnly compactStart = end.AddDays(-139);
+        NaiveHeatmap customHeatmap = new NaiveHeatmap()
+            .SetDateRange(compactStart, end)
+            .SetData(sampleData.Where(p => p.Date >= compactStart))
+            .SetFirstDayOfWeek(DayOfWeek.Sunday)
+            .SetSize(NaiveSize.Large)
+            .SetActiveColors(
+                Color.FromHex("#CFFAFE"),
+                Color.FromHex("#67E8F9"),
+                Color.FromHex("#06B6D4"),
+                Color.FromHex("#0E7490")
+            );
+        ScrollViewer customScroll = new()
+        {
+            HorizontalScroll = ScrollMode.Auto,
+            VerticalScroll = ScrollMode.Disabled,
+            Content = customHeatmap,
+        };
+        customBody.Add(
+            new NaiveText(
+                "Large 15px cells · FirstDayOfWeek = Sunday · Custom Cyan ActiveColors"
+            ).SetDepth(NaiveTypographyDepth.Depth3)
+        );
+        customBody.Add(customScroll);
+        page.Add(new NaiveCard("Custom ActiveColors, Large Size & Sunday Start").Body(customBody));
+
+        return page;
+    }
 }
