@@ -901,4 +901,244 @@ internal static class DataDisplayPages
 
         return page;
     }
+
+    /// <summary>
+    /// Builds the dedicated <see cref="NaiveWatermark"/> showcase page covering scoped, multi-line,
+    /// cross-staggered, debug, vector icon, and fullscreen overlay watermarks.
+    /// </summary>
+    /// <param name="owner">
+    /// Host gallery window for fullscreen overlay mounting and feedback toasts.
+    /// </param>
+    /// <returns>
+    /// Root section element.
+    /// </returns>
+    internal static Element BuildWatermark(Window owner)
+    {
+        StackPanel page = GalleryHelpers.CreatePage(
+            "Watermark (NaiveWatermark)",
+            "Mirrors n-watermark with scoped and fullscreen click-through overlays, multi-line text, cross staggering, tile/global rotation, vector icons, and debug grids."
+        );
+
+        // 1. Basic scoped watermark wrapping interactive content
+        StackPanel protectedDoc = GalleryHelpers.CreateVerticalStack(12.0);
+        protectedDoc.Margin = new Thickness(12.0);
+        protectedDoc.Add(new NaiveHeading("Confidential Q4 Architecture Review", level: 4));
+        protectedDoc.Add(
+            new NaiveText(
+                "All controls underneath a NaiveWatermark remain 100% interactive — try clicking the button below. The tiled pattern is clipped cleanly to this card's bounds."
+            ).SetDepth(NaiveTypographyDepth.Depth2)
+        );
+        protectedDoc.Add(
+            new NaiveAlert(
+                "Click-Through Verified",
+                "Pointers pass directly through the tiled watermark to underlying inputs, tables, and buttons.",
+                NaiveStatus.Info
+            )
+        );
+        protectedDoc.Add(
+            GalleryHelpers.CreateActionButton(
+                "Click Beneath Watermark",
+                NaiveButtonType.Primary,
+                secondary: true,
+                () => NaiveMessage.Success(owner, "Underlying button clicked cleanly!")
+            )
+        );
+
+        NaiveWatermark basicWatermark = new NaiveWatermark("NaiveUI Confidential", protectedDoc)
+            .SetCross(true)
+            .SetRotate(-15.0)
+            .SetTileSize(210.0, 110.0)
+            .SetFont(fontSize: 15.0);
+        page.Add(new NaiveCard("Basic Scoped Watermark (Click-Through)").Body(basicWatermark));
+
+        // 2. Multi-line text & text-align
+        StackPanel multiLineHost = GalleryHelpers.CreateVerticalStack(10.0);
+        StackPanel multiLineInner = GalleryHelpers.CreateVerticalStack(8.0);
+        multiLineInner.Height = 190.0;
+        multiLineInner.Margin = new Thickness(12.0);
+        multiLineInner.Add(
+            new NaiveText(
+                "Multi-line watermark separated by '\\n' with configurable TextAlign."
+            ).SetDepth(NaiveTypographyDepth.Depth3)
+        );
+
+        NaiveWatermark multiLineWatermark = new NaiveWatermark(
+            "MewUI.NaiveUI\nInternal Preview\n2026-12-13",
+            multiLineInner
+        )
+            .SetCross(true)
+            .SetRotate(-15.0)
+            .SetTileSize(220.0, 130.0)
+            .SetFont(fontSize: 13.0, lineHeight: 18.0, textAlign: TextAlignment.Center);
+
+        WrapPanel alignRow = GalleryHelpers.CreateWrapRow();
+        alignRow.Add(
+            GalleryHelpers.CreateActionButton(
+                "Align: Left",
+                NaiveButtonType.Default,
+                secondary: false,
+                () => multiLineWatermark.TextAlign = TextAlignment.Left
+            )
+        );
+        alignRow.Add(
+            GalleryHelpers.CreateActionButton(
+                "Align: Center",
+                NaiveButtonType.Primary,
+                secondary: true,
+                () => multiLineWatermark.TextAlign = TextAlignment.Center
+            )
+        );
+        alignRow.Add(
+            GalleryHelpers.CreateActionButton(
+                "Align: Right",
+                NaiveButtonType.Default,
+                secondary: false,
+                () => multiLineWatermark.TextAlign = TextAlignment.Right
+            )
+        );
+
+        multiLineHost.Add(alignRow);
+        multiLineHost.Add(multiLineWatermark);
+        page.Add(new NaiveCard("Multi-line Text & Alignment").Body(multiLineHost));
+
+        // 3. Interactive playground (Text, Cross, Debug, Rotate, GlobalRotate, FontSize)
+        StackPanel playHost = GalleryHelpers.CreateVerticalStack(12.0);
+        StackPanel playCanvas = GalleryHelpers.CreateVerticalStack(8.0);
+        playCanvas.Height = 220.0;
+        playCanvas.Margin = new Thickness(12.0);
+        playCanvas.Add(
+            new NaiveText(
+                "Adjust the controls above to live-update rotation, cross-stagger, font size, and debug tile borders."
+            ).SetDepth(NaiveTypographyDepth.Depth3)
+        );
+
+        NaiveWatermark liveWatermark = new NaiveWatermark("Top Secret · MewUI", playCanvas)
+            .SetCross(true)
+            .SetRotate(-18.0)
+            .SetTileSize(210.0, 110.0)
+            .SetFont(fontSize: 15.0);
+
+        NaiveInput wmTextInput = new NaiveInput("Watermark text")
+        {
+            Value = "Top Secret · MewUI",
+            Width = 220.0,
+        };
+        wmTextInput.ValueChanged += txt => liveWatermark.Text = txt;
+
+        NaiveSwitch crossSwitch = new() { IsChecked = true };
+        crossSwitch.CheckedChanged += v => liveWatermark.Cross = v;
+        NaiveSwitch debugSwitch = new() { IsChecked = false };
+        debugSwitch.CheckedChanged += v => liveWatermark.Debug = v;
+
+        WrapPanel toggleRow = GalleryHelpers.CreateWrapRow(14.0);
+        toggleRow.Add(wmTextInput);
+        toggleRow.Add(new NaiveText("Cross:"));
+        toggleRow.Add(crossSwitch);
+        toggleRow.Add(new NaiveText("Debug Grid:"));
+        toggleRow.Add(debugSwitch);
+
+        NaiveText rotateLabel = new NaiveText("Rotate: -18°").SetDepth(NaiveTypographyDepth.Depth2);
+        NaiveSlider rotateSlider = new()
+        {
+            Minimum = -45.0,
+            Maximum = 45.0,
+            Step = 1.0,
+            Value = -18.0,
+            Width = 180.0,
+        };
+        rotateSlider.ValueChanged += v =>
+        {
+            liveWatermark.Rotate = v;
+            rotateLabel.Text = $"Rotate: {v:0}°";
+        };
+
+        NaiveText globalRotateLabel = new NaiveText("GlobalRotate: 0°").SetDepth(
+            NaiveTypographyDepth.Depth2
+        );
+        NaiveSlider globalRotateSlider = new()
+        {
+            Minimum = -45.0,
+            Maximum = 45.0,
+            Step = 1.0,
+            Value = 0.0,
+            Width = 180.0,
+        };
+        globalRotateSlider.ValueChanged += v =>
+        {
+            liveWatermark.GlobalRotate = v;
+            globalRotateLabel.Text = $"GlobalRotate: {v:0}°";
+        };
+
+        WrapPanel sliderRow = GalleryHelpers.CreateWrapRow(14.0);
+        sliderRow.Add(rotateLabel);
+        sliderRow.Add(rotateSlider);
+        sliderRow.Add(globalRotateLabel);
+        sliderRow.Add(globalRotateSlider);
+
+        playHost.Add(toggleRow);
+        playHost.Add(sliderRow);
+        playHost.Add(liveWatermark);
+        page.Add(
+            new NaiveCard("Interactive Playground (Cross, Rotate, GlobalRotate & Debug)").Body(
+                playHost
+            )
+        );
+
+        // 4. Fullscreen overlay toggle
+        StackPanel fullscreenBody = GalleryHelpers.CreateVerticalStack(10.0);
+        NaiveWatermark fullscreenWatermark = new NaiveWatermark("NaiveUI Fullscreen Watermark")
+            .SetCross(true)
+            .SetRotate(-18.0)
+            .SetTileSize(260.0, 150.0)
+            .SetFont(fontSize: 16.0)
+            .SetShow(false)
+            .SetFullscreen(true, owner);
+
+        NaiveSwitch fullscreenSwitch = new() { IsChecked = false };
+        fullscreenSwitch.CheckedChanged += enabled =>
+        {
+            fullscreenWatermark.Show = enabled;
+            NaiveMessage.Info(
+                owner,
+                enabled ? "Fullscreen watermark enabled" : "Fullscreen watermark disabled"
+            );
+        };
+
+        WrapPanel fsRow = GalleryHelpers.CreateWrapRow(12.0);
+        fsRow.Add(new NaiveText("Enable Fullscreen Watermark:"));
+        fsRow.Add(fullscreenSwitch);
+        fullscreenBody.Add(fsRow);
+        fullscreenBody.Add(
+            new NaiveText(
+                "Mounts a click-through overlay in Window.OverlayLayer and automatically cleans up when toggled off or when leaving this page."
+            ).SetDepth(NaiveTypographyDepth.Depth3)
+        );
+        fullscreenBody.Add(fullscreenWatermark);
+        page.Add(new NaiveCard("Fullscreen Watermark").Body(fullscreenBody));
+
+        // 5. Vector icon & branded custom color watermark
+        StackPanel iconCanvas = GalleryHelpers.CreateVerticalStack(8.0);
+        iconCanvas.Height = 180.0;
+        iconCanvas.Margin = new Thickness(12.0);
+        iconCanvas.Add(
+            new NaiveText(
+                "Vector icons from NaiveIcons can be tiled standalone or paired with text at any DPI."
+            ).SetDepth(NaiveTypographyDepth.Depth3)
+        );
+
+        NaiveWatermark iconWatermark = new NaiveWatermark("NaiveUI Pro", iconCanvas)
+            .SetIcon(NaiveIconKind.Star, size: 18.0, opacity: 0.9)
+            .SetCross(true)
+            .SetRotate(-15.0)
+            .SetTileSize(210.0, 110.0)
+            .SetFont(
+                fontSize: 14.0,
+                fontWeight: FontWeight.Medium,
+                fontStyle: FontStyle.Italic,
+                fontColor: Color.FromArgb(64, 24, 160, 88)
+            );
+        page.Add(new NaiveCard("Vector Icon, Italic Style & Custom Tint").Body(iconWatermark));
+
+        return page;
+    }
 }

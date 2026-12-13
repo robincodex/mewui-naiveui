@@ -563,3 +563,21 @@ var qr = new NaiveQrCode("https://www.naiveui.com/", size: 140.0, NaiveQrCodeErr
     .SetColors(Color.FromHex("#18A058"), Color.FromHex("#FFFFFF"))
     .SetIcon(NaiveIconKind.Star, iconSize: 36.0);
 ```
+
+### `NaiveWatermark`
+
+NaiveUI tiled watermark wrapper and fullscreen click-through overlay matching `<n-watermark>` with multi-line `\n` text, `TextAlign`, `Cross` row staggering, per-tile `Rotate` and `GlobalRotate`, raster `Image` or vector `IconKind`/`IconPathData`, theme-aware default `FontColor`, `Debug` tile cell borders, and automatic `Window.OverlayLayer` cleanup when `Fullscreen = true`.
+
+```csharp
+var protectedView = new NaiveWatermark("NaiveUI\nConfidential", contentPanel)
+    .SetCross(true)
+    .SetRotate(-15.0)
+    .SetTileSize(220.0, 120.0)
+    .SetFont(fontSize: 14.0, lineHeight: 20.0, textAlign: TextAlignment.Center);
+
+// Fullscreen click-through watermark mounted in Window.OverlayLayer
+var fullscreenWm = new NaiveWatermark("Internal Preview")
+    .SetCross(true)
+    .SetRotate(-18.0)
+    .SetFullscreen(true, window);
+```

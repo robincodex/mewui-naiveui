@@ -95,6 +95,7 @@ internal static class Program
             ["statistic"] = DataDisplayPages.BuildStatistic,
             ["timeline"] = DataDisplayPages.BuildTimeline,
             ["tree"] = () => DataDisplayPages.BuildTree(window),
+            ["watermark"] = () => DataDisplayPages.BuildWatermark(window),
 
             // Navigation (7 components)
             ["back-top"] = () => NavigationPages.BuildBackTop(window, contentScroll),
@@ -224,6 +225,7 @@ internal static class Program
                         new NaiveMenuOption("statistic", "Statistic"),
                         new NaiveMenuOption("timeline", "Timeline"),
                         new NaiveMenuOption("tree", "Tree"),
+                        new NaiveMenuOption("watermark", "Watermark"),
                     ]
                 ),
                 new NaiveMenuOption(

@@ -185,4 +185,88 @@ public sealed class NaiveDataDisplayControlsTests
         Assert.Equal("404 Not Found", result.Title);
         Assert.Same(retryBtn, result.Footer);
     }
+
+    /// <summary>
+    /// Verifies <see cref="NaiveWatermark"/> property defaults, clamping, multi-line splitting, and fluent builders.
+    /// </summary>
+    [Fact]
+    public void NaiveWatermark_ConfiguresLayoutTypographyAndLines()
+    {
+        NaiveWatermark watermark = new NaiveWatermark("Line 1\r\nLine 2\nLine 3")
+            .SetTileSize(200.0, 120.0)
+            .SetGap(24.0, 16.0)
+            .SetOffset(10.0, -5.0)
+            .SetRotate(-15.0)
+            .SetGlobalRotate(8.0)
+            .SetCross(true)
+            .SetDebug(true)
+            .SetIcon(NaiveIconKind.Star, size: 20.0, opacity: 0.8)
+            .SetFont(
+                fontSize: 16.0,
+                lineHeight: 22.0,
+                fontWeight: FontWeight.Medium,
+                fontStyle: FontStyle.Italic,
+                textAlign: TextAlignment.Right
+            );
+
+        Assert.Equal(["Line 1", "Line 2", "Line 3"], watermark.GetLines());
+        Assert.Equal((224.0, 136.0), watermark.ResolveTileSteps());
+        Assert.Equal(-15.0, watermark.Rotate);
+        Assert.Equal(8.0, watermark.GlobalRotate);
+        Assert.True(watermark.Cross);
+        Assert.True(watermark.Debug);
+        Assert.Equal(NaiveIconKind.Star, watermark.IconKind);
+        Assert.Equal(20.0, watermark.ImageWidth);
+        Assert.Equal(0.8, watermark.ImageOpacity);
+        Assert.Equal(FontStyle.Italic, watermark.WatermarkFontStyle);
+        Assert.Equal(TextAlignment.Right, watermark.TextAlign);
+
+        // Extreme negative/small values clamp cleanly to minimum safe dimensions.
+        watermark.TileWidth = 2.0;
+        watermark.TileHeight = -10.0;
+        watermark.XGap = -100.0;
+        watermark.YGap = -100.0;
+        watermark.ImageOpacity = 2.5;
+        watermark.WatermarkFontSize = 1.0;
+
+        Assert.Equal(16.0, watermark.TileWidth);
+        Assert.Equal(16.0, watermark.TileHeight);
+        Assert.Equal((16.0, 16.0), watermark.ResolveTileSteps());
+        Assert.Equal(1.0, watermark.ImageOpacity);
+        Assert.Equal(6.0, watermark.WatermarkFontSize);
+    }
+
+    /// <summary>
+    /// Verifies <see cref="NaiveWatermark"/> fullscreen empty measurement and Light/Dark default foreground colors.
+    /// </summary>
+    [Fact]
+    public void NaiveWatermark_FullscreenMeasureAndThemeDefaultColor()
+    {
+        NaiveWatermark fullscreen = new NaiveWatermark("Secret").SetFullscreen(true);
+        fullscreen.Measure(new Size(800.0, 600.0));
+        Assert.Equal(Size.Empty, fullscreen.DesiredSize);
+        Assert.False(fullscreen.IsFullscreenOverlayMounted);
+
+        bool wasDark = NaiveTheme.IsDark;
+        try
+        {
+            NaiveTheme.Apply(ThemeVariant.Light);
+            Color lightColor = fullscreen.ResolveForegroundColor(null);
+
+            NaiveTheme.Apply(ThemeVariant.Dark);
+            Color darkColor = fullscreen.ResolveForegroundColor(null);
+
+            Assert.True(lightColor.A > 0 && lightColor.A < 128);
+            Assert.True(darkColor.A > 0 && darkColor.A < 128);
+            Assert.NotEqual(lightColor, darkColor);
+
+            Color custom = Color.FromArgb(90, 24, 160, 88);
+            fullscreen.FontColor = custom;
+            Assert.Equal(custom, fullscreen.ResolveForegroundColor(null));
+        }
+        finally
+        {
+            NaiveTheme.Apply(wasDark ? ThemeVariant.Dark : ThemeVariant.Light);
+        }
+    }
 }
