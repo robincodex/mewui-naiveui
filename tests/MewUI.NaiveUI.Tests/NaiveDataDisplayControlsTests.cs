@@ -1,3 +1,4 @@
+using Aprillz.MewUI;
 using MewUI.NaiveUI.Controls;
 using Xunit;
 
@@ -66,11 +67,105 @@ public sealed class NaiveDataDisplayControlsTests
 
         Assert.True(collapse.Items[0].IsExpanded);
         Assert.False(collapse.Items[1].IsExpanded);
+        Assert.Equal(1.0, collapse.Items[0].AnimationProgress);
+        Assert.Equal(0.0, collapse.Items[1].AnimationProgress);
 
         collapse.Toggle("second");
 
         Assert.False(collapse.Items[0].IsExpanded);
         Assert.True(collapse.Items[1].IsExpanded);
+        Assert.Equal(0.0, collapse.Items[0].AnimationProgress);
+        Assert.Equal(1.0, collapse.Items[1].AnimationProgress);
+        Assert.Equal(["second"], collapse.ExpandedKeys);
+    }
+
+    /// <summary>
+    /// Verifies <see cref="NaiveCollapse"/> programmatic expansion helpers, disabled guards, and event payloads.
+    /// </summary>
+    [Fact]
+    public void NaiveCollapse_ProgrammaticControlsAndDisabledGuards()
+    {
+        List<string> changedSnapshots = [];
+        NaiveCollapseItem disabledItem = new NaiveCollapseItem(
+            "locked",
+            "Locked Panel",
+            new NaiveText("Secret")
+        ).SetDisabled(true);
+
+        NaiveCollapse collapse = new NaiveCollapse()
+            .AddItem("a", "Panel A", new NaiveText("Body A"))
+            .AddItem("b", "Panel B", new NaiveText("Body B"))
+            .AddItem(disabledItem);
+
+        collapse.ExpandedKeysChanged += keys => changedSnapshots.Add(string.Join(",", keys));
+
+        collapse.ExpandAll();
+        Assert.Equal(["a", "b"], collapse.ExpandedKeys);
+        Assert.False(disabledItem.IsExpanded);
+
+        collapse.Toggle("locked");
+        Assert.False(disabledItem.IsExpanded);
+
+        collapse.SetExpandedKeys("b");
+        Assert.Equal(["b"], collapse.ExpandedKeys);
+
+        collapse.CollapseAll();
+        Assert.Empty(collapse.ExpandedKeys);
+        Assert.Equal(["a,b", "b", ""], changedSnapshots);
+    }
+
+    /// <summary>
+    /// Verifies <see cref="NaiveCollapse"/> inherits and overrides <see cref="NaiveCollapseArrowPlacement"/>,
+    /// <see cref="NaiveCollapseTriggerAreas"/>, and <see cref="NaiveCollapseDisplayDirective"/> cleanly.
+    /// </summary>
+    [Fact]
+    public void NaiveCollapse_ConfigurationInheritanceAndDisplayDirective()
+    {
+        NaiveCollapseItem itemA = new("a", "Alpha", new NaiveText("Content A"), isExpanded: false);
+        NaiveCollapseItem itemB = new NaiveCollapseItem(
+            "b",
+            "Beta",
+            new NaiveText("Content B"),
+            isExpanded: false
+        )
+            .SetArrowPlacement(NaiveCollapseArrowPlacement.Left)
+            .SetTriggerAreas(NaiveCollapseTriggerAreas.Arrow)
+            .SetDisplayDirective(NaiveCollapseDisplayDirective.Show);
+
+        NaiveCollapse collapse = new NaiveCollapse()
+            .SetArrowPlacement(NaiveCollapseArrowPlacement.Right)
+            .SetTriggerAreas(NaiveCollapseTriggerAreas.Main | NaiveCollapseTriggerAreas.Arrow)
+            .SetDisplayDirective(NaiveCollapseDisplayDirective.If)
+            .AddItem(itemA)
+            .AddItem(itemB);
+
+        // Item A inherits container settings, including DisplayDirective.If detaching collapsed body content.
+        Assert.Equal(NaiveCollapseArrowPlacement.Right, itemA.EffectiveArrowPlacement);
+        Assert.Equal(
+            NaiveCollapseTriggerAreas.Main | NaiveCollapseTriggerAreas.Arrow,
+            itemA.EffectiveTriggerAreas
+        );
+        Assert.False(itemA.IsBodyContentMounted);
+
+        // Item B overrides container settings, keeping collapsed body mounted under DisplayDirective.Show.
+        Assert.Equal(NaiveCollapseArrowPlacement.Left, itemB.EffectiveArrowPlacement);
+        Assert.Equal(NaiveCollapseTriggerAreas.Arrow, itemB.EffectiveTriggerAreas);
+        Assert.True(itemB.IsBodyContentMounted);
+
+        // Expanding Item A mounts its content; collapsing detaches it again.
+        collapse.Expand("a");
+        Assert.True(itemA.IsBodyContentMounted);
+        collapse.Collapse("a");
+        Assert.False(itemA.IsBodyContentMounted);
+
+        // Headless measurement must succeed without a registered graphics backend.
+        collapse.Measure(new Size(480.0, 600.0));
+        Assert.True(collapse.DesiredSize.Height > 0.0);
+
+        Assert.True(collapse.RemoveItem("a"));
+        Assert.Single(collapse.Items);
+        collapse.ClearItems();
+        Assert.Empty(collapse.Items);
     }
 
     /// <summary>

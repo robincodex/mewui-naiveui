@@ -148,14 +148,25 @@ var standalone   = new NaiveBadge(5).SetStatus(NaiveStatus.Success);
 
 ### `NaiveCollapse`
 
+Full-row clickable collapsible panels with VSync height/opacity animation, 90° rotating chevron, accordion mode, arrow placement (`Left`/`Right`), trigger-area masks (`Main`/`Arrow`/`Extra`), `DisplayDirective` (`Show`/`If`), nested collapse support, and custom `#header` / `#header-extra` / `#arrow` slots.
+
 ```csharp
 var collapse = new NaiveCollapse()
     .Accordion() // Optional: only one item open at a time
+    .SetArrowPlacement(NaiveCollapseArrowPlacement.Left) // or Right
+    .SetTriggerAreas(NaiveCollapseTriggerAreas.All)      // Main | Arrow | Extra
+    .SetDisplayDirective(NaiveCollapseDisplayDirective.Show) // or If
     .AddItem("p1", "General", new NaiveText("General settings"), isExpanded: true,
         headerExtra: new NaiveTag("Default", NaiveStatus.Info).SetSize(NaiveSize.Small))
-    .AddItem("p2", "Security", new NaiveText("Security settings"));
+    .AddItem(
+        new NaiveCollapseItem("p2", "Security", new NaiveText("Security settings"))
+            .SetArrowBuilder(collapsed => new NaiveIcon(collapsed ? NaiveIconKind.Plus : NaiveIconKind.Minus, 14))
+    )
+    .AddItem(new NaiveCollapseItem("p3", "Locked", new NaiveText("Disabled")).SetDisabled(true));
 
 collapse.ItemToggled += (key, expanded) => { /* react */ };
+collapse.ItemHeaderClicked += args => { /* args.Key, args.Expanded, args.Item */ };
+collapse.ExpandedKeysChanged += keys => { /* IReadOnlyList<string> */ };
 ```
 
 ### `NaiveText`, `NaiveHeading`, `NaiveGradientText`

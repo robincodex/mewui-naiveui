@@ -65,63 +65,326 @@ internal static class DataDisplayPages
     }
 
     /// <summary>
-    /// Builds the dedicated <see cref="NaiveCollapse"/> showcase page.
+    /// Builds the dedicated <see cref="NaiveCollapse"/> showcase page covering all official NaiveUI Collapse demos.
     /// </summary>
+    /// <param name="owner">
+    /// Host gallery window for feedback toasts.
+    /// </param>
     /// <returns>
     /// Root section element.
     /// </returns>
-    internal static Element BuildCollapse()
+    internal static Element BuildCollapse(Window owner)
     {
         StackPanel page = GalleryHelpers.CreatePage(
             "Collapse (NaiveCollapse)",
-            "Expandable content panels supporting multi-expand and single-open accordion modes with header extras."
+            "Mirrors n-collapse with smooth VSync expand/collapse animation, full-row clickable headers, accordion mode, arrow placement, trigger areas, nested panels, and custom slots."
         );
 
-        NaiveCollapse multiCollapse = new NaiveCollapse()
+        // 1. Basic multi-expand with full-row click + programmatic ExpandAll / CollapseAll
+        StackPanel basicBody = GalleryHelpers.CreateVerticalStack(10.0);
+        NaiveCollapse basicCollapse = new NaiveCollapse()
             .AddItem(
-                "m1",
-                "Light & Dark Tokens",
+                "bronze",
+                "Bronze — Light & Dark Tokens",
                 new NaiveText(
-                    "Every Naive* control resolves palette colors dynamically when switching themes."
+                    "Every Naive* control resolves palette colors dynamically when switching themes, and clicking anywhere across the full header row smoothly animates the panel."
                 ),
                 isExpanded: true
             )
             .AddItem(
-                "m2",
-                "Zero Reflection AOT",
+                "silver",
+                "Silver — Zero Reflection NativeAOT",
                 new NaiveText(
-                    "Built with IsAotCompatible and IsTrimmable enabled across net8.0 and net10.0."
-                ),
-                isExpanded: true
+                    "Built with IsAotCompatible and IsTrimmable enabled across net8.0 and net10.0 with zero runtime reflection."
+                )
+            )
+            .AddItem(
+                "gold",
+                "Gold — VSync 60/120 FPS Motion",
+                new NaiveText(
+                    "Height reveal, opacity fade, and 90-degree chevron rotation run in lockstep on MewUI's VSync AnimationClock using cubic-bezier(0.4, 0, 0.2, 1)."
+                )
             );
-        page.Add(new NaiveCard("Basic Multi-Expand").Body(multiCollapse));
+
+        WrapPanel basicControls = GalleryHelpers.CreateWrapRow();
+        basicControls.Add(
+            GalleryHelpers.CreateActionButton(
+                "Expand All",
+                NaiveButtonType.Primary,
+                secondary: true,
+                () => basicCollapse.ExpandAll()
+            )
+        );
+        basicControls.Add(
+            GalleryHelpers.CreateActionButton(
+                "Collapse All",
+                NaiveButtonType.Default,
+                secondary: false,
+                () => basicCollapse.CollapseAll()
+            )
+        );
+        basicBody.Add(basicControls);
+        basicBody.Add(basicCollapse);
+        page.Add(new NaiveCard("Basic (Full-Row Click & Smooth Animation)").Body(basicBody));
+
+        // 2. Accordion mode with header extra & interactive action button
+        NaiveButton editExtraBtn = new NaiveButton("Action")
+            .Size(NaiveSize.Tiny)
+            .Secondary()
+            .Type(NaiveButtonType.Primary);
+        editExtraBtn.Click += () =>
+            NaiveMessage.Info(owner, "Clicked interactive #header-extra button without toggling!");
+
+        StackPanel mixedExtra = new()
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 6.0,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        mixedExtra.Add(new NaiveTag("AOT", NaiveStatus.Success).SetSize(NaiveSize.Small));
+        mixedExtra.Add(editExtraBtn);
 
         NaiveCollapse accordion = new NaiveCollapse()
             .Accordion()
             .AddItem(
-                "c1",
+                "acc1",
                 "NativeAOT & Trimming Ready",
                 new NaiveText(
-                    "MewUI.NaiveUI uses zero runtime reflection and builds cleanly under IsAotCompatible and IsTrimmable."
+                    "Opening another panel automatically collapses this one simultaneously with smooth synchronized motion."
                 ),
                 isExpanded: true,
-                headerExtra: new NaiveTag("AOT", NaiveStatus.Success).SetSize(NaiveSize.Small)
+                headerExtra: mixedExtra
             )
             .AddItem(
-                "c2",
+                "acc2",
                 "Cross-Platform Core Package",
                 new NaiveText(
                     "The library depends exclusively on Aprillz.MewUI.Core so Windows, macOS, and Linux hosts choose their preferred backend."
-                )
+                ),
+                headerExtra: new NaiveText("Core Only").SetDepth(NaiveTypographyDepth.Depth3)
             )
             .AddItem(
-                "c3",
+                "acc3",
                 "Dynamic ThemeOverrides",
                 new NaiveText(
                     "Override primary, semantic colors, corner radius, and font family at startup or live at runtime."
-                )
+                ),
+                headerExtra: new NaiveTag("Live", NaiveStatus.Info).SetSize(NaiveSize.Small)
             );
         page.Add(new NaiveCard("Accordion Mode & Header Extra").Body(accordion));
+
+        // 3. Arrow placement (Left vs Right)
+        StackPanel placementBody = GalleryHelpers.CreateVerticalStack(10.0);
+        NaiveCollapse placementCollapse = new NaiveCollapse()
+            .SetArrowPlacement(NaiveCollapseArrowPlacement.Right)
+            .AddItem(
+                "p1",
+                "Right-Placed Chevron",
+                new NaiveText(
+                    "Setting ArrowPlacement to Right places the rotating chevron directly to the right of the header title, matching NaiveUI arrow-placement=\"right\"."
+                ),
+                isExpanded: true,
+                headerExtra: new NaiveText("Extra Info").SetDepth(NaiveTypographyDepth.Depth3)
+            )
+            .AddItem(
+                "p2",
+                "Second Right-Arrow Item",
+                new NaiveText(
+                    "Clicking anywhere across the full row still expands or collapses smoothly."
+                ),
+                headerExtra: new NaiveTag("Right", NaiveStatus.Default).SetSize(NaiveSize.Small)
+            );
+
+        WrapPanel placementToggleRow = GalleryHelpers.CreateWrapRow();
+        placementToggleRow.Add(
+            GalleryHelpers.CreateActionButton(
+                "Arrow: Left",
+                NaiveButtonType.Default,
+                secondary: false,
+                () => placementCollapse.ArrowPlacement = NaiveCollapseArrowPlacement.Left
+            )
+        );
+        placementToggleRow.Add(
+            GalleryHelpers.CreateActionButton(
+                "Arrow: Right",
+                NaiveButtonType.Primary,
+                secondary: true,
+                () => placementCollapse.ArrowPlacement = NaiveCollapseArrowPlacement.Right
+            )
+        );
+        placementBody.Add(placementToggleRow);
+        placementBody.Add(placementCollapse);
+        page.Add(new NaiveCard("Arrow Placement (Left / Right)").Body(placementBody));
+
+        // 4. Trigger Areas (Main / Arrow / Extra)
+        StackPanel triggerBody = GalleryHelpers.CreateVerticalStack(10.0);
+        CheckBox mainAreaCheck = new()
+        {
+            Content = new TextBlock { Text = "Main" },
+            IsChecked = true,
+        };
+        CheckBox arrowAreaCheck = new()
+        {
+            Content = new TextBlock { Text = "Arrow" },
+            IsChecked = true,
+        };
+        CheckBox extraAreaCheck = new()
+        {
+            Content = new TextBlock { Text = "Extra" },
+            IsChecked = false,
+        };
+
+        NaiveCollapse triggerCollapse = new NaiveCollapse()
+            .SetTriggerAreas(NaiveCollapseTriggerAreas.Main | NaiveCollapseTriggerAreas.Arrow)
+            .AddItem(
+                "ta1",
+                "Configurable Trigger Areas",
+                new NaiveText(
+                    "Toggle the checkboxes above to restrict which regions (Main row, Arrow icon, or Extra slot) respond to clicks and show the hand cursor."
+                ),
+                isExpanded: true,
+                headerExtra: new NaiveTag("Extra Area", NaiveStatus.Warning).SetSize(
+                    NaiveSize.Small
+                )
+            )
+            .AddItem(
+                "ta2",
+                "Try Arrow-Only Mode",
+                new NaiveText(
+                    "Uncheck Main and Extra to require clicking directly on the chevron icon."
+                ),
+                headerExtra: new NaiveText("Click Extra").SetDepth(NaiveTypographyDepth.Depth3)
+            );
+
+        void SyncTriggerAreas()
+        {
+            NaiveCollapseTriggerAreas mask = NaiveCollapseTriggerAreas.None;
+            if (mainAreaCheck.IsChecked == true)
+            {
+                mask |= NaiveCollapseTriggerAreas.Main;
+            }
+
+            if (arrowAreaCheck.IsChecked == true)
+            {
+                mask |= NaiveCollapseTriggerAreas.Arrow;
+            }
+
+            if (extraAreaCheck.IsChecked == true)
+            {
+                mask |= NaiveCollapseTriggerAreas.Extra;
+            }
+
+            triggerCollapse.TriggerAreas = mask;
+        }
+
+        mainAreaCheck.CheckedChanged += _ => SyncTriggerAreas();
+        arrowAreaCheck.CheckedChanged += _ => SyncTriggerAreas();
+        extraAreaCheck.CheckedChanged += _ => SyncTriggerAreas();
+
+        WrapPanel triggerCheckRow = GalleryHelpers.CreateWrapRow(14.0);
+        triggerCheckRow.Add(mainAreaCheck);
+        triggerCheckRow.Add(arrowAreaCheck);
+        triggerCheckRow.Add(extraAreaCheck);
+        triggerBody.Add(triggerCheckRow);
+        triggerBody.Add(triggerCollapse);
+        page.Add(new NaiveCard("Trigger Areas (Main / Arrow / Extra)").Body(triggerBody));
+
+        // 5. Nested Collapse
+        NaiveCollapse innerCollapse = new NaiveCollapse()
+            .AddItem(
+                "inner-1",
+                "Nested Panel A — Smooth Parent Resize",
+                new NaiveText(
+                    "When this nested panel opens or closes, the outer panel automatically adapts its height smoothly."
+                ),
+                isExpanded: true
+            )
+            .AddItem(
+                "inner-2",
+                "Nested Panel B — Independent State",
+                new NaiveText("Inner items maintain their own accordion/multi-expand rules.")
+            );
+        innerCollapse.Margin = new Thickness(16.0, 0.0, 0.0, 0.0);
+
+        NaiveCollapse nestedOuter = new NaiveCollapse()
+            .AddItem(
+                "outer-1",
+                "Outer Group (Contains Nested Collapse)",
+                innerCollapse,
+                isExpanded: true
+            )
+            .AddItem(
+                "outer-2",
+                "Sibling Outer Section",
+                new NaiveText(
+                    "Collapsing the outer group smoothly hides the nested tree beneath it."
+                )
+            );
+        page.Add(new NaiveCard("Nested Collapse").Body(nestedOuter));
+
+        // 6. Custom #header, dynamic #arrow="{ collapsed }", Disabled item & Event telemetry
+        StackPanel customBody = GalleryHelpers.CreateVerticalStack(10.0);
+        NaiveText eventStatus = new NaiveText("Click any header below to inspect events.").SetDepth(
+            NaiveTypographyDepth.Depth3
+        );
+
+        StackPanel customHeader = new()
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 8.0,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        customHeader.Add(new NaiveIcon(NaiveIconKind.Star, 15.0));
+        customHeader.Add(new NaiveText("Custom #header Slot").Strong());
+        customHeader.Add(new NaiveTag("Custom", NaiveStatus.Primary).SetSize(NaiveSize.Small));
+
+        NaiveCollapse customCollapse = new NaiveCollapse()
+            .SetDisplayDirective(NaiveCollapseDisplayDirective.If)
+            .AddItem(
+                new NaiveCollapseItem(
+                    "custom-1",
+                    "Custom Header & Arrow",
+                    new NaiveText(
+                        "Uses a custom #header element, a dynamic ArrowBuilder (Plus when collapsed, Minus when expanded), and DisplayDirective.If."
+                    ),
+                    isExpanded: true
+                )
+                    .SetHeaderContent(customHeader)
+                    .SetArrowBuilder(collapsed => new NaiveIcon(
+                        collapsed ? NaiveIconKind.Plus : NaiveIconKind.Minus,
+                        14.0
+                    ))
+            )
+            .AddItem(
+                new NaiveCollapseItem(
+                    "custom-2",
+                    "Disabled Panel (Cannot Toggle)",
+                    new NaiveText("This content stays collapsed because IsDisabled is true.")
+                ).SetDisabled(true)
+            )
+            .AddItem(
+                new NaiveCollapseItem(
+                    "custom-3",
+                    "Header Without Arrow (ShowArrow = false)",
+                    new NaiveText("Useful for minimal list-style disclosure rows.")
+                ).SetShowArrow(false)
+            );
+
+        customCollapse.ItemHeaderClicked += args =>
+        {
+            eventStatus.Text =
+                $"Last header click: key=\"{args.Key}\", expanded={args.Expanded} | Open: [{string.Join(", ", customCollapse.ExpandedKeys)}]";
+            NaiveMessage.Info(
+                owner,
+                $"Collapse \"{args.Key}\" -> {(args.Expanded ? "Expanded" : "Collapsed")}"
+            );
+        };
+
+        customBody.Add(eventStatus);
+        customBody.Add(customCollapse);
+        page.Add(
+            new NaiveCard("Custom Slots (#header / #arrow), Disabled & Events").Body(customBody)
+        );
 
         return page;
     }

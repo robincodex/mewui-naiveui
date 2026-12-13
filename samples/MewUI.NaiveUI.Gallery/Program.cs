@@ -87,7 +87,7 @@ internal static class Program
 
             // Data Display (9 components)
             ["badge"] = DataDisplayPages.BuildBadge,
-            ["collapse"] = DataDisplayPages.BuildCollapse,
+            ["collapse"] = () => DataDisplayPages.BuildCollapse(window),
             ["countdown"] = () => DataDisplayPages.BuildCountdown(window),
             ["data-table"] = () => DataDisplayPages.BuildDataTable(window),
             ["empty"] = () => DataDisplayPages.BuildEmpty(window),
