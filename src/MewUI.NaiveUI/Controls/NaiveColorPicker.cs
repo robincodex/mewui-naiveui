@@ -758,35 +758,48 @@ public class NaiveColorPicker : Control
 
         _hostWindow = window;
         NaiveColorPickerPopup popup = new(this);
-        double popupW = 268.0;
-        double estimatedH = _swatches is { Count: > 0 } ? 430.0 : 375.0;
-
-        double belowSpace = Math.Max(0.0, window.ClientSize.Height - Bounds.Bottom - 12.0);
-        double aboveSpace = Math.Max(0.0, Bounds.Y - 12.0);
-        bool openUpward = belowSpace < estimatedH && aboveSpace > belowSpace;
-
-        double left = Math.Clamp(
-            Bounds.X,
-            8.0,
-            Math.Max(8.0, window.ClientSize.Width - popupW - 8.0)
-        );
-        double top = openUpward
-            ? Math.Max(8.0, Bounds.Y - estimatedH - 4.0)
-            : Math.Min(
-                Math.Max(8.0, window.ClientSize.Height - estimatedH - 8.0),
-                Bounds.Bottom + 4.0
-            );
+        const double popupW = 268.0;
+        const double gap = 4.0;
+        const double edgeMargin = 8.0;
 
         popup.Width = popupW;
         popup.HorizontalAlignment = HorizontalAlignment.Left;
         popup.VerticalAlignment = VerticalAlignment.Top;
-        popup.Margin = new Thickness(left, top, 0.0, 0.0);
+        // Start at (0, 0) margin so the initial layout pass measures the popup's full unconstrained height
+        // rather than clamping it to the narrow space left below a near-bottom trigger.
+        popup.Margin = new Thickness(0.0);
 
         NaiveColorPickerBackdrop backdrop = new(popup, Close);
         _activePopup = popup;
         _activeOverlay = backdrop;
         _isOpen = true;
         window.OverlayLayer.Add(backdrop);
+
+        // Measure with active Theme/DPI at unconstrained height so actualH matches the rendered popup pixel-for-pixel.
+        window.PerformLayout();
+        popup.Measure(new Size(popupW, double.PositiveInfinity));
+
+        double actualW = popup.DesiredSize.Width > 0.0 ? popup.DesiredSize.Width : popupW;
+        double actualH =
+            popup.DesiredSize.Height > 0.0 ? popup.DesiredSize.Height : popup.Bounds.Height;
+        double clientW = window.ClientSize.Width;
+        double clientH = window.ClientSize.Height;
+
+        double belowSpace = Math.Max(0.0, clientH - Bounds.Bottom - edgeMargin);
+        double aboveSpace = Math.Max(0.0, Bounds.Y - edgeMargin);
+        bool openUpward = belowSpace < actualH + gap && aboveSpace > belowSpace;
+
+        double left = Math.Clamp(
+            Bounds.X,
+            edgeMargin,
+            Math.Max(edgeMargin, clientW - actualW - edgeMargin)
+        );
+        double top = openUpward
+            ? Math.Max(edgeMargin, Bounds.Y - actualH - gap)
+            : Math.Min(Math.Max(edgeMargin, clientH - actualH - edgeMargin), Bounds.Bottom + gap);
+
+        popup.Margin = new Thickness(left, top, 0.0, 0.0);
+        window.PerformLayout();
         InvalidateVisual();
         ShowChanged?.Invoke(true);
     }
