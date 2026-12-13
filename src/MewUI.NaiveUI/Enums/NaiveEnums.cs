@@ -407,19 +407,95 @@ public enum NaiveDrawerPlacement
 }
 
 /// <summary>
-/// Defines pointer interaction modes that open <c>NaivePopover</c>.
+/// Defines pointer and focus interaction modes that open <c>NaivePopover</c>, <c>NaiveTooltip</c>, and <c>NaivePopselect</c>.
 /// </summary>
 public enum NaivePopoverTrigger
 {
     /// <summary>
-    /// Toggles the popover when clicking the trigger element.
+    /// Toggles the popup when clicking the trigger element.
     /// </summary>
     Click,
 
     /// <summary>
-    /// Opens the popover while hovering over the trigger element.
+    /// Opens the popup while hovering over the trigger element (and optionally the floating surface).
     /// </summary>
     Hover,
+
+    /// <summary>
+    /// Opens the popup while the trigger element holds keyboard focus.
+    /// </summary>
+    Focus,
+
+    /// <summary>
+    /// Disables automatic pointer/focus triggers; visibility is controlled solely via <c>Open()</c>, <c>Close()</c>, or <c>Toggle()</c>.
+    /// </summary>
+    Manual,
+}
+
+/// <summary>
+/// Defines 12-way anchor placements relative to a trigger element for <c>NaivePopover</c>, <c>NaiveTooltip</c>, and <c>NaivePopselect</c>.
+/// </summary>
+public enum NaivePopoverPlacement
+{
+    /// <summary>
+    /// Centers the popup above the trigger, flipping below if clipped.
+    /// </summary>
+    Top,
+
+    /// <summary>
+    /// Places the popup above the trigger aligned to its left edge, flipping below if clipped.
+    /// </summary>
+    TopStart,
+
+    /// <summary>
+    /// Places the popup above the trigger aligned to its right edge, flipping below if clipped.
+    /// </summary>
+    TopEnd,
+
+    /// <summary>
+    /// Centers the popup below the trigger, flipping above if clipped.
+    /// </summary>
+    Bottom,
+
+    /// <summary>
+    /// Places the popup below the trigger aligned to its left edge, flipping above if clipped.
+    /// </summary>
+    BottomStart,
+
+    /// <summary>
+    /// Places the popup below the trigger aligned to its right edge, flipping above if clipped.
+    /// </summary>
+    BottomEnd,
+
+    /// <summary>
+    /// Centers the popup to the left of the trigger, flipping right if clipped.
+    /// </summary>
+    Left,
+
+    /// <summary>
+    /// Places the popup to the left of the trigger aligned to its top edge, flipping right if clipped.
+    /// </summary>
+    LeftStart,
+
+    /// <summary>
+    /// Places the popup to the left of the trigger aligned to its bottom edge, flipping right if clipped.
+    /// </summary>
+    LeftEnd,
+
+    /// <summary>
+    /// Centers the popup to the right of the trigger, flipping left if clipped.
+    /// </summary>
+    Right,
+
+    /// <summary>
+    /// Places the popup to the right of the trigger aligned to its top edge, flipping left if clipped.
+    /// </summary>
+    RightStart,
+
+    /// <summary>
+    /// Places the popup to the right of the trigger aligned to its bottom edge, flipping left if clipped.
+    /// </summary>
+    RightEnd,
 }
 
 /// <summary>

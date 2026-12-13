@@ -14,19 +14,14 @@ namespace MewUI.NaiveUI.Controls;
 public class NaivePopconfirm : UserControl
 {
     /// <summary>
-    /// Gap in DIPs between the trigger element and the floating confirmation card.
-    /// </summary>
-    private const double AnchorGap = 8.0;
-
-    /// <summary>
-    /// Minimum margin in DIPs kept between the floating confirmation card and window edges.
-    /// </summary>
-    private const double WindowEdgeMargin = 12.0;
-
-    /// <summary>
     /// Currently mounted overlay host while the confirmation bubble is visible.
     /// </summary>
     private NaiveAnchoredOverlayBackdrop? _activeOverlay;
+
+    /// <summary>
+    /// Active floating card surface for directional arrow diagnostics and clean detachment.
+    /// </summary>
+    private NaivePopoverSurface? _activeSurface;
 
     /// <summary>
     /// Host window owning the active overlay.
@@ -171,6 +166,11 @@ public class NaivePopconfirm : UserControl
     public NaivePopconfirmPlacement Placement { get; set; } = NaivePopconfirmPlacement.Top;
 
     /// <summary>
+    /// Gets or sets a value indicating whether to render a directional arrow pointing toward the trigger (defaults to <c>true</c>).
+    /// </summary>
+    public bool ShowArrow { get; set; } = true;
+
+    /// <summary>
     /// Gets or sets an optional guard invoked before confirming; returning <c>false</c> aborts dismissal.
     /// </summary>
     public Func<bool>? BeforeConfirm { get; set; }
@@ -184,6 +184,12 @@ public class NaivePopconfirm : UserControl
     /// Gets a value indicating whether the confirmation bubble is currently open.
     /// </summary>
     public bool IsOpen => _activeOverlay is not null;
+
+    /// <summary>
+    /// Gets the active surface arrow edge for internal diagnostics and unit tests.
+    /// </summary>
+    internal NaivePopoverArrowSide ActiveArrowSide =>
+        _activeSurface?.ArrowSide ?? NaivePopoverArrowSide.None;
 
     /// <summary>
     /// Sets <see cref="Message"/> fluently.
@@ -366,6 +372,21 @@ public class NaivePopconfirm : UserControl
     }
 
     /// <summary>
+    /// Sets <see cref="ShowArrow"/> fluently.
+    /// </summary>
+    /// <param name="showArrow">
+    /// Whether to display the directional pointer arrow.
+    /// </param>
+    /// <returns>
+    /// The current <see cref="NaivePopconfirm"/> instance.
+    /// </returns>
+    public NaivePopconfirm SetShowArrow(bool showArrow)
+    {
+        ShowArrow = showArrow;
+        return this;
+    }
+
+    /// <summary>
     /// Sets <see cref="BeforeConfirm"/> fluently.
     /// </summary>
     /// <param name="guard">
@@ -472,6 +493,7 @@ public class NaivePopconfirm : UserControl
             Margin = new Thickness(0.0),
         };
 
+        _activeSurface = surface;
         _activeOverlay = new NaiveAnchoredOverlayBackdrop(surface, () =>
         {
             Close();
@@ -480,7 +502,23 @@ public class NaivePopconfirm : UserControl
         _hostWindow = window;
         window.OverlayLayer.Add(_activeOverlay);
 
-        PositionSurface(window, surface);
+        NaivePopoverPlacement preferred = Placement switch
+        {
+            NaivePopconfirmPlacement.Bottom => NaivePopoverPlacement.Bottom,
+            NaivePopconfirmPlacement.Left => NaivePopoverPlacement.Left,
+            NaivePopconfirmPlacement.Right => NaivePopoverPlacement.Right,
+            _ => NaivePopoverPlacement.Top,
+        };
+        NaiveOverlayAnchorHelper.PositionSurface(
+            window,
+            _activeOverlay,
+            surface,
+            Bounds,
+            preferred,
+            ShowArrow,
+            fallbackWidth: 240.0,
+            fallbackHeight: 88.0
+        );
         ShowChanged?.Invoke(true);
     }
 
@@ -529,6 +567,12 @@ public class NaivePopconfirm : UserControl
         {
             _actionHost.Content = null;
             _actionHost = null;
+        }
+
+        if (_activeSurface is not null)
+        {
+            _activeSurface.Content = null;
+            _activeSurface = null;
         }
 
         _hostWindow?.OverlayLayer.Remove(_activeOverlay);
@@ -656,126 +700,6 @@ public class NaivePopconfirm : UserControl
         }
 
         return actionRow;
-    }
-
-    /// <summary>
-    /// Measures the mounted confirmation card at zero margin and positions it tightly relative to the trigger.
-    /// </summary>
-    /// <param name="window">
-    /// Host window owning the overlay layer.
-    /// </param>
-    /// <param name="surface">
-    /// Mounted floating surface card.
-    /// </param>
-    private void PositionSurface(Window window, NaivePopoverSurface surface)
-    {
-        double winW = window.ClientSize.Width > 0 ? window.ClientSize.Width : 1024.0;
-        double winH = window.ClientSize.Height > 0 ? window.ClientSize.Height : 768.0;
-
-        // Perform an initial layout pass at zero margin so DesiredSize reflects exact unconstrained card metrics.
-        try
-        {
-            window.PerformLayout();
-            surface.Measure(
-                new Size(Math.Max(120.0, winW - WindowEdgeMargin * 2.0), double.PositiveInfinity)
-            );
-        }
-        catch (InvalidOperationException)
-        {
-            // Headless unit test without an initialized graphics factory falls back to estimated dimensions.
-        }
-
-        double popupW =
-            surface.DesiredSize.Width > 1.0
-                ? surface.DesiredSize.Width
-                : (surface.Bounds.Width > 1.0 ? surface.Bounds.Width : 240.0);
-        double popupH =
-            surface.DesiredSize.Height > 1.0
-                ? surface.DesiredSize.Height
-                : (surface.Bounds.Height > 1.0 ? surface.Bounds.Height : 88.0);
-
-        Rect anchor = Bounds;
-        double left;
-        double top;
-
-        switch (Placement)
-        {
-            case NaivePopconfirmPlacement.Bottom:
-                left = anchor.X + (anchor.Width - popupW) * 0.5;
-                top = anchor.Y + anchor.Height + AnchorGap;
-                if (
-                    top + popupH > winH - WindowEdgeMargin
-                    && anchor.Y - popupH - AnchorGap >= WindowEdgeMargin
-                )
-                {
-                    top = anchor.Y - popupH - AnchorGap;
-                }
-
-                break;
-
-            case NaivePopconfirmPlacement.Left:
-                left = anchor.X - popupW - AnchorGap;
-                top = anchor.Y + (anchor.Height - popupH) * 0.5;
-                if (
-                    left < WindowEdgeMargin
-                    && anchor.Right + AnchorGap + popupW <= winW - WindowEdgeMargin
-                )
-                {
-                    left = anchor.Right + AnchorGap;
-                }
-
-                break;
-
-            case NaivePopconfirmPlacement.Right:
-                left = anchor.Right + AnchorGap;
-                top = anchor.Y + (anchor.Height - popupH) * 0.5;
-                if (
-                    left + popupW > winW - WindowEdgeMargin
-                    && anchor.X - popupW - AnchorGap >= WindowEdgeMargin
-                )
-                {
-                    left = anchor.X - popupW - AnchorGap;
-                }
-
-                break;
-
-            case NaivePopconfirmPlacement.Top:
-            default:
-                left = anchor.X + (anchor.Width - popupW) * 0.5;
-                top = anchor.Y - popupH - AnchorGap;
-                if (
-                    top < WindowEdgeMargin
-                    && anchor.Bottom + AnchorGap + popupH <= winH - WindowEdgeMargin
-                )
-                {
-                    top = anchor.Bottom + AnchorGap;
-                }
-
-                break;
-        }
-
-        double clampedLeft = Math.Clamp(
-            left,
-            WindowEdgeMargin,
-            Math.Max(WindowEdgeMargin, winW - popupW - WindowEdgeMargin)
-        );
-        double clampedTop = Math.Clamp(
-            top,
-            WindowEdgeMargin,
-            Math.Max(WindowEdgeMargin, winH - popupH - WindowEdgeMargin)
-        );
-
-        surface.Margin = new Thickness(clampedLeft, clampedTop, 0.0, 0.0);
-        _activeOverlay?.InvalidateArrange();
-        surface.InvalidateArrange();
-        try
-        {
-            window.PerformLayout();
-        }
-        catch (InvalidOperationException)
-        {
-            // Headless unit test without graphics backend.
-        }
     }
 
     /// <summary>
