@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 using Aprillz.MewUI;
 using Aprillz.MewUI.Controls;
 using MewUI.NaiveUI.Controls;
+using MewUI.NaiveUI.Gallery.Pages;
 
 namespace MewUI.NaiveUI.Gallery;
 
@@ -50,41 +51,110 @@ internal static class Program
             HorizontalScroll = ScrollMode.Disabled,
         };
 
+        // Dedicated route table mapping every individual component key to its standalone showcase page builder.
         Dictionary<string, Func<Element>> pageBuilders = new(StringComparer.Ordinal)
         {
-            ["overview"] = () => GallerySections.BuildOverview(window),
-            ["buttons"] = () => GallerySections.BuildButtons(window),
-            ["tags"] = () => GallerySections.BuildTagsAndAvatars(window),
-            ["cards"] = () => GallerySections.BuildCardsAndDividers(window),
-            ["typography"] = GallerySections.BuildTypographyAndIcons,
-            ["forms"] = GallerySections.BuildFormInputs,
-            ["feedback"] = () => GallerySections.BuildFeedbackAndOverlays(window),
-            ["navigation"] = () => GalleryPhase2Sections.BuildNavigation(window),
-            ["data-display"] = GalleryPhase2Sections.BuildDataDisplay,
-            ["data-widgets"] = () => GalleryPhase2Sections.BuildDataWidgetsShowcase(window),
-            ["data-table"] = () => GalleryPhase2Sections.BuildDataTableAndTree(window),
-            ["result"] = () => GalleryPhase2Sections.BuildResultShowcase(window),
-            ["overlays"] = () => GalleryPhase3Sections.BuildOverlaysAndPopups(window),
-            ["page-header"] = () =>
-                GalleryPhase3Sections.BuildPageHeaderAndBackTop(window, contentScroll),
-            ["advanced-inputs"] = GalleryPhase3Sections.BuildAdvancedInputs,
-            ["slider"] = () => GalleryPhase4Sections.BuildSliderShowcase(window),
-            ["tree-select"] = () => GalleryPhase4Sections.BuildTreeSelectShowcase(window),
-            ["pickers"] = () => GalleryPhase4Sections.BuildPickersShowcase(window),
-            ["form-upload"] = () => GalleryPhase4Sections.BuildUploadAndFormShowcase(window),
+            ["overview"] = () => GeneralPages.BuildOverview(window),
+
+            // General (8 components)
+            ["avatar"] = GeneralPages.BuildAvatar,
+            ["button"] = () => GeneralPages.BuildButton(window),
+            ["card"] = () => GeneralPages.BuildCard(window),
+            ["divider"] = GeneralPages.BuildDivider,
+            ["dropdown"] = () => GeneralPages.BuildDropdown(window),
+            ["icon"] = GeneralPages.BuildIcon,
+            ["tag"] = () => GeneralPages.BuildTag(window),
+            ["typography"] = GeneralPages.BuildTypography,
+
+            // Data Entry (17 components)
+            ["auto-complete"] = DataEntryBasicPages.BuildAutoComplete,
+            ["cascader"] = () => DataEntryAdvancedPages.BuildCascader(window),
+            ["date-picker"] = DataEntryAdvancedPages.BuildDatePicker,
+            ["dynamic-input"] = DataEntryAdvancedPages.BuildDynamicInput,
+            ["dynamic-tags"] = DataEntryAdvancedPages.BuildDynamicTags,
+            ["form"] = () => DataEntryAdvancedPages.BuildForm(window),
+            ["input"] = DataEntryBasicPages.BuildInput,
+            ["input-number"] = DataEntryBasicPages.BuildInputNumber,
+            ["rate"] = DataEntryBasicPages.BuildRate,
+            ["select"] = DataEntryBasicPages.BuildSelect,
+            ["slider"] = () => DataEntryBasicPages.BuildSlider(window),
+            ["switch"] = DataEntryBasicPages.BuildSwitch,
+            ["time-picker"] = DataEntryAdvancedPages.BuildTimePicker,
+            ["transfer"] = DataEntryAdvancedPages.BuildTransfer,
+            ["tree-select"] = () => DataEntryAdvancedPages.BuildTreeSelect(window),
+            ["upload"] = DataEntryAdvancedPages.BuildUpload,
+            ["builtin-inputs"] = DataEntryBasicPages.BuildBuiltInInputs,
+
+            // Data Display (9 components)
+            ["badge"] = DataDisplayPages.BuildBadge,
+            ["collapse"] = DataDisplayPages.BuildCollapse,
+            ["countdown"] = () => DataDisplayPages.BuildCountdown(window),
+            ["data-table"] = () => DataDisplayPages.BuildDataTable(window),
+            ["empty"] = () => DataDisplayPages.BuildEmpty(window),
+            ["qr-code"] = DataDisplayPages.BuildQrCode,
+            ["statistic"] = DataDisplayPages.BuildStatistic,
+            ["timeline"] = DataDisplayPages.BuildTimeline,
+            ["tree"] = () => DataDisplayPages.BuildTree(window),
+
+            // Navigation (7 components)
+            ["back-top"] = () => NavigationPages.BuildBackTop(window, contentScroll),
+            ["breadcrumb"] = () => NavigationPages.BuildBreadcrumb(window),
+            ["menu"] = () => NavigationPages.BuildMenu(window),
+            ["page-header"] = () => NavigationPages.BuildPageHeader(window),
+            ["pagination"] = NavigationPages.BuildPagination,
+            ["steps"] = NavigationPages.BuildSteps,
+            ["tabs"] = () => NavigationPages.BuildTabs(window),
+
+            // Feedback (10 components)
+            ["alert"] = FeedbackPages.BuildAlert,
+            ["drawer"] = () => FeedbackPages.BuildDrawer(window),
+            ["message"] = () => FeedbackPages.BuildMessage(window),
+            ["modal"] = () => FeedbackPages.BuildModal(window),
+            ["notification"] = () => FeedbackPages.BuildNotification(window),
+            ["popconfirm"] = () => FeedbackPages.BuildPopconfirm(window),
+            ["popover"] = FeedbackPages.BuildPopover,
+            ["progress"] = FeedbackPages.BuildProgress,
+            ["result"] = () => FeedbackPages.BuildResult(window),
+            ["spin"] = FeedbackPages.BuildSpin,
         };
 
         string activeKey = "overview";
 
-        void SelectPage(string key)
+        void SelectPage(string key, bool resetScroll = true)
         {
             if (!pageBuilders.TryGetValue(key, out Func<Element>? builder))
             {
                 return;
             }
 
+            double preservedOffsetY = contentScroll.VerticalOffset;
             activeKey = key;
+
+            if (resetScroll)
+            {
+                // Reset scroll offset immediately before swapping content so the new page opens at the top.
+                contentScroll.SetScrollOffsets(0.0, 0.0);
+            }
+
             contentScroll.Content = builder();
+
+            if (resetScroll)
+            {
+                // Apply again synchronously and after the next layout pass to guard against stale viewport clamps.
+                contentScroll.SetScrollOffsets(0.0, 0.0);
+                if (Application.IsRunning)
+                {
+                    Application.Current.Dispatcher?.BeginInvoke(() =>
+                        contentScroll.SetScrollOffsets(0.0, 0.0)
+                    );
+                }
+            }
+            else if (Application.IsRunning && preservedOffsetY > 0.0)
+            {
+                Application.Current.Dispatcher?.BeginInvoke(() =>
+                    contentScroll.SetScrollOffsets(0.0, preservedOffsetY)
+                );
+            }
         }
 
         // Top header bar with brand mark, rail collapse toggle, accent presets, and Light/Dark switch.
@@ -94,7 +164,7 @@ internal static class Program
             Padding = new Thickness(20, 12, 20, 12),
         };
 
-        // Sidebar navigation powered by our own NaiveMenu component.
+        // Sidebar navigation powered by NaiveMenu, grouped by NaiveUI's 5 component categories.
         NaiveMenu sidebarMenu = new NaiveMenu()
             .SetOptions([
                 new NaiveMenuOption("overview", "Overview", NaiveIconKind.Info),
@@ -104,49 +174,100 @@ internal static class Program
                     NaiveIconKind.Check,
                     children:
                     [
-                        new NaiveMenuOption("buttons", "Buttons"),
-                        new NaiveMenuOption("tags", "Tags & Avatars"),
-                        new NaiveMenuOption("cards", "Cards & Dividers"),
-                        new NaiveMenuOption("typography", "Typography & Icons"),
+                        new NaiveMenuOption("avatar", "Avatar"),
+                        new NaiveMenuOption("button", "Button"),
+                        new NaiveMenuOption("card", "Card"),
+                        new NaiveMenuOption("divider", "Divider"),
+                        new NaiveMenuOption("dropdown", "Dropdown"),
+                        new NaiveMenuOption("icon", "Icon"),
+                        new NaiveMenuOption("tag", "Tag"),
+                        new NaiveMenuOption("typography", "Typography"),
                     ]
                 ),
                 new NaiveMenuOption(
-                    "grp-forms",
-                    "Input & Feedback",
-                    NaiveIconKind.Warning,
+                    "grp-data-entry",
+                    "Data Entry",
+                    NaiveIconKind.Plus,
                     children:
                     [
-                        new NaiveMenuOption("forms", "Form Inputs"),
+                        new NaiveMenuOption("auto-complete", "AutoComplete"),
+                        new NaiveMenuOption("cascader", "Cascader"),
+                        new NaiveMenuOption("date-picker", "DatePicker"),
+                        new NaiveMenuOption("dynamic-input", "DynamicInput"),
+                        new NaiveMenuOption("dynamic-tags", "DynamicTags"),
+                        new NaiveMenuOption("form", "Form"),
+                        new NaiveMenuOption("input", "Input"),
+                        new NaiveMenuOption("input-number", "InputNumber"),
+                        new NaiveMenuOption("rate", "Rate"),
+                        new NaiveMenuOption("select", "Select"),
                         new NaiveMenuOption("slider", "Slider"),
+                        new NaiveMenuOption("switch", "Switch"),
+                        new NaiveMenuOption("time-picker", "TimePicker"),
+                        new NaiveMenuOption("transfer", "Transfer"),
                         new NaiveMenuOption("tree-select", "TreeSelect"),
-                        new NaiveMenuOption("pickers", "Date, Time & Cascader"),
-                        new NaiveMenuOption("form-upload", "Upload & Form Validation"),
-                        new NaiveMenuOption("advanced-inputs", "Rate, Transfer & Dynamic"),
-                        new NaiveMenuOption("feedback", "Feedback & Modals"),
-                        new NaiveMenuOption("overlays", "Drawer, Notify & Popups"),
-                        new NaiveMenuOption("result", "Result Pages"),
+                        new NaiveMenuOption("upload", "Upload"),
+                        new NaiveMenuOption("builtin-inputs", "Built-in Inputs"),
                     ]
                 ),
                 new NaiveMenuOption(
-                    "grp-phase2",
-                    "Navigation & Data",
+                    "grp-data-display",
+                    "Data Display",
+                    NaiveIconKind.Calendar,
+                    children:
+                    [
+                        new NaiveMenuOption("badge", "Badge"),
+                        new NaiveMenuOption("collapse", "Collapse"),
+                        new NaiveMenuOption("countdown", "Countdown"),
+                        new NaiveMenuOption("data-table", "DataTable"),
+                        new NaiveMenuOption("empty", "Empty"),
+                        new NaiveMenuOption("qr-code", "QRCode"),
+                        new NaiveMenuOption("statistic", "Statistic"),
+                        new NaiveMenuOption("timeline", "Timeline"),
+                        new NaiveMenuOption("tree", "Tree"),
+                    ]
+                ),
+                new NaiveMenuOption(
+                    "grp-navigation",
+                    "Navigation",
                     NaiveIconKind.Search,
                     children:
                     [
-                        new NaiveMenuOption("navigation", "Navigation"),
-                        new NaiveMenuOption("page-header", "PageHeader & BackTop"),
-                        new NaiveMenuOption("data-display", "Data Display"),
-                        new NaiveMenuOption("data-widgets", "Empty, Countdown & QR"),
-                        new NaiveMenuOption("data-table", "Data Table & Tree"),
+                        new NaiveMenuOption("back-top", "BackTop"),
+                        new NaiveMenuOption("breadcrumb", "Breadcrumb"),
+                        new NaiveMenuOption("menu", "Menu"),
+                        new NaiveMenuOption("page-header", "PageHeader"),
+                        new NaiveMenuOption("pagination", "Pagination"),
+                        new NaiveMenuOption("steps", "Steps"),
+                        new NaiveMenuOption("tabs", "Tabs"),
+                    ]
+                ),
+                new NaiveMenuOption(
+                    "grp-feedback",
+                    "Feedback",
+                    NaiveIconKind.Warning,
+                    children:
+                    [
+                        new NaiveMenuOption("alert", "Alert"),
+                        new NaiveMenuOption("drawer", "Drawer"),
+                        new NaiveMenuOption("message", "Message"),
+                        new NaiveMenuOption("modal", "Modal"),
+                        new NaiveMenuOption("notification", "Notification"),
+                        new NaiveMenuOption("popconfirm", "Popconfirm"),
+                        new NaiveMenuOption("popover", "Popover"),
+                        new NaiveMenuOption("progress", "Progress"),
+                        new NaiveMenuOption("result", "Result"),
+                        new NaiveMenuOption("spin", "Spin"),
                     ]
                 ),
             ])
             .Expand("grp-general")
-            .Expand("grp-forms")
-            .Expand("grp-phase2");
+            .Expand("grp-data-entry")
+            .Expand("grp-data-display")
+            .Expand("grp-navigation")
+            .Expand("grp-feedback");
 
         sidebarMenu.SelectedKey = activeKey;
-        sidebarMenu.Selected += opt => SelectPage(opt.Key);
+        sidebarMenu.Selected += opt => SelectPage(opt.Key, resetScroll: true);
 
         ScrollViewer sidebarScroll = new()
         {
@@ -307,10 +428,10 @@ internal static class Program
             }
         };
 
-        // Rebuild current showcase on runtime theme changes; Window background updates via ThemeSeed automatically.
-        NaiveTheme.Changed += (_, _) => SelectPage(activeKey);
+        // Rebuild current showcase on runtime theme changes while keeping the user's current scroll position.
+        NaiveTheme.Changed += (_, _) => SelectPage(activeKey, resetScroll: false);
 
-        SelectPage(activeKey);
+        SelectPage(activeKey, resetScroll: true);
         window.Content = rootLayout;
 
         Application.Run(window);
