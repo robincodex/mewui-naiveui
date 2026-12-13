@@ -108,7 +108,7 @@ internal static class NaiveTextDrawing
                 Trimming = trimming,
                 Alignment = horizontalAlignment,
             },
-            Transient = transient,
+            Transient = false,
         };
 
         ITextLayout layout = factory.TextEngine.GetOrCreateLayout(
@@ -130,8 +130,8 @@ internal static class NaiveTextDrawing
             color,
             ReadOnlyMemory<TextPaintSpan>.Empty,
             ReadOnlyMemory<TextOverlay>.Empty,
-            owner,
-            transient
+            transient ? null : owner,
+            false
         );
 
         context.Text.Draw(layout, new Point(bounds.X, originY), in options);

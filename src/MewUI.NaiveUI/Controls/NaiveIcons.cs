@@ -425,6 +425,15 @@ public static class NaiveIcons
     }
 
     /// <summary>
+    /// Cached rounded line cap/join style shared across stroked vector icon draws.
+    /// </summary>
+    private static readonly StrokeStyle RoundedStrokeStyle = new()
+    {
+        LineCap = StrokeLineCap.Round,
+        LineJoin = StrokeLineJoin.Round,
+    };
+
+    /// <summary>
     /// Renders an SVG path string scaled uniformly and optionally rotated into <paramref name="destRect"/>.
     /// </summary>
     /// <param name="context">
@@ -478,39 +487,52 @@ public static class NaiveIcons
             return;
         }
 
-        // Compute uniform scale, center translation, and optional rotation around destination center.
+        // Render the cached geometry via GPU context transforms to avoid per-frame PathGeometry allocations.
         double side = Math.Min(destRect.Width, destRect.Height);
-        float scale = (float)(side / viewBoxSize);
-        float offsetX = (float)(destRect.X + (destRect.Width - side) * 0.5);
-        float offsetY = (float)(destRect.Y + (destRect.Height - side) * 0.5);
-
-        Matrix3x2 matrix =
-            Matrix3x2.CreateScale(scale, scale) * Matrix3x2.CreateTranslation(offsetX, offsetY);
-
-        if (Math.Abs(rotationRadians) > 0.0001)
+        double scale = side / viewBoxSize;
+        if (scale <= 1e-6)
         {
-            Vector2 center = new(
-                (float)(destRect.X + destRect.Width * 0.5),
-                (float)(destRect.Y + destRect.Height * 0.5)
-            );
-            matrix *= Matrix3x2.CreateRotation((float)rotationRadians, center);
+            return;
         }
 
-        PathGeometry transformed = baseGeometry.Transform(matrix);
+        double centerX = destRect.X + destRect.Width * 0.5;
+        double centerY = destRect.Y + destRect.Height * 0.5;
 
-        if (isFilled)
+        context.Save();
+        try
         {
-            context.FillPath(transformed, color, FillRule.EvenOdd);
-        }
-        else
-        {
-            StrokeStyle strokeStyle = new()
+            if (Math.Abs(rotationRadians) > 0.0001)
             {
-                LineCap = StrokeLineCap.Round,
-                LineJoin = StrokeLineJoin.Round,
-            };
-            double scaledThickness = Math.Max(1.0, strokeWidth * scale);
-            context.DrawPath(transformed, new Pen(color, scaledThickness, strokeStyle));
+                context.Translate(centerX, centerY);
+                context.Rotate(rotationRadians);
+                context.Scale(scale, scale);
+                context.Translate(-viewBoxSize * 0.5, -viewBoxSize * 0.5);
+            }
+            else
+            {
+                double offsetX = destRect.X + (destRect.Width - side) * 0.5;
+                double offsetY = destRect.Y + (destRect.Height - side) * 0.5;
+                context.Translate(offsetX, offsetY);
+                context.Scale(scale, scale);
+            }
+
+            if (isFilled)
+            {
+                context.FillPath(baseGeometry, color, FillRule.EvenOdd);
+            }
+            else
+            {
+                // Preserve a minimum 1 DIP on-screen stroke thickness under uniform GPU scaling.
+                double unscaledThickness = Math.Max(1.0 / scale, strokeWidth);
+                context.DrawPath(
+                    baseGeometry,
+                    new Pen(color, unscaledThickness, RoundedStrokeStyle)
+                );
+            }
+        }
+        finally
+        {
+            context.Restore();
         }
     }
 }

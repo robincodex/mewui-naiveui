@@ -1,6 +1,7 @@
 using Aprillz.MewUI;
 using Aprillz.MewUI.Controls;
 using Aprillz.MewUI.Rendering;
+using Aprillz.MewUI.Text;
 
 namespace MewUI.NaiveUI.Controls;
 
@@ -244,9 +245,29 @@ public class NaiveMenu : Control
     private readonly HashSet<string> _expandedKeys = new(StringComparer.Ordinal);
 
     /// <summary>
-    /// Currently visible flattened rows recalculated during layout/render.
+    /// Currently visible flattened rows cached across frames and rebuilt only when structure or width changes.
     /// </summary>
     private readonly List<FlattenedRow> _rows = [];
+
+    /// <summary>
+    /// Cached ancestor submenu keys of <see cref="_selectedKey"/> for O(1) active-branch highlighting.
+    /// </summary>
+    private readonly HashSet<string> _selectedAncestorKeys = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// Indicates whether <see cref="_rows"/> must be rebuilt before the next render or hit test.
+    /// </summary>
+    private bool _rowsDirty = true;
+
+    /// <summary>
+    /// Last row width used to populate vertical <see cref="_rows"/>.
+    /// </summary>
+    private double _rowsBuiltWidth = -1.0;
+
+    /// <summary>
+    /// Last <see cref="Control.Padding"/> used to populate <see cref="_rows"/>.
+    /// </summary>
+    private Thickness _rowsBuiltPadding;
 
     /// <summary>
     /// Currently hovered row index, or <c>-1</c>.
@@ -360,6 +381,7 @@ public class NaiveMenu : Control
             if (!string.Equals(_selectedKey, value, StringComparison.Ordinal))
             {
                 _selectedKey = value;
+                RebuildSelectedAncestors();
                 InvalidateVisual();
             }
         }
@@ -376,6 +398,7 @@ public class NaiveMenu : Control
             if (_isCollapsed != value)
             {
                 _isCollapsed = value;
+                _rowsDirty = true;
                 CloseFloatingSubmenu();
                 InvalidateMeasure();
                 InvalidateVisual();
@@ -394,6 +417,7 @@ public class NaiveMenu : Control
             if (_mode != value)
             {
                 _mode = value;
+                _rowsDirty = true;
                 CloseFloatingSubmenu();
                 InvalidateMeasure();
                 InvalidateVisual();
@@ -526,6 +550,8 @@ public class NaiveMenu : Control
         ArgumentNullException.ThrowIfNull(options);
         _options.Clear();
         _options.AddRange(options);
+        _rowsDirty = true;
+        RebuildSelectedAncestors();
         CloseFloatingSubmenu();
         InvalidateMeasure();
         InvalidateVisual();
@@ -545,6 +571,8 @@ public class NaiveMenu : Control
     {
         ArgumentNullException.ThrowIfNull(option);
         _options.Add(option);
+        _rowsDirty = true;
+        RebuildSelectedAncestors();
         InvalidateMeasure();
         InvalidateVisual();
         return this;
@@ -613,6 +641,7 @@ public class NaiveMenu : Control
 
         if (_expandedKeys.Add(key))
         {
+            _rowsDirty = true;
             InvalidateMeasure();
             InvalidateVisual();
             ExpandedKeysChanged?.Invoke(ExpandedKeys);
@@ -634,6 +663,7 @@ public class NaiveMenu : Control
     {
         if (_expandedKeys.Remove(key))
         {
+            _rowsDirty = true;
             InvalidateMeasure();
             InvalidateVisual();
             ExpandedKeysChanged?.Invoke(ExpandedKeys);
@@ -660,6 +690,7 @@ public class NaiveMenu : Control
             _expandedKeys.Add(key);
         }
 
+        _rowsDirty = true;
         InvalidateMeasure();
         InvalidateVisual();
         ExpandedKeysChanged?.Invoke(ExpandedKeys);
@@ -699,6 +730,7 @@ public class NaiveMenu : Control
 
         if (changed)
         {
+            _rowsDirty = true;
             InvalidateMeasure();
             InvalidateVisual();
             ExpandedKeysChanged?.Invoke(ExpandedKeys);
@@ -740,6 +772,7 @@ public class NaiveMenu : Control
             _expandedKeys.Add(key);
         }
 
+        _rowsDirty = true;
         InvalidateMeasure();
         InvalidateVisual();
         ExpandedKeysChanged?.Invoke(ExpandedKeys);
@@ -821,7 +854,6 @@ public class NaiveMenu : Control
     /// </param>
     protected override void OnRender(IGraphicsContext context)
     {
-        _rows.Clear();
         NaivePalette palette = NaiveTheme.ResolvePalette(Theme);
 
         if (_inverted)
@@ -855,7 +887,12 @@ public class NaiveMenu : Control
                 hit >= 0
                 && _rows[hit].Option.Type == NaiveMenuOptionType.Item
                 && !_rows[hit].Option.Disabled;
-            Cursor = interactive ? CursorType.Hand : null;
+            CursorType? nextCursor = interactive ? CursorType.Hand : null;
+            if (Cursor != nextCursor)
+            {
+                Cursor = nextCursor;
+            }
+
             InvalidateVisual();
         }
     }
@@ -1001,12 +1038,13 @@ public class NaiveMenu : Control
     internal void SelectLeafOption(NaiveMenuOption opt)
     {
         _selectedKey = opt.Key;
+        RebuildSelectedAncestors();
         InvalidateVisual();
         Selected?.Invoke(opt);
     }
 
     /// <summary>
-    /// Renders Vertical &amp; Collapsed rail menu rows.
+    /// Renders Vertical &amp; Collapsed rail menu rows, culling off-screen entries against the active clip bounds.
     /// </summary>
     /// <param name="context">
     /// Target graphics context.
@@ -1017,12 +1055,44 @@ public class NaiveMenu : Control
     private void RenderVertical(IGraphicsContext context, NaivePalette palette)
     {
         double rowWidth = Math.Max(0.0, Bounds.Width - Padding.Left - Padding.Right);
-        double cursorY = Padding.Top;
-        BuildFlattenedRows(_options, 0, rowWidth, ref cursorY);
+        EnsureVerticalRows(rowWidth);
 
-        for (int i = 0; i < _rows.Count; i++)
+        if (_rows.Count == 0)
+        {
+            return;
+        }
+
+        // Cull off-screen rows using the active scroll viewport clip rect so tall menus render in O(visible) time.
+        Rect? clipOpt = context.GetClipBoundsLocal();
+        bool useClipCull = clipOpt is { Width: > 0.0, Height: > 0.0 };
+        Rect clip = clipOpt ?? default;
+        double visTop = useClipCull ? clip.Y - Bounds.Y : double.NegativeInfinity;
+        double visBottom = useClipCull ? clip.Bottom - Bounds.Y : double.PositiveInfinity;
+
+        int startIdx = useClipCull ? FindFirstVisibleVerticalRow(visTop) : 0;
+
+        // Hoist per-frame invariants outside the row loop to avoid repeated lookups and allocations.
+        IGraphicsFactory factory = GetGraphicsFactory();
+        uint dpi = GetDpi();
+        TextRunStyle baseStyle = GetTextRunStyle();
+        Color divColor = _inverted ? Color.FromArgb(38, 255, 255, 255) : palette.Divider;
+        Color grpColor = _inverted ? InvertedMutedText : palette.Text3;
+        Color activeFill = _inverted
+            ? palette.Primary
+            : (palette.IsDark ? palette.Primary.WithAlpha(38) : palette.Primary.WithAlpha(26));
+        Color hoverFill = _inverted ? InvertedHover : palette.HoverBackground;
+        Color disabledFg = _inverted ? Color.FromArgb(72, 255, 255, 255) : palette.TextDisabled;
+        Color extraFg = _inverted ? InvertedMutedText : palette.Text3;
+        bool effectivelyEnabled = IsEffectivelyEnabled;
+
+        for (int i = startIdx; i < _rows.Count; i++)
         {
             FlattenedRow row = _rows[i];
+            if (useClipCull && row.LocalRect.Y > visBottom)
+            {
+                break;
+            }
+
             NaiveMenuOption opt = row.Option;
             Rect drawRect = new(
                 Bounds.X + row.LocalRect.X,
@@ -1033,7 +1103,6 @@ public class NaiveMenu : Control
 
             if (opt.Type == NaiveMenuOptionType.Divider)
             {
-                Color divColor = _inverted ? Color.FromArgb(38, 255, 255, 255) : palette.Divider;
                 double lineY = Math.Floor(drawRect.Y + drawRect.Height * 0.5);
                 context.FillRectangle(
                     new Rect(drawRect.X + 8.0, lineY, Math.Max(0.0, drawRect.Width - 16.0), 1.0),
@@ -1049,7 +1118,6 @@ public class NaiveMenu : Control
                     continue;
                 }
 
-                Color grpColor = _inverted ? InvertedMutedText : palette.Text3;
                 Rect grpRect = new(
                     drawRect.X + _rootIndent + row.Depth * _indent,
                     drawRect.Y,
@@ -1058,9 +1126,9 @@ public class NaiveMenu : Control
                 );
                 NaiveTextDrawing.Draw(
                     context,
-                    GetGraphicsFactory(),
-                    GetDpi(),
-                    GetTextRunStyle(),
+                    factory,
+                    dpi,
+                    in baseStyle,
                     opt.Label,
                     grpRect,
                     grpColor,
@@ -1078,40 +1146,24 @@ public class NaiveMenu : Control
 
             bool selected =
                 !opt.HasChildren && string.Equals(_selectedKey, opt.Key, StringComparison.Ordinal);
-            bool hasSelectedDescendant = opt.HasChildren && ContainsKey(opt.Children, _selectedKey);
-            bool hovered = i == _hoveredRow && !opt.Disabled && IsEffectivelyEnabled;
+            bool hasSelectedDescendant = opt.HasChildren && _selectedAncestorKeys.Contains(opt.Key);
+            bool hovered = i == _hoveredRow && !opt.Disabled && effectivelyEnabled;
 
             if (selected)
             {
-                Color activeFill = _inverted
-                    ? palette.Primary
-                    : (
-                        palette.IsDark
-                            ? palette.Primary.WithAlpha(38)
-                            : palette.Primary.WithAlpha(26)
-                    );
                 context.FillRoundedRectangle(drawRect, 3.0, 3.0, activeFill);
             }
             else if (hovered)
             {
-                context.FillRoundedRectangle(
-                    drawRect,
-                    3.0,
-                    3.0,
-                    _inverted ? InvertedHover : palette.HoverBackground
-                );
+                context.FillRoundedRectangle(drawRect, 3.0, 3.0, hoverFill);
             }
 
             Color fg;
-            if (opt.Disabled || !IsEffectivelyEnabled)
+            if (opt.Disabled || !effectivelyEnabled)
             {
-                fg = _inverted ? Color.FromArgb(72, 255, 255, 255) : palette.TextDisabled;
+                fg = disabledFg;
             }
-            else if (selected)
-            {
-                fg = _inverted ? Color.FromRgb(255, 255, 255) : palette.Primary;
-            }
-            else if (hasSelectedDescendant)
+            else if (selected || hasSelectedDescendant)
             {
                 fg = _inverted ? Color.FromRgb(255, 255, 255) : palette.Primary;
             }
@@ -1149,10 +1201,9 @@ public class NaiveMenu : Control
             }
 
             double rightReserve = opt.HasChildren ? 28.0 : 12.0;
-            double extraW = 0.0;
             if (!string.IsNullOrEmpty(opt.Extra))
             {
-                extraW = Math.Min(72.0, opt.Extra.Length * 7.5 + 8.0);
+                double extraW = Math.Min(72.0, opt.Extra.Length * 7.5 + 8.0);
                 Rect extraRect = new(
                     drawRect.Right - rightReserve - extraW,
                     drawRect.Y,
@@ -1161,12 +1212,12 @@ public class NaiveMenu : Control
                 );
                 NaiveTextDrawing.Draw(
                     context,
-                    GetGraphicsFactory(),
-                    GetDpi(),
-                    GetTextRunStyle(),
+                    factory,
+                    dpi,
+                    in baseStyle,
                     opt.Extra,
                     extraRect,
-                    _inverted ? InvertedMutedText : palette.Text3,
+                    extraFg,
                     fontSize: 12.0,
                     fontWeight: FontWeight.Normal,
                     horizontalAlignment: TextAlignment.Right,
@@ -1188,9 +1239,9 @@ public class NaiveMenu : Control
 
             NaiveTextDrawing.Draw(
                 context,
-                GetGraphicsFactory(),
-                GetDpi(),
-                GetTextRunStyle(),
+                factory,
+                dpi,
+                in baseStyle,
                 opt.Label,
                 textRect,
                 fg,
@@ -1230,8 +1281,13 @@ public class NaiveMenu : Control
     /// </param>
     private void RenderHorizontal(IGraphicsContext context, NaivePalette palette)
     {
+        _rows.Clear();
+        _rowsDirty = false;
         double cursorX = Padding.Left;
         double y = Padding.Top;
+        IGraphicsFactory factory = GetGraphicsFactory();
+        uint dpi = GetDpi();
+        TextRunStyle baseStyle = GetTextRunStyle();
 
         for (int i = 0; i < _options.Count; i++)
         {
@@ -1262,7 +1318,7 @@ public class NaiveMenu : Control
 
             bool selected =
                 !opt.HasChildren && string.Equals(_selectedKey, opt.Key, StringComparison.Ordinal);
-            bool hasSelectedDescendant = opt.HasChildren && ContainsKey(opt.Children, _selectedKey);
+            bool hasSelectedDescendant = opt.HasChildren && _selectedAncestorKeys.Contains(opt.Key);
             bool isPopupOpen = string.Equals(_openPopupKey, opt.Key, StringComparison.Ordinal);
             bool hovered = rowIdx == _hoveredRow && !opt.Disabled && IsEffectivelyEnabled;
 
@@ -1316,9 +1372,9 @@ public class NaiveMenu : Control
             double rightReserve = opt.HasChildren ? 24.0 : 12.0;
             NaiveTextDrawing.Draw(
                 context,
-                GetGraphicsFactory(),
-                GetDpi(),
-                GetTextRunStyle(),
+                factory,
+                dpi,
+                in baseStyle,
                 opt.Label,
                 new Rect(
                     cx,
@@ -1736,38 +1792,78 @@ public class NaiveMenu : Control
     }
 
     /// <summary>
-    /// Checks recursively whether any descendant option matches <paramref name="key"/>.
+    /// Rebuilds the cached vertical <see cref="_rows"/> layout list only when options, expansion state, width, or padding changed.
     /// </summary>
-    /// <param name="options">
-    /// Descendant options to inspect.
+    /// <param name="rowWidth">
+    /// Available horizontal row width in DIPs.
     /// </param>
-    /// <param name="key">
-    /// Selected key to look for.
+    private void EnsureVerticalRows(double rowWidth)
+    {
+        if (
+            !_rowsDirty
+            && Math.Abs(_rowsBuiltWidth - rowWidth) <= 0.01
+            && _rowsBuiltPadding == Padding
+        )
+        {
+            return;
+        }
+
+        _rows.Clear();
+        double cursorY = Padding.Top;
+        BuildFlattenedRows(_options, 0, rowWidth, ref cursorY);
+        _rowsBuiltWidth = rowWidth;
+        _rowsBuiltPadding = Padding;
+        _rowsDirty = false;
+    }
+
+    /// <summary>
+    /// Refreshes <see cref="_selectedAncestorKeys"/> for O(1) active-branch highlight lookups during rendering.
+    /// </summary>
+    private void RebuildSelectedAncestors()
+    {
+        _selectedAncestorKeys.Clear();
+        if (string.IsNullOrEmpty(_selectedKey))
+        {
+            return;
+        }
+
+        List<string> path = [];
+        if (FindAncestorPath(_options, _selectedKey, path))
+        {
+            for (int i = 0; i < path.Count; i++)
+            {
+                _selectedAncestorKeys.Add(path[i]);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Binary-searches sorted vertical rows for the first row whose bottom edge is at or below <paramref name="visTop"/>.
+    /// </summary>
+    /// <param name="visTop">
+    /// Top Y coordinate of the visible clip range in menu-local DIPs.
     /// </param>
     /// <returns>
-    /// <c>true</c> if a descendant matches <paramref name="key"/>.
+    /// First potentially visible row index.
     /// </returns>
-    private static bool ContainsKey(IReadOnlyList<NaiveMenuOption> options, string? key)
+    private int FindFirstVisibleVerticalRow(double visTop)
     {
-        if (string.IsNullOrEmpty(key))
+        int lo = 0;
+        int hi = _rows.Count;
+        while (lo < hi)
         {
-            return false;
-        }
-
-        foreach (NaiveMenuOption opt in options)
-        {
-            if (string.Equals(opt.Key, key, StringComparison.Ordinal))
+            int mid = lo + ((hi - lo) >> 1);
+            if (_rows[mid].LocalRect.Bottom < visTop)
             {
-                return true;
+                lo = mid + 1;
             }
-
-            if (opt.Children.Count > 0 && ContainsKey(opt.Children, key))
+            else
             {
-                return true;
+                hi = mid;
             }
         }
 
-        return false;
+        return lo;
     }
 
     /// <summary>
@@ -1781,6 +1877,35 @@ public class NaiveMenu : Control
     /// </returns>
     private int HitTestRow(Point localPos)
     {
+        if (_mode == NaiveMenuMode.Vertical)
+        {
+            double rowWidth = Math.Max(0.0, Bounds.Width - Padding.Left - Padding.Right);
+            EnsureVerticalRows(rowWidth);
+
+            // Binary-search monotonically ordered vertical rows for O(log N) hover/click hit testing.
+            int lo = 0;
+            int hi = _rows.Count - 1;
+            while (lo <= hi)
+            {
+                int mid = lo + ((hi - lo) >> 1);
+                Rect rect = _rows[mid].LocalRect;
+                if (localPos.Y < rect.Y)
+                {
+                    hi = mid - 1;
+                }
+                else if (localPos.Y > rect.Bottom)
+                {
+                    lo = mid + 1;
+                }
+                else
+                {
+                    return rect.Contains(localPos) ? mid : -1;
+                }
+            }
+
+            return -1;
+        }
+
         for (int i = 0; i < _rows.Count; i++)
         {
             if (_rows[i].LocalRect.Contains(localPos))

@@ -2,6 +2,8 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using Aprillz.MewUI;
 using Aprillz.MewUI.Controls;
+using Aprillz.MewUI.Rendering;
+using Aprillz.MewUI.Text;
 using MewUI.NaiveUI.Controls;
 using MewUI.NaiveUI.Gallery.Pages;
 
@@ -323,11 +325,9 @@ internal static class Program
         brandGroup.Add(new NaiveGradientText("NaiveUI", NaiveStatus.Success) { FontSize = 20.0 });
         brandGroup.Add(new NaiveTag("MewUI", NaiveStatus.Info).SetSize(NaiveSize.Small).Round());
 
-        // Real-time FPS and frame-time telemetry badge updated from Window.FrameRendered.
-        NaiveTag fpsTag = new NaiveTag("Idle", NaiveStatus.Default)
-            .SetSize(NaiveSize.Small)
-            .Round();
-        brandGroup.Add(fpsTag);
+        // Fixed-width FPS telemetry pill that repaints in-place via InvalidateVisual without triggering window layout.
+        GalleryTelemetryBadge fpsBadge = new();
+        brandGroup.Add(fpsBadge);
 
         Stopwatch fpsWindow = Stopwatch.StartNew();
         Stopwatch lastFrameWatch = Stopwatch.StartNew();
@@ -351,11 +351,11 @@ internal static class Program
             framesInWindow = 0;
             fpsWindow.Restart();
 
-            fpsTag.Text = $"{Math.Round(fps):0} FPS · {frameMs:0.0}ms";
-            fpsTag.Status =
+            NaiveStatus status =
                 fps >= 55.0 ? NaiveStatus.Success
                 : fps >= 30.0 ? NaiveStatus.Warning
                 : NaiveStatus.Error;
+            fpsBadge.Update($"{Math.Round(fps):0} FPS · {frameMs:0.0}ms", status);
         };
 
         // Transition telemetry badge to Idle when no frames render for over 1 second (avoids stale FPS).
@@ -370,8 +370,7 @@ internal static class Program
                     showingIdle = true;
                     framesInWindow = 0;
                     fpsWindow.Restart();
-                    fpsTag.Text = "Idle";
-                    fpsTag.Status = NaiveStatus.Default;
+                    fpsBadge.Update("Idle", NaiveStatus.Default);
                 }
             };
             idleTimer.Start();
@@ -479,6 +478,119 @@ internal static class Program
         {
             X11Platform.Register();
             MewVGX11Backend.Register();
+        }
+    }
+
+    /// <summary>
+    /// Fixed-width rounded telemetry pill that updates text and semantic color via <see cref="UIElement.InvalidateVisual"/>
+    /// without invalidating parent window layout during scrolling or animations.
+    /// </summary>
+    private sealed class GalleryTelemetryBadge : Control
+    {
+        /// <summary>
+        /// Current telemetry readout string.
+        /// </summary>
+        private string _text = "Idle";
+
+        /// <summary>
+        /// Current semantic status color tier.
+        /// </summary>
+        private NaiveStatus _status = NaiveStatus.Default;
+
+        /// <summary>
+        /// Initializes a new instance of the <see cref="GalleryTelemetryBadge"/> class.
+        /// </summary>
+        public GalleryTelemetryBadge()
+        {
+            Width = 114.0;
+            Height = 22.0;
+            FontSize = 12.0;
+            VerticalAlignment = VerticalAlignment.Center;
+        }
+
+        /// <summary>
+        /// Updates the displayed telemetry text and status tint without triggering a layout pass.
+        /// </summary>
+        /// <param name="text">
+        /// Formatted telemetry readout.
+        /// </param>
+        /// <param name="status">
+        /// Semantic status tier.
+        /// </param>
+        public void Update(string text, NaiveStatus status)
+        {
+            if (string.Equals(_text, text, StringComparison.Ordinal) && _status == status)
+            {
+                return;
+            }
+
+            _text = text;
+            _status = status;
+            InvalidateVisual();
+        }
+
+        /// <summary>
+        /// Renders the pill background, subtle semantic border, and centered telemetry text.
+        /// </summary>
+        /// <param name="context">
+        /// Target graphics context.
+        /// </param>
+        protected override void OnRender(IGraphicsContext context)
+        {
+            NaivePalette palette = NaiveTheme.ResolvePalette(Theme);
+            double radius = Bounds.Height * 0.5;
+            Color bg;
+            Color border;
+            Color fg;
+
+            if (_status == NaiveStatus.Default)
+            {
+                bg = palette.ActionBackground;
+                border = palette.Border;
+                fg = palette.Text2;
+            }
+            else
+            {
+                Color accent = palette.GetSemanticColor(_status);
+                bg = accent.WithAlpha(palette.IsDark ? (byte)38 : (byte)26);
+                border = accent.WithAlpha(palette.IsDark ? (byte)92 : (byte)76);
+                fg = accent;
+            }
+
+            Rect rect = GetSnappedBorderBounds(Bounds);
+            context.FillRoundedRectangle(rect, radius, radius, bg);
+            context.DrawRoundedRectangle(rect, radius, radius, border, 1.0, strokeInset: true);
+
+            TextRunStyle style = GetTextRunStyle();
+            TextLayoutRequest req = new()
+            {
+                Text = _text.AsMemory(),
+                Dpi = GetDpi(),
+                DefaultStyle = style,
+                Paragraph = new TextParagraphStyle
+                {
+                    MaxWidth = Math.Max(0.0, Bounds.Width - 12.0),
+                    MaxHeight = Bounds.Height,
+                    Wrapping = TextWrapping.NoWrap,
+                    Trimming = TextTrimming.CharacterEllipsis,
+                    Alignment = TextAlignment.Center,
+                },
+                Transient = false,
+            };
+
+            ITextLayout layout = GetGraphicsFactory()
+                .TextEngine.GetOrCreateLayout(req, TextLayoutCachePolicy.Content, null);
+            double textH =
+                layout.ContentHeight > 0.0 ? layout.ContentHeight : layout.MeasuredSize.Height;
+            double originY = Bounds.Y + (Bounds.Height - textH) * 0.5;
+            TextDrawOptions drawOptions = new(
+                fg,
+                ReadOnlyMemory<TextPaintSpan>.Empty,
+                ReadOnlyMemory<TextOverlay>.Empty,
+                null,
+                false
+            );
+            context.Text.Draw(layout, new Point(Bounds.X + 6.0, originY), in drawOptions);
         }
     }
 }
