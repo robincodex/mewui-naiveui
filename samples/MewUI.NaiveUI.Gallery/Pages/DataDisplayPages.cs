@@ -1141,4 +1141,223 @@ internal static class DataDisplayPages
 
         return page;
     }
+
+    /// <summary>
+    /// Builds the dedicated <see cref="NaiveImage"/> and <see cref="NaiveImageGroup"/> showcase page.
+    /// </summary>
+    /// <param name="owner">
+    /// Host gallery window for preview event toasts.
+    /// </param>
+    /// <returns>
+    /// Root section element.
+    /// </returns>
+    internal static Element BuildImage(Window owner)
+    {
+        StackPanel page = GalleryHelpers.CreatePage(
+            "Image (NaiveImage & NaiveImageGroup)",
+            "Mirrors n-image and n-image-group with object-fit modes, rounded corners, error fallbacks, and an interactive fullscreen lightbox preview (zoom, rotate, flip, pan, and gallery navigation)."
+        );
+
+        ImageSource auroraArt = CreateProceduralArtwork(
+            320,
+            200,
+            Color.FromHex("#18A058"),
+            Color.FromHex("#2080F0"),
+            Color.FromHex("#63E2B7")
+        );
+        ImageSource sunsetArt = CreateProceduralArtwork(
+            320,
+            200,
+            Color.FromHex("#D03050"),
+            Color.FromHex("#FA8C16"),
+            Color.FromHex("#FFD666")
+        );
+        ImageSource twilightArt = CreateProceduralArtwork(
+            320,
+            200,
+            Color.FromHex("#722ED1"),
+            Color.FromHex("#13C2C2"),
+            Color.FromHex("#95DE64")
+        );
+        ImageSource fallbackArt = CreateProceduralArtwork(
+            200,
+            140,
+            Color.FromHex("#6B7280"),
+            Color.FromHex("#9CA3AF"),
+            Color.FromHex("#E5E7EB")
+        );
+
+        // 1. Basic & Preview Lightbox
+        WrapPanel basicRow = GalleryHelpers.CreateWrapRow(16.0);
+        NaiveImage basicImg = new NaiveImage(auroraArt, 180.0, 120.0)
+            .SetFit(NaiveImageFit.Cover)
+            .SetCornerRadius(6.0)
+            .SetAlt("Aurora Landscape (Click to Preview)")
+            .SetShowToolbar(true, showTooltip: true);
+        basicImg.PreviewOpened += () =>
+            NaiveMessage.Info(owner, "Opened lightbox — scroll to zoom, drag to pan, Esc to close");
+
+        NaiveImage noPreviewImg = new NaiveImage(sunsetArt, 180.0, 120.0)
+            .SetFit(NaiveImageFit.Cover)
+            .SetCornerRadius(6.0)
+            .SetPreviewDisabled(true)
+            .SetAlt("Preview Disabled");
+
+        basicRow.Add(basicImg);
+        basicRow.Add(noPreviewImg);
+        page.Add(new NaiveCard("Basic Click-to-Preview & Preview Disabled").Body(basicRow));
+
+        // 2. NaiveImageGroup Gallery
+        NaiveImageGroup galleryGroup = new NaiveImageGroup()
+            .SetShowToolbar(true, showTooltip: true)
+            .AddImage(
+                new NaiveImage(auroraArt, 150.0, 100.0)
+                    .SetFit(NaiveImageFit.Cover)
+                    .SetCornerRadius(4.0)
+                    .SetAlt("1 · Aurora Gradient")
+            )
+            .AddImage(
+                new NaiveImage(sunsetArt, 150.0, 100.0)
+                    .SetFit(NaiveImageFit.Cover)
+                    .SetCornerRadius(4.0)
+                    .SetAlt("2 · Sunset Horizon")
+            )
+            .AddImage(
+                new NaiveImage(twilightArt, 150.0, 100.0)
+                    .SetFit(NaiveImageFit.Cover)
+                    .SetCornerRadius(4.0)
+                    .SetAlt("3 · Twilight Prism")
+            );
+        page.Add(
+            new NaiveCard("Image Group (Click Any Thumbnail for Prev/Next Lightbox)").Body(
+                galleryGroup
+            )
+        );
+
+        // 3. ObjectFit Modes
+        WrapPanel fitRow = GalleryHelpers.CreateWrapRow(14.0);
+        foreach (
+            NaiveImageFit fit in new[]
+            {
+                NaiveImageFit.Contain,
+                NaiveImageFit.Cover,
+                NaiveImageFit.Fill,
+                NaiveImageFit.ScaleDown,
+            }
+        )
+        {
+            StackPanel cell = GalleryHelpers.CreateVerticalStack(6.0);
+            cell.Add(
+                new NaiveImage(twilightArt, 130.0, 110.0)
+                    .SetFit(fit)
+                    .SetCornerRadius(4.0)
+                    .SetAlt($"ObjectFit.{fit}")
+            );
+            cell.Add(new NaiveText(fit.ToString()).SetDepth(NaiveTypographyDepth.Depth3));
+            fitRow.Add(cell);
+        }
+
+        page.Add(
+            new NaiveCard("ObjectFit Modes (Contain / Cover / Fill / ScaleDown)").Body(fitRow)
+        );
+
+        // 4. Error State & FallbackSource
+        WrapPanel fallbackRow = GalleryHelpers.CreateWrapRow(16.0);
+        NaiveImage brokenImg = new NaiveImage("__missing_asset__.png", 160.0, 110.0)
+            .SetCornerRadius(6.0)
+            .SetAlt("Broken Image");
+        NaiveImage recoveredImg = new NaiveImage("__missing_asset__.png", 160.0, 110.0)
+            .SetFallbackSource(fallbackArt)
+            .SetFit(NaiveImageFit.Cover)
+            .SetCornerRadius(6.0)
+            .SetAlt("Recovered via FallbackSource");
+
+        fallbackRow.Add(brokenImg);
+        fallbackRow.Add(recoveredImg);
+        page.Add(new NaiveCard("Load Error Placeholder & FallbackSource").Body(fallbackRow));
+
+        return page;
+    }
+
+    /// <summary>
+    /// Generates a crisp procedural BGRA gradient + geometric circle artwork <see cref="ImageSource"/> for Gallery previews without shipping binary image assets.
+    /// </summary>
+    /// <param name="width">
+    /// Bitmap pixel width.
+    /// </param>
+    /// <param name="height">
+    /// Bitmap pixel height.
+    /// </param>
+    /// <param name="c1">
+    /// Top-left gradient color.
+    /// </param>
+    /// <param name="c2">
+    /// Bottom-right gradient color.
+    /// </param>
+    /// <param name="accent">
+    /// Soft glowing orb accent color.
+    /// </param>
+    /// <returns>
+    /// Decoded <see cref="ImageSource"/> ready for <see cref="NaiveImage"/>.
+    /// </returns>
+    private static ImageSource CreateProceduralArtwork(
+        int width,
+        int height,
+        Color c1,
+        Color c2,
+        Color accent
+    )
+    {
+        byte[] bgra = new byte[width * height * 4];
+        double orbX = width * 0.72;
+        double orbY = height * 0.34;
+        double orbR = Math.Min(width, height) * 0.34;
+
+        for (int y = 0; y < height; y++)
+        {
+            double ty = y / (double)Math.Max(1, height - 1);
+            for (int x = 0; x < width; x++)
+            {
+                double tx = x / (double)Math.Max(1, width - 1);
+                double t = (tx * 0.65 + ty * 0.35);
+
+                double r = c1.R + (c2.R - c1.R) * t;
+                double g = c1.G + (c2.G - c1.G) * t;
+                double b = c1.B + (c2.B - c1.B) * t;
+
+                // Soft glowing sun/orb highlight.
+                double dx = x - orbX;
+                double dy = y - orbY;
+                double dist = Math.Sqrt(dx * dx + dy * dy);
+                if (dist < orbR)
+                {
+                    double w = 1.0 - dist / orbR;
+                    double blend = w * w * 0.75;
+                    r = r + (accent.R - r) * blend;
+                    g = g + (accent.G - g) * blend;
+                    b = b + (accent.B - b) * blend;
+                }
+
+                // Layered translucent mountain silhouette near the bottom.
+                double ridge =
+                    height * 0.72
+                    + Math.Sin(x * 0.032) * height * 0.09
+                    + Math.Cos(x * 0.075) * height * 0.04;
+                if (y > ridge)
+                {
+                    r *= 0.68;
+                    g *= 0.68;
+                    b *= 0.74;
+                }
+
+                int idx = (y * width + x) * 4;
+                bgra[idx] = (byte)Math.Clamp(Math.Round(b), 0.0, 255.0);
+                bgra[idx + 1] = (byte)Math.Clamp(Math.Round(g), 0.0, 255.0);
+                bgra[idx + 2] = (byte)Math.Clamp(Math.Round(r), 0.0, 255.0);
+                bgra[idx + 3] = 255;
+            }
+        }
+
+        return ImageSource.FromBgraPixels(width, height, bgra, hasAlpha: false);
+    }
 }

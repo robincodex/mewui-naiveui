@@ -1310,4 +1310,133 @@ internal static class DataEntryAdvancedPages
                 ]
             ),
         ];
+
+    /// <summary>
+    /// Builds the dedicated <see cref="NaiveColorPicker"/> showcase page powered by MewUI's built-in <see cref="ColorPicker"/>.
+    /// </summary>
+    /// <param name="owner">
+    /// Host gallery window for feedback toasts.
+    /// </param>
+    /// <returns>
+    /// Root section element.
+    /// </returns>
+    internal static Element BuildColorPicker(Window owner)
+    {
+        StackPanel page = GalleryHelpers.CreatePage(
+            "Color Picker (NaiveColorPicker)",
+            "Mirrors n-color-picker using MewUI's native ColorPicker (Panel / Wheel / Both) with HEX/RGB/HSL/HSV input, alpha channel, preset swatches, preview, and Confirm/Clear actions."
+        );
+
+        // 1. Basic & Preset Swatches
+        StackPanel basicBody = GalleryHelpers.CreateVerticalStack(10.0);
+        NaiveText pickedLabel = new NaiveText("Selected: #18A058").SetDepth(
+            NaiveTypographyDepth.Depth3
+        );
+        NaiveColorPicker basicPicker = new NaiveColorPicker(Color.FromHex("#18A058"))
+            .SetShowPreview(true)
+            .SetSwatches(
+                Color.FromHex("#18A058"),
+                Color.FromHex("#2080F0"),
+                Color.FromHex("#F0A020"),
+                Color.FromHex("#D03050"),
+                Color.FromHex("#722ED1"),
+                Color.FromHex("#13C2C2"),
+                Color.FromArgb(180, 24, 160, 88),
+                Color.FromArgb(140, 32, 128, 240)
+            );
+        basicPicker.Width = 240.0;
+        basicPicker.HorizontalAlignment = HorizontalAlignment.Left;
+        basicPicker.ValueChanged += c =>
+            pickedLabel.Text = c.HasValue
+                ? $"Selected: {NaiveColorPicker.FormatColor(c.Value, basicPicker.ActiveMode, basicPicker.ShowAlpha)}"
+                : "Selected: (cleared)";
+
+        basicBody.Add(basicPicker);
+        basicBody.Add(pickedLabel);
+        page.Add(new NaiveCard("Basic, Swatches & Preview").Body(basicBody));
+
+        // 2. MewUI Native Picker Kinds (Panel, Wheel, Both)
+        WrapPanel kindsRow = GalleryHelpers.CreateWrapRow(14.0);
+        NaiveColorPicker panelPicker = new NaiveColorPicker(Color.FromHex("#2080F0"))
+            .SetPickerKind(ColorPickerKind.Panel)
+            .SetFormatLabel(c =>
+                $"Panel · {(c.HasValue ? NaiveColorPicker.FormatColor(c.Value, NaiveColorMode.Hex) : "-")}"
+            );
+        panelPicker.Width = 200.0;
+
+        NaiveColorPicker wheelPicker = new NaiveColorPicker(Color.FromHex("#722ED1"))
+            .SetPickerKind(ColorPickerKind.Wheel)
+            .SetFormatLabel(c =>
+                $"Wheel · {(c.HasValue ? NaiveColorPicker.FormatColor(c.Value, NaiveColorMode.Hex) : "-")}"
+            );
+        wheelPicker.Width = 200.0;
+
+        NaiveColorPicker bothPicker = new NaiveColorPicker(Color.FromHex("#EB2F96"))
+            .SetPickerKind(ColorPickerKind.Both)
+            .SetFormatLabel(c =>
+                $"Both · {(c.HasValue ? NaiveColorPicker.FormatColor(c.Value, NaiveColorMode.Hex) : "-")}"
+            );
+        bothPicker.Width = 200.0;
+
+        kindsRow.Add(panelPicker);
+        kindsRow.Add(wheelPicker);
+        kindsRow.Add(bothPicker);
+        page.Add(new NaiveCard("MewUI Picker Kinds (Panel / Wheel / Both)").Body(kindsRow));
+
+        // 3. Actions (Confirm & Clear) + Alpha Disabled + Modes
+        WrapPanel actionsRow = GalleryHelpers.CreateWrapRow(14.0);
+        NaiveColorPicker confirmPicker = new NaiveColorPicker(Color.FromArgb(196, 24, 160, 88))
+            .SetActions(NaiveColorPickerActions.ClearAndConfirm)
+            .SetShowPreview(true);
+        confirmPicker.Width = 220.0;
+        confirmPicker.Confirmed += c =>
+            NaiveMessage.Success(
+                owner,
+                c.HasValue
+                    ? $"Confirmed: {NaiveColorPicker.FormatColor(c.Value, confirmPicker.ActiveMode, true)}"
+                    : "Cleared"
+            );
+
+        NaiveColorPicker opaquePicker = new NaiveColorPicker(Color.FromHex("#FA8C16"))
+            .SetShowAlpha(false)
+            .SetModes(NaiveColorMode.Hex, NaiveColorMode.Rgb);
+        opaquePicker.Width = 200.0;
+
+        actionsRow.Add(confirmPicker);
+        actionsRow.Add(opaquePicker);
+        page.Add(new NaiveCard("Confirm / Clear Actions & No-Alpha Mode").Body(actionsRow));
+
+        // 4. Sizes, Disabled & Validation Statuses
+        WrapPanel sizeRow = GalleryHelpers.CreateWrapRow(12.0);
+        NaiveColorPicker smallP = new NaiveColorPicker(Color.FromHex("#18A058")).SetSize(
+            NaiveSize.Small
+        );
+        smallP.Width = 150.0;
+        NaiveColorPicker medP = new NaiveColorPicker(Color.FromHex("#2080F0")).SetSize(
+            NaiveSize.Medium
+        );
+        medP.Width = 160.0;
+        NaiveColorPicker largeP = new NaiveColorPicker(Color.FromHex("#722ED1")).SetSize(
+            NaiveSize.Large
+        );
+        largeP.Width = 170.0;
+        NaiveColorPicker errP = new NaiveColorPicker(Color.FromHex("#D03050")).SetStatus(
+            NaiveStatus.Error
+        );
+        errP.Width = 160.0;
+        NaiveColorPicker disabledP = new NaiveColorPicker(Color.FromHex("#8C8C8C"))
+        {
+            IsEnabled = false,
+        };
+        disabledP.Width = 150.0;
+
+        sizeRow.Add(smallP);
+        sizeRow.Add(medP);
+        sizeRow.Add(largeP);
+        sizeRow.Add(errP);
+        sizeRow.Add(disabledP);
+        page.Add(new NaiveCard("Sizes, Validation Status & Disabled").Body(sizeRow));
+
+        return page;
+    }
 }

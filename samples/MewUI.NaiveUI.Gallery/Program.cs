@@ -69,6 +69,7 @@ internal static class Program
             // Data Entry (17 components)
             ["auto-complete"] = DataEntryBasicPages.BuildAutoComplete,
             ["cascader"] = () => DataEntryAdvancedPages.BuildCascader(window),
+            ["color-picker"] = () => DataEntryAdvancedPages.BuildColorPicker(window),
             ["date-picker"] = DataEntryAdvancedPages.BuildDatePicker,
             ["dynamic-input"] = DataEntryAdvancedPages.BuildDynamicInput,
             ["dynamic-tags"] = DataEntryAdvancedPages.BuildDynamicTags,
@@ -91,6 +92,7 @@ internal static class Program
             ["countdown"] = () => DataDisplayPages.BuildCountdown(window),
             ["data-table"] = () => DataDisplayPages.BuildDataTable(window),
             ["empty"] = () => DataDisplayPages.BuildEmpty(window),
+            ["image"] = () => DataDisplayPages.BuildImage(window),
             ["qr-code"] = DataDisplayPages.BuildQrCode,
             ["statistic"] = DataDisplayPages.BuildStatistic,
             ["timeline"] = DataDisplayPages.BuildTimeline,
@@ -193,6 +195,7 @@ internal static class Program
                     [
                         new NaiveMenuOption("auto-complete", "AutoComplete"),
                         new NaiveMenuOption("cascader", "Cascader"),
+                        new NaiveMenuOption("color-picker", "ColorPicker"),
                         new NaiveMenuOption("date-picker", "DatePicker"),
                         new NaiveMenuOption("dynamic-input", "DynamicInput"),
                         new NaiveMenuOption("dynamic-tags", "DynamicTags"),
@@ -221,6 +224,7 @@ internal static class Program
                         new NaiveMenuOption("countdown", "Countdown"),
                         new NaiveMenuOption("data-table", "DataTable"),
                         new NaiveMenuOption("empty", "Empty"),
+                        new NaiveMenuOption("image", "Image"),
                         new NaiveMenuOption("qr-code", "QRCode"),
                         new NaiveMenuOption("statistic", "Statistic"),
                         new NaiveMenuOption("timeline", "Timeline"),

@@ -1,4 +1,5 @@
 using Aprillz.MewUI;
+using Aprillz.MewUI.Controls;
 using MewUI.NaiveUI.Controls;
 using Xunit;
 
@@ -268,5 +269,78 @@ public sealed class NaiveDataDisplayControlsTests
         {
             NaiveTheme.Apply(wasDark ? ThemeVariant.Dark : ThemeVariant.Light);
         }
+    }
+
+    /// <summary>
+    /// Verifies <see cref="NaiveColorPicker"/> HEX/RGB/HSL/HSV formatting, parsing, alpha clamping, and mode transitions.
+    /// </summary>
+    [Fact]
+    public void NaiveColorPicker_FormatsAndParsesAllModes()
+    {
+        Color emerald = Color.FromArgb(255, 24, 160, 88);
+        Assert.Equal("#18A058", NaiveColorPicker.FormatColor(emerald, NaiveColorMode.Hex, true));
+        Assert.Equal(
+            "rgb(24, 160, 88)",
+            NaiveColorPicker.FormatColor(emerald, NaiveColorMode.Rgb, false)
+        );
+        Assert.Equal(
+            "rgba(24, 160, 88, 1)",
+            NaiveColorPicker.FormatColor(emerald, NaiveColorMode.Rgb, true)
+        );
+
+        Assert.True(NaiveColorPicker.TryParseColor("#18A058", out Color parsedHex));
+        Assert.Equal(emerald, parsedHex);
+
+        Assert.True(NaiveColorPicker.TryParseColor("#18A05880", out Color parsedHexAlpha));
+        Assert.Equal((byte)0x80, parsedHexAlpha.A);
+
+        Assert.True(NaiveColorPicker.TryParseColor("rgba(24, 160, 88, 0.5)", out Color parsedRgba));
+        Assert.Equal(24, parsedRgba.R);
+        Assert.Equal(160, parsedRgba.G);
+        Assert.Equal(88, parsedRgba.B);
+        Assert.InRange(parsedRgba.A, (byte)127, (byte)128);
+
+        Assert.True(NaiveColorPicker.TryParseColor("hsl(148, 74%, 36%)", out Color parsedHsl));
+        Assert.InRange(parsedHsl.G, (byte)155, (byte)165);
+
+        Assert.True(NaiveColorPicker.TryParseColor("hsv(148, 85%, 63%)", out Color parsedHsv));
+        Assert.InRange(parsedHsv.G, (byte)155, (byte)165);
+
+        NaiveColorPicker picker = new NaiveColorPicker(Color.FromArgb(128, 24, 160, 88))
+            .SetShowAlpha(false)
+            .SetSize(NaiveSize.Large)
+            .SetPickerKind(ColorPickerKind.Wheel);
+
+        Assert.Equal((byte)255, picker.Value!.Value.A);
+        Assert.Equal(ColorPickerKind.Wheel, picker.PickerKind);
+        picker.Measure(new Size(220.0, 100.0));
+        Assert.Equal(40.0, picker.DesiredSize.Height);
+    }
+
+    /// <summary>
+    /// Verifies <see cref="NaiveImage"/> object-fit geometry calculations, missing-file error handling, and <see cref="NaiveImageGroup"/> registration.
+    /// </summary>
+    [Fact]
+    public void NaiveImage_FitGeometryFallbackAndGroupRegistration()
+    {
+        Rect box = new(0.0, 0.0, 200.0, 100.0);
+        Rect contain = NaiveImage.ComputeFitRect(box, 100.0, 100.0, NaiveImageFit.Contain);
+        Assert.Equal(new Rect(50.0, 0.0, 100.0, 100.0), contain);
+
+        Rect cover = NaiveImage.ComputeFitRect(box, 100.0, 100.0, NaiveImageFit.Cover);
+        Assert.Equal(new Rect(0.0, -50.0, 200.0, 200.0), cover);
+
+        Rect fill = NaiveImage.ComputeFitRect(box, 100.0, 100.0, NaiveImageFit.Fill);
+        Assert.Equal(box, fill);
+
+        bool failedFired = false;
+        NaiveImage broken = new();
+        broken.LoadFailed += _ => failedFired = true;
+        broken.Src = "__nonexistent_file_for_test__.png";
+        Assert.True(broken.HasError);
+        Assert.True(failedFired);
+
+        NaiveImageGroup group = new NaiveImageGroup().AddImage(broken);
+        Assert.Single(group.Images);
     }
 }

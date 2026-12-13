@@ -251,6 +251,9 @@ public class NaiveFormItem : UserControl
             case NaiveAutoComplete ac:
                 ac.Status = targetStatus;
                 break;
+            case NaiveColorPicker colorPicker:
+                colorPicker.Status = targetStatus;
+                break;
             case NaiveCascader cascader:
                 cascader.Status = targetStatus;
                 break;
