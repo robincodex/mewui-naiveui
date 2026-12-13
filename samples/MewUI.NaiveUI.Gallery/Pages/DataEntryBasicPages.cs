@@ -1178,6 +1178,189 @@ internal static class DataEntryBasicPages
     }
 
     /// <summary>
+    /// Builds the dedicated <see cref="NaivePopselect"/> showcase page.
+    /// </summary>
+    /// <param name="owner">
+    /// Host gallery window for toast feedback.
+    /// </param>
+    /// <returns>
+    /// Root section element.
+    /// </returns>
+    internal static Element BuildPopselect(Window owner)
+    {
+        StackPanel page = GalleryHelpers.CreatePage(
+            "Popselect (NaivePopselect)",
+            "Mirrors n-popselect with single & multiple selection, grouped options, size tiers, scrollable menus, directional pointer arrows, RenderLabel customization, and #header/#action/#empty slots."
+        );
+
+        NaiveSelectOption[] songOptions =
+        [
+            new("Drive My Car", "song1"),
+            new("Norwegian Wood", "song2"),
+            new("You Won't See Me", "song3", Disabled: true),
+            new("Nowhere Man", "song4"),
+            new("Think For Yourself", "song5"),
+            new("The Word", "song6"),
+            new("Michelle", "song7"),
+        ];
+
+        // 1. Basic Single & Multiple Popselect
+        NaiveButton singleBtn = new NaiveButton("Drive My Car").Secondary();
+        NaivePopselect singlePop = new NaivePopselect(singleBtn, songOptions)
+            .SetValue("song1")
+            .SetPlacement(NaivePopoverPlacement.BottomStart);
+        singlePop.ValueChanged += (_, opt) =>
+        {
+            singleBtn.Text = opt?.Label ?? "Select Song";
+            if (opt is not null)
+            {
+                NaiveMessage.Info(owner, $"Popselect chosen: {opt.Label}");
+            }
+        };
+
+        NaiveButton multiBtn = new NaiveButton("Multiple (2 selected)")
+            .Type(NaiveButtonType.Primary)
+            .Secondary();
+        NaivePopselect multiPop = new NaivePopselect(multiBtn, songOptions)
+            .SetMultiple(true)
+            .SetSelectedValues(["song1", "song4"])
+            .SetPlacement(NaivePopoverPlacement.Bottom);
+        multiPop.SelectedValuesChanged += vals =>
+            multiBtn.Text =
+                vals.Count == 0 ? "Multiple (None)" : $"Multiple ({vals.Count} selected)";
+
+        NaiveButton hoverBtn = new NaiveButton("Hover Trigger").Dashed();
+        NaivePopselect hoverPop = new NaivePopselect(hoverBtn, songOptions)
+            .SetTrigger(NaivePopoverTrigger.Hover)
+            .SetValue("song2");
+        hoverPop.ValueChanged += (_, opt) =>
+            hoverBtn.Text = opt is not null ? $"Hover: {opt.Label}" : "Hover Trigger";
+
+        WrapPanel basicRow = GalleryHelpers.CreateWrapRow(14.0);
+        basicRow.Add(singlePop);
+        basicRow.Add(multiPop);
+        basicRow.Add(hoverPop);
+        page.Add(new NaiveCard("Basic Single, Multiple & Hover Trigger").Body(basicRow));
+
+        // 2. Sizes, Scrollable Long List & Grouped Options
+        NaiveButton smallBtn = new NaiveButton("Small Size").Size(NaiveSize.Small);
+        NaivePopselect smallPop = new NaivePopselect(smallBtn, songOptions)
+            .SetSize(NaiveSize.Small)
+            .SetValue("song1");
+        smallPop.ValueChanged += (_, opt) => smallBtn.Text = opt?.Label ?? "Small Size";
+
+        NaiveButton largeBtn = new NaiveButton("Large Size").Size(NaiveSize.Large);
+        NaivePopselect largePop = new NaivePopselect(largeBtn, songOptions)
+            .SetSize(NaiveSize.Large)
+            .SetValue("song4");
+        largePop.ValueChanged += (_, opt) => largeBtn.Text = opt?.Label ?? "Large Size";
+
+        List<NaiveSelectOption> manyOptions = [];
+        for (int i = 1; i <= 24; i++)
+        {
+            manyOptions.Add(new NaiveSelectOption($"Release Build v2.{i}.0", $"v2.{i}"));
+        }
+
+        NaiveButton scrollBtn = new NaiveButton("Scrollable (24 items)")
+            .Type(NaiveButtonType.Info)
+            .Secondary();
+        NaivePopselect scrollPop = new NaivePopselect(scrollBtn, manyOptions)
+            .SetValue("v2.3")
+            .SetScrollable(true, maxHeight: 196.0);
+        scrollPop.ValueChanged += (_, opt) =>
+            scrollBtn.Text = opt?.Label ?? "Scrollable (24 items)";
+
+        NaiveButton groupBtn = new NaiveButton("Grouped Options").Secondary();
+        NaivePopselect groupPop = new NaivePopselect(groupBtn)
+            .SetGroups([
+                new NaiveSelectGroupOption(
+                    "Rubber Soul",
+                    [
+                        new NaiveSelectOption("Drive My Car", "rs1"),
+                        new NaiveSelectOption("In My Life", "rs2"),
+                    ]
+                ),
+                new NaiveSelectGroupOption(
+                    "Abbey Road",
+                    [
+                        new NaiveSelectOption("Come Together", "ar1"),
+                        new NaiveSelectOption("Here Comes The Sun", "ar2"),
+                    ]
+                ),
+            ])
+            .SetValue("ar2");
+        groupPop.ValueChanged += (_, opt) => groupBtn.Text = opt?.Label ?? "Grouped Options";
+
+        WrapPanel sizeScrollRow = GalleryHelpers.CreateWrapRow(14.0);
+        sizeScrollRow.Add(smallPop);
+        sizeScrollRow.Add(largePop);
+        sizeScrollRow.Add(scrollPop);
+        sizeScrollRow.Add(groupPop);
+        page.Add(new NaiveCard("Sizes, Scrollable Menu & Grouped Options").Body(sizeScrollRow));
+
+        // 3. Custom RenderLabel, Slots (#header / #action / #empty) & Arrow Toggle
+        NaiveSelectOption[] envOptions =
+        [
+            new("Production", "prod", Tag: Color.FromHex("#D03050")),
+            new("Staging", "staging", Tag: Color.FromHex("#F0A020")),
+            new("Development", "dev", Tag: Color.FromHex("#18A058")),
+        ];
+        NaiveButton customBtn = new NaiveButton("Environment: Staging")
+            .Type(NaiveButtonType.Warning)
+            .Secondary();
+        NaivePopselect customPop = null!;
+        NaiveButton quickReset = new NaiveButton("Reset to Dev").Size(NaiveSize.Tiny).Quaternary();
+        quickReset.Click += () =>
+        {
+            customPop.SetValue("dev");
+            customBtn.Text = "Environment: Development";
+            customPop.Close();
+        };
+
+        customPop = new NaivePopselect(customBtn, envOptions)
+            .SetValue("staging")
+            .SetHeader(new NaiveText("Target Cluster").Strong())
+            .SetAction(quickReset)
+            .SetRenderLabel(opt =>
+            {
+                Color dotColor = opt.Tag is Color c ? c : Color.FromHex("#2080F0");
+                StackPanel row = new()
+                {
+                    Orientation = Orientation.Horizontal,
+                    Spacing = 8.0,
+                    VerticalAlignment = VerticalAlignment.Center,
+                };
+                row.Add(new NaiveBadge().Dot(true).SetShow(true).SetColor(dotColor));
+                row.Add(new NaiveText(opt.Label));
+                return row;
+            });
+        customPop.ValueChanged += (_, opt) =>
+            customBtn.Text = opt is not null ? $"Environment: {opt.Label}" : "Environment";
+
+        NaivePopselect emptyPop = new NaivePopselect(
+            new NaiveButton("Empty State (#empty)").Dashed()
+        ).SetEmptyText("No matching options");
+
+        NaiveButton noArrowBtn = new NaiveButton("No Arrow").Quaternary();
+        NaivePopselect noArrowPop = new NaivePopselect(noArrowBtn, songOptions)
+            .SetShowArrow(false)
+            .SetValue("song5");
+        noArrowPop.ValueChanged += (_, opt) => noArrowBtn.Text = opt?.Label ?? "No Arrow";
+
+        WrapPanel slotRow = GalleryHelpers.CreateWrapRow(14.0);
+        slotRow.Add(customPop);
+        slotRow.Add(emptyPop);
+        slotRow.Add(noArrowPop);
+        page.Add(
+            new NaiveCard("RenderLabel, #header / #action / #empty Slots & Arrow Toggle").Body(
+                slotRow
+            )
+        );
+
+        return page;
+    }
+
+    /// <summary>
     /// Pairs a vertical slider with a caption label underneath.
     /// </summary>
     /// <param name="caption">

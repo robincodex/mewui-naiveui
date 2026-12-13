@@ -69,7 +69,7 @@ internal static class Program
             ["tag"] = () => GeneralPages.BuildTag(window),
             ["typography"] = GeneralPages.BuildTypography,
 
-            // Data Entry (17 components)
+            // Data Entry (18 components)
             ["auto-complete"] = DataEntryBasicPages.BuildAutoComplete,
             ["cascader"] = () => DataEntryAdvancedPages.BuildCascader(window),
             ["color-picker"] = () => DataEntryAdvancedPages.BuildColorPicker(window),
@@ -79,6 +79,7 @@ internal static class Program
             ["form"] = () => DataEntryAdvancedPages.BuildForm(window),
             ["input"] = DataEntryBasicPages.BuildInput,
             ["input-number"] = DataEntryBasicPages.BuildInputNumber,
+            ["popselect"] = () => DataEntryBasicPages.BuildPopselect(window),
             ["rate"] = DataEntryBasicPages.BuildRate,
             ["select"] = DataEntryBasicPages.BuildSelect,
             ["slider"] = () => DataEntryBasicPages.BuildSlider(window),
@@ -116,7 +117,7 @@ internal static class Program
             ["steps"] = NavigationPages.BuildSteps,
             ["tabs"] = () => NavigationPages.BuildTabs(window),
 
-            // Feedback (11 components)
+            // Feedback (12 components)
             ["alert"] = () => FeedbackPages.BuildAlert(window),
             ["drawer"] = () => FeedbackPages.BuildDrawer(window),
             ["message"] = () => FeedbackPages.BuildMessage(window),
@@ -128,6 +129,7 @@ internal static class Program
             ["result"] = () => FeedbackPages.BuildResult(window),
             ["skeleton"] = FeedbackPages.BuildSkeleton,
             ["spin"] = FeedbackPages.BuildSpin,
+            ["tooltip"] = () => FeedbackPages.BuildTooltip(window),
         };
 
         string activeKey = "overview";
@@ -212,6 +214,7 @@ internal static class Program
                         new NaiveMenuOption("form", "Form"),
                         new NaiveMenuOption("input", "Input"),
                         new NaiveMenuOption("input-number", "InputNumber"),
+                        new NaiveMenuOption("popselect", "Popselect"),
                         new NaiveMenuOption("rate", "Rate"),
                         new NaiveMenuOption("select", "Select"),
                         new NaiveMenuOption("slider", "Slider"),
@@ -279,6 +282,7 @@ internal static class Program
                         new NaiveMenuOption("result", "Result"),
                         new NaiveMenuOption("skeleton", "Skeleton"),
                         new NaiveMenuOption("spin", "Spin"),
+                        new NaiveMenuOption("tooltip", "Tooltip"),
                     ]
                 ),
             ])

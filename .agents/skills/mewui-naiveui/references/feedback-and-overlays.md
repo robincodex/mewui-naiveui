@@ -185,32 +185,38 @@ drawer = NaiveDrawer.Show(
 await drawer.ClosedTask;
 ```
 
-### `NaivePopover` & `NaivePopconfirm`
+### `NaivePopover`, `NaiveTooltip` & `NaivePopconfirm`
 
-Anchored floating bubbles wrapping a trigger button or element.
+Anchored floating bubbles with directional pointer arrows (`ShowArrow = true` by default) pointing directly at the trigger control, exact post-layout 12-way placement (`NaivePopoverPlacement`) with automatic viewport-edge flipping, Click / Hover / Focus / Manual triggers, and hover delay / `KeepAliveOnHover` support.
 
 ```csharp
-// Click popover
+// Click / Hover / Focus / Manual popover with directional arrow
 var popover = new NaivePopover(
     target: new NaiveButton("Details").Secondary(),
     text: "Click outside or press Escape to dismiss.",
     trigger: NaivePopoverTrigger.Click
-);
+)
+    .SetPlacement(NaivePopoverPlacement.TopStart) // 12 placements
+    .SetShowArrow(true);
 
-// Hover dark tooltip
-var tooltip = new NaivePopover(
+// Dedicated dark tooltip (defaults: Hover, Top, ShowArrow = true, Delay = 100ms, KeepAliveOnHover = true)
+var tooltip = new NaiveTooltip(
     target: new NaiveButton("Hover Me").Dashed(),
-    text: "Compact dark NaiveUI tooltip",
+    text: "Compact dark NaiveUI tooltip with arrow",
+    placement: NaivePopoverPlacement.Top,
     trigger: NaivePopoverTrigger.Hover
-).TooltipStyle();
+)
+    .SetHoverTiming(delayMs: 100, durationMs: 100)
+    .SetShowArrow(true);
 
-// Inline confirmation bubble with exact post-layout placement and custom slots
+// Inline confirmation bubble with directional arrow, exact placement, and custom slots
 var popconfirm = new NaivePopconfirm(
     target: new NaiveButton("Delete").Type(NaiveButtonType.Error).Secondary(),
     message: "Permanently delete this item?"
 )
     .SetStatus(NaiveStatus.Error)
     .SetPlacement(NaivePopconfirmPlacement.Top) // Top, Bottom, Left, Right (auto-flips)
+    .SetShowArrow(true)
     .SetPositiveText("Delete")
     .SetNegativeText("Cancel"); // set null to hide button
 popconfirm.BeforeConfirm = () => true;

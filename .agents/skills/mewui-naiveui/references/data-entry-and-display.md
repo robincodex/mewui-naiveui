@@ -76,6 +76,35 @@ single.ValueChanged += (value, option) => { /* handle change */ };
 tags.ValuesChanged += (values, options) => { /* handle multi-change */ };
 ```
 
+### `NaivePopselect`
+
+Lightweight anchored popup option picker mirroring `<n-popselect>` with directional pointer arrow (`ShowArrow = true`), 12-way `NaivePopoverPlacement` (defaults to `Bottom`), single & multiple selection, grouped options (`NaiveSelectGroupOption`), `NaiveSize` tiers, `Scrollable` overflow (`MaxMenuHeight`), `FormatLabel` / `RenderLabel`, `#header` / `#action` / `#empty` slots, Click / Hover / Focus / Manual triggers, and keyboard navigation (`ArrowUp`/`ArrowDown`/`Home`/`End`/`Enter`/`Escape`).
+
+```csharp
+var triggerBtn = new NaiveButton("Drive My Car").Secondary();
+var popselect = new NaivePopselect(
+    triggerBtn,
+    [
+        new NaiveSelectOption("Drive My Car", "song1"),
+        new NaiveSelectOption("Norwegian Wood", "song2", Disabled: true),
+        new NaiveSelectOption("Nowhere Man", "song3"),
+    ]
+)
+    .SetValue("song1")
+    .SetPlacement(NaivePopoverPlacement.BottomStart)
+    .SetScrollable(true, maxHeight: 200.0)
+    .SetShowArrow(true);
+
+popselect.ValueChanged += (value, option) => triggerBtn.Label = option?.Label ?? "Select";
+
+// Multiple selection with custom row renderer
+var multi = new NaivePopselect(new NaiveButton("Filters"))
+    .SetMultiple(true)
+    .SetOptions([new("Active", "active"), new("Archived", "archived")])
+    .SetSelectedValues(["active"]);
+multi.SelectedValuesChanged += values => { /* handle multi-select */ };
+```
+
 ### `NaiveTreeSelect`
 
 NaiveUI hierarchical tree selector matching `<n-tree-select>` with single and multiple tag selection (`IsMultiple`, `MaxTagCount`, `ResponsiveMaxTagCount`), tri-state `Checkable` checkboxes, parent-child `Cascade` propagation, `All` / `Parent` / `Child` check strategies (`CheckStrategy`), full ancestor path display (`ShowPath`, `Separator`), inline `Filterable` tree search with automatic branch expansion, async lazy loading (`OnLoad` with chevron VSync spinner), `OverrideNodeClickBehavior`, optional `ShowLine` guide lines, `#header` / `#action` / `#empty` slots, sizes, validation statuses, and `NaiveInputGroup` joining.

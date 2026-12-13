@@ -490,7 +490,20 @@ internal static class FeedbackPages
             placementRow.Add(pc);
         }
 
-        page.Add(new NaiveCard("Placements (Top / Bottom / Left / Right)").Body(placementRow));
+        NaivePopconfirm noArrowConfirm = new NaivePopconfirm(
+            new NaiveButton("No Arrow").Size(NaiveSize.Small).Quaternary(),
+            "ShowArrow = false renders a clean shadow card without a directional pointer."
+        )
+            .SetShowArrow(false)
+            .SetPlacement(NaivePopconfirmPlacement.Top);
+        noArrowConfirm.Confirmed += () => NaiveMessage.Success(owner, "Confirmed (No Arrow).");
+        placementRow.Add(noArrowConfirm);
+
+        page.Add(
+            new NaiveCard("Placements & Directional Arrow (Top / Bottom / Left / Right)").Body(
+                placementRow
+            )
+        );
 
         // 3. Custom Icon, No Icon, Single Button (NegativeText = null), and Custom #action Slot
         NaivePopconfirm customIconConfirm = new NaivePopconfirm(
@@ -564,26 +577,248 @@ internal static class FeedbackPages
     internal static Element BuildPopover()
     {
         StackPanel page = GalleryHelpers.CreatePage(
-            "Popover & Tooltip (NaivePopover)",
-            "Floating anchored overlay surfaces supporting click-triggered popovers and compact hover dark tooltips."
+            "Popover (NaivePopover)",
+            "Floating anchored overlay card with directional pointer arrows, 12-way placements, Click / Hover / Focus / Manual triggers, and rich custom content."
         );
 
-        NaivePopover clickPopover = new(
-            new NaiveButton("Click Popover").Type(NaiveButtonType.Info).Secondary(),
-            "This floating NaivePopover is anchored inside Window.OverlayLayer. Click outside or press Escape to dismiss.",
+        // 1. Triggers (Hover, Click, Focus, Manual)
+        NaivePopover hoverPopover = new NaivePopover(
+            new NaiveButton("Hover").Secondary(),
+            "Triggered on hover with a directional arrow and KeepAliveOnHover enabled.",
+            NaivePopoverTrigger.Hover
+        );
+
+        NaivePopover clickPopover = new NaivePopover(
+            new NaiveButton("Click").Type(NaiveButtonType.Info).Secondary(),
+            "Click outside or press Escape to dismiss this floating NaivePopover.",
             NaivePopoverTrigger.Click
         );
 
-        NaivePopover hoverTooltip = new NaivePopover(
-            new NaiveButton("Hover Tooltip").Dashed(),
-            "Compact dark NaiveUI tooltip surface!",
-            NaivePopoverTrigger.Hover
-        ).TooltipStyle();
+        NaivePopover focusPopover = new NaivePopover(
+            new NaiveInput("Focus me to open popover...") { Width = 210.0 },
+            "Opened automatically while the input holds keyboard focus.",
+            NaivePopoverTrigger.Focus
+        );
 
-        WrapPanel row = GalleryHelpers.CreateWrapRow(14.0);
-        row.Add(clickPopover);
-        row.Add(hoverTooltip);
-        page.Add(new NaiveCard("Click Popover & Hover Tooltip").Body(row));
+        NaivePopover manualPopover = new NaivePopover(
+            new NaiveButton("Manual Target").Dashed(),
+            "Controlled programmatically via Open() / Close() / Toggle().",
+            NaivePopoverTrigger.Manual
+        );
+        NaiveButton manualToggleBtn = new NaiveButton("Toggle Manual").Size(NaiveSize.Small);
+        manualToggleBtn.Click += () => manualPopover.Toggle();
+
+        WrapPanel triggerRow = GalleryHelpers.CreateWrapRow(12.0);
+        triggerRow.Add(hoverPopover);
+        triggerRow.Add(clickPopover);
+        triggerRow.Add(focusPopover);
+        triggerRow.Add(manualPopover);
+        triggerRow.Add(manualToggleBtn);
+        page.Add(new NaiveCard("Triggers (Hover / Click / Focus / Manual)").Body(triggerRow));
+
+        // 2. Placements & Arrow Toggle
+        WrapPanel placementRow = GalleryHelpers.CreateWrapRow(10.0);
+        NaivePopoverPlacement[] samplePlacements =
+        [
+            NaivePopoverPlacement.TopStart,
+            NaivePopoverPlacement.Top,
+            NaivePopoverPlacement.TopEnd,
+            NaivePopoverPlacement.Left,
+            NaivePopoverPlacement.Right,
+            NaivePopoverPlacement.BottomStart,
+            NaivePopoverPlacement.Bottom,
+            NaivePopoverPlacement.BottomEnd,
+        ];
+        foreach (NaivePopoverPlacement placement in samplePlacements)
+        {
+            NaivePopoverPlacement p = placement;
+            placementRow.Add(
+                new NaivePopover(
+                    new NaiveButton(p.ToString()).Size(NaiveSize.Small),
+                    $"Popover anchored at {p} with a directional pointer arrow.",
+                    NaivePopoverTrigger.Click
+                ).SetPlacement(p)
+            );
+        }
+
+        placementRow.Add(
+            new NaivePopover(
+                new NaiveButton("No Arrow").Size(NaiveSize.Small).Quaternary(),
+                "ShowArrow = false omits the directional pointer triangle.",
+                NaivePopoverTrigger.Click
+            ).SetShowArrow(false)
+        );
+        page.Add(new NaiveCard("12-Way Placements & Arrow Toggle").Body(placementRow));
+
+        // 3. Rich Custom Content
+        StackPanel richCard = new() { Orientation = Orientation.Vertical, Spacing = 8.0 };
+        StackPanel richHeader = new()
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 8.0,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        richHeader.Add(new NaiveAvatar("UI").SetDiameter(28.0).Colors(Color.FromHex("#18A058")));
+        richHeader.Add(new NaiveText("MewUI.NaiveUI").Strong());
+        richHeader.Add(new NaiveTag("v0.22", NaiveStatus.Success).SetSize(NaiveSize.Tiny).Round());
+        richCard.Add(richHeader);
+        richCard.Add(
+            new TextBlock
+            {
+                Text =
+                    "Reusable PopoverContent elements detach cleanly on close and can be reopened repeatedly.",
+                FontSize = 13.0,
+                MaxWidth = 260.0,
+                TextWrapping = TextWrapping.Wrap,
+            }
+        );
+
+        NaivePopover richPopover = new NaivePopover(
+            new NaiveButton("Rich Custom Content").Type(NaiveButtonType.Primary).Secondary(),
+            string.Empty,
+            NaivePopoverTrigger.Click
+        )
+        {
+            PopoverContent = richCard,
+            Placement = NaivePopoverPlacement.BottomStart,
+        };
+
+        WrapPanel richRow = GalleryHelpers.CreateWrapRow(12.0);
+        richRow.Add(richPopover);
+        page.Add(new NaiveCard("Custom Popover Content").Body(richRow));
+
+        return page;
+    }
+
+    /// <summary>
+    /// Builds the dedicated <see cref="NaiveTooltip"/> showcase page.
+    /// </summary>
+    /// <param name="owner">
+    /// Host gallery window for interactive feedback.
+    /// </param>
+    /// <returns>
+    /// Root section element.
+    /// </returns>
+    internal static Element BuildTooltip(Window owner)
+    {
+        StackPanel page = GalleryHelpers.CreatePage(
+            "Tooltip (NaiveTooltip)",
+            "Mirrors n-tooltip with compact dark inverted surfaces, directional pointer arrows, 12-way placements, hover delay/keep-alive, Focus/Click/Manual triggers, and rich custom content."
+        );
+
+        // 1. Basic & Triggers
+        NaiveTooltip hoverTip = new(
+            new NaiveButton("Hover Me").Type(NaiveButtonType.Primary).Secondary(),
+            "If it's already like this, you might as well enjoy the moment."
+        );
+
+        NaiveTooltip clickTip = new NaiveTooltip(
+            new NaiveButton("Click Trigger").Type(NaiveButtonType.Info).Secondary(),
+            "Click outside or press Escape to close this tooltip.",
+            NaivePopoverPlacement.Top,
+            NaivePopoverTrigger.Click
+        );
+
+        NaiveTooltip focusTip = new NaiveTooltip(
+            new NaiveInput("Focus me for hint...") { Width = 200.0 },
+            "Enter at least 8 characters including a symbol.",
+            NaivePopoverPlacement.TopStart,
+            NaivePopoverTrigger.Focus
+        );
+
+        NaiveTooltip manualTip = new NaiveTooltip(
+            new NaiveButton("Manual Anchor").Dashed(),
+            "Toggled manually via Open() / Close() / Toggle().",
+            NaivePopoverPlacement.Top,
+            NaivePopoverTrigger.Manual
+        );
+        NaiveButton toggleManualBtn = new NaiveButton("Toggle Tooltip").Size(NaiveSize.Small);
+        toggleManualBtn.Click += () => manualTip.Toggle();
+
+        WrapPanel basicRow = GalleryHelpers.CreateWrapRow(12.0);
+        basicRow.Add(hoverTip);
+        basicRow.Add(clickTip);
+        basicRow.Add(focusTip);
+        basicRow.Add(manualTip);
+        basicRow.Add(toggleManualBtn);
+        page.Add(new NaiveCard("Triggers (Hover / Click / Focus / Manual)").Body(basicRow));
+
+        // 2. All 12 Placements with Directional Arrows
+        WrapPanel placementRow = GalleryHelpers.CreateWrapRow(10.0);
+        foreach (NaivePopoverPlacement placement in Enum.GetValues<NaivePopoverPlacement>())
+        {
+            NaivePopoverPlacement dir = placement;
+            placementRow.Add(
+                new NaiveTooltip(
+                    new NaiveButton(dir.ToString()).Size(NaiveSize.Small),
+                    $"Tooltip placement: {dir}",
+                    dir,
+                    NaivePopoverTrigger.Hover
+                )
+            );
+        }
+
+        page.Add(new NaiveCard("12-Way Placements with Directional Arrow").Body(placementRow));
+
+        // 3. Arrow Toggle, Delay, Disabled & Rich Custom Content
+        NaiveTooltip noArrowTip = new NaiveTooltip(
+            new NaiveButton("No Arrow").Quaternary(),
+            "ShowArrow = false renders a clean dark bubble without a pointer.",
+            NaivePopoverPlacement.Top
+        ).SetShowArrow(false);
+
+        NaiveTooltip slowTip = new NaiveTooltip(
+            new NaiveButton("Delayed (400ms)").Secondary(),
+            "Appears after 400ms hover delay and stays 250ms on leave.",
+            NaivePopoverPlacement.Top
+        ).SetHoverTiming(delayMs: 400, durationMs: 250);
+
+        NaiveTooltip disabledTip = new NaiveTooltip(
+            new NaiveButton("Disabled Tooltip").Dashed(),
+            "You will not see this while Disabled = true."
+        ).SetDisabled(true);
+
+        StackPanel richTooltipBody = new()
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 8.0,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        richTooltipBody.Add(
+            new NaiveIcon(NaiveIconKind.Info, 15.0)
+            {
+                VerticalAlignment = VerticalAlignment.Center,
+            }.SetColor(Color.FromHex("#63E2B7"))
+        );
+        richTooltipBody.Add(
+            new TextBlock
+            {
+                Text = "Custom rich TooltipContent with icon & action",
+                FontSize = 13.0,
+                Foreground = Color.FromHex("#FFFFFF"),
+                VerticalAlignment = VerticalAlignment.Center,
+            }
+        );
+        NaiveButton copyBtn = new NaiveButton("Ping")
+            .Size(NaiveSize.Tiny)
+            .Type(NaiveButtonType.Primary);
+        copyBtn.Click += () => NaiveMessage.Success(owner, "Clicked inside rich NaiveTooltip!");
+        richTooltipBody.Add(copyBtn);
+
+        NaiveTooltip richTip = new NaiveTooltip(
+            new NaiveButton("Rich Content (Hover)").Type(NaiveButtonType.Success).Secondary(),
+            string.Empty,
+            NaivePopoverPlacement.Bottom
+        ).SetContent(richTooltipBody);
+
+        WrapPanel extraRow = GalleryHelpers.CreateWrapRow(12.0);
+        extraRow.Add(noArrowTip);
+        extraRow.Add(slowTip);
+        extraRow.Add(disabledTip);
+        extraRow.Add(richTip);
+        page.Add(
+            new NaiveCard("Arrow Toggle, Hover Delay, Disabled & Rich Content").Body(extraRow)
+        );
 
         return page;
     }
