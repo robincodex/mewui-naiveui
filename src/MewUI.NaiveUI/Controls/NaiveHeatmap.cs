@@ -1046,12 +1046,12 @@ public class NaiveHeatmap : Control
             DateOnly minD = _dataMap.Keys.Min();
             DateOnly maxD = _dataMap.Keys.Max();
             end = _endDate ?? maxD;
-            start = _startDate ?? (minD < end.AddDays(-90) ? minD : end.AddDays(-364));
+            start = _startDate ?? (minD < SafeAddDays(end, -90) ? minD : SafeAddDays(end, -364));
         }
         else
         {
             end = _endDate ?? DateOnly.FromDateTime(DateTime.Today);
-            start = _startDate ?? end.AddDays(-364);
+            start = _startDate ?? SafeAddDays(end, -364);
         }
 
         if (start > end)
@@ -1064,9 +1064,12 @@ public class NaiveHeatmap : Control
         int lastMonth = -1;
         int maxCol = 0;
 
+        int startDay = start.DayNumber;
+        int endDay = end.DayNumber;
         int dayIndex = 0;
-        for (DateOnly d = start; d <= end; d = d.AddDays(1), dayIndex++)
+        for (int dayNum = startDay; dayNum <= endDay; dayNum++, dayIndex++)
         {
+            DateOnly d = DateOnly.FromDayNumber(dayNum);
             int slot = startOffset + dayIndex;
             int col = slot / 7;
             int row = slot % 7;
@@ -1091,6 +1094,26 @@ public class NaiveHeatmap : Control
         _observedMaxValue = maxPositive > 0.0 ? maxPositive : 1.0;
         InvalidateMeasure();
         InvalidateVisual();
+    }
+
+    /// <summary>
+    /// Adds <paramref name="days"/> to <paramref name="date"/> while clamping within <see cref="DateOnly.MinValue"/>..<see cref="DateOnly.MaxValue"/>.
+    /// </summary>
+    /// <param name="date">
+    /// Starting date.
+    /// </param>
+    /// <param name="days">
+    /// Signed day offset.
+    /// </param>
+    /// <returns>
+    /// Clamped <see cref="DateOnly"/> result.
+    /// </returns>
+    private static DateOnly SafeAddDays(DateOnly date, int days)
+    {
+        long target = (long)date.DayNumber + days;
+        int clamped = (int)
+            Math.Clamp(target, DateOnly.MinValue.DayNumber, DateOnly.MaxValue.DayNumber);
+        return DateOnly.FromDayNumber(clamped);
     }
 
     /// <summary>

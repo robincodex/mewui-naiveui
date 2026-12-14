@@ -194,4 +194,73 @@ public sealed class NaivePickersTests
         Assert.True(form.Validate());
         Assert.Equal(NaiveStatus.Default, validated.Status);
     }
+
+    /// <summary>
+    /// Verifies that <see cref="NaiveHeatmap"/> handles <see cref="DateOnly.MinValue"/> and <see cref="DateOnly.MaxValue"/>
+    /// single-day ranges and near-minimum automatic start computation without throwing <see cref="ArgumentOutOfRangeException"/>.
+    /// </summary>
+    [Fact]
+    public void NaiveHeatmap_ExtremeDateOnlyBounds_DoNotOverflow()
+    {
+        NaiveHeatmap maxHm = new NaiveHeatmap().SetDateRange(DateOnly.MaxValue, DateOnly.MaxValue);
+        Assert.Equal(1, maxHm.CellCount);
+
+        NaiveHeatmap minHm = new NaiveHeatmap().SetDateRange(DateOnly.MinValue, DateOnly.MinValue);
+        Assert.Equal(1, minHm.CellCount);
+
+        NaiveHeatmap nearMin = new NaiveHeatmap().SetData([
+            new NaiveHeatmapDataPoint(new DateOnly(1, 2, 1), 3.0),
+        ]);
+        Assert.True(nearMin.CellCount >= 32);
+    }
+
+    /// <summary>
+    /// Verifies that <see cref="NaiveDatePicker"/> calendar grid cell computation and month/range clamping stay safe
+    /// at <c>0001-01</c> and <c>9999-12</c> without overflowing <see cref="DateOnly"/>.
+    /// </summary>
+    [Fact]
+    public void NaiveDatePicker_ExtremeCalendarBounds_ClampSafelyWithoutOverflow()
+    {
+        // 0001-01-01 is a Monday: Sunday-first cell 0 falls before MinValue (null), cell 1 is 0001-01-01.
+        Assert.Null(
+            NaiveDatePickerPanel.TryComputeCalendarCellDate(1, 1, isWeekMode: false, cellIndex: 0)
+        );
+        Assert.Equal(
+            DateOnly.MinValue,
+            NaiveDatePickerPanel.TryComputeCalendarCellDate(1, 1, isWeekMode: false, cellIndex: 1)
+        );
+
+        // 9999-12-31 is a Friday: trailing slots after Dec 31 must return null instead of throwing.
+        DateOnly? lastValid = null;
+        int nullCount = 0;
+        for (int i = 0; i < 42; i++)
+        {
+            DateOnly? d = NaiveDatePickerPanel.TryComputeCalendarCellDate(
+                9999,
+                12,
+                isWeekMode: false,
+                cellIndex: i
+            );
+            if (d.HasValue)
+            {
+                lastValid = d.Value;
+            }
+            else
+            {
+                nullCount++;
+            }
+        }
+
+        Assert.Equal(DateOnly.MaxValue, lastValid);
+        Assert.True(nullCount > 0);
+
+        // Dual-month range view clamps 9999-12 left pane back to 9999-11 so right pane is 9999-12.
+        Assert.Equal((9999, 11), NaiveDatePickerPanel.ClampViewYearMonth(9999, 12, true));
+        Assert.Equal((9999, 12), NaiveDatePickerPanel.ClampViewYearMonth(9999, 12, false));
+
+        // Stepping past Min/Max clamps cleanly.
+        Assert.Equal((1, 1), NaiveDatePickerPanel.StepYearMonthClamped(1, 1, -12, false));
+        Assert.Equal((9999, 11), NaiveDatePickerPanel.StepYearMonthClamped(9999, 11, 12, true));
+        Assert.Equal((9999, 12), NaiveDatePickerPanel.StepYearMonthClamped(9999, 12, 1, false));
+    }
 }

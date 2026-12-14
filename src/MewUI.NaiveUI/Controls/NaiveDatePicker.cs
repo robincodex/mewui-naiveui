@@ -2414,8 +2414,7 @@ internal sealed class NaiveDatePickerPanel : Control
         DateTime anchor = _owner.IsRangeMode
             ? (_pendingStart ?? DateTime.Today)
             : (_pendingSingle ?? DateTime.Today);
-        _viewYear = anchor.Year;
-        _viewMonth = anchor.Month;
+        (_viewYear, _viewMonth) = ClampViewYearMonth(anchor.Year, anchor.Month, _owner.IsRangeMode);
         PendingStateChanged?.Invoke();
         InvalidateVisual();
     }
@@ -2459,6 +2458,7 @@ internal sealed class NaiveDatePickerPanel : Control
         // Phase 1: Render calendar body (single/dual days, months, years, or quarters).
         if (isDual)
         {
+            (_viewYear, _viewMonth) = ClampViewYearMonth(_viewYear, _viewMonth, isDualRange: true);
             DateOnly rightMonth = new DateOnly(_viewYear, _viewMonth, 1).AddMonths(1);
             RenderDayPane(
                 context,
@@ -2675,6 +2675,11 @@ internal sealed class NaiveDatePickerPanel : Control
         double padX = paneOffsetX + (PaneWidth - gridWidth) * 0.5;
 
         // Navigation buttons (Prev Year, Prev Month, Next Month, Next Year).
+        bool isDualRange = _owner.IsRangeMode && _activeView == PanelView.Days;
+        (int clampedY, int clampedM) = ClampViewYearMonth(_viewYear, _viewMonth, isDualRange);
+        int currentMonthIndex = (clampedY - 1) * 12 + (clampedM - 1);
+        int maxMonthIndex = isDualRange ? (9999 - 1) * 12 + 10 : (9999 - 1) * 12 + 11;
+
         if (showLeftNav)
         {
             AddNavButton(
@@ -2685,7 +2690,8 @@ internal sealed class NaiveDatePickerPanel : Control
                 palette,
                 new Rect(padX, 4.0, 24.0, 28.0),
                 "«",
-                () => StepCalendarMonths(-12)
+                () => StepCalendarMonths(-12),
+                enabled: currentMonthIndex > 0
             );
             AddNavButton(
                 context,
@@ -2695,7 +2701,8 @@ internal sealed class NaiveDatePickerPanel : Control
                 palette,
                 new Rect(padX + 24.0, 4.0, 24.0, 28.0),
                 "‹",
-                () => StepCalendarMonths(-1)
+                () => StepCalendarMonths(-1),
+                enabled: currentMonthIndex > 0
             );
         }
 
@@ -2709,7 +2716,8 @@ internal sealed class NaiveDatePickerPanel : Control
                 palette,
                 new Rect(padX + gridWidth - 48.0, 4.0, 24.0, 28.0),
                 "›",
-                () => StepCalendarMonths(1)
+                () => StepCalendarMonths(1),
+                enabled: currentMonthIndex < maxMonthIndex
             );
             AddNavButton(
                 context,
@@ -2719,7 +2727,8 @@ internal sealed class NaiveDatePickerPanel : Control
                 palette,
                 new Rect(padX + gridWidth - 24.0, 4.0, 24.0, 28.0),
                 "»",
-                () => StepCalendarMonths(12)
+                () => StepCalendarMonths(12),
+                enabled: currentMonthIndex < maxMonthIndex
             );
         }
 
@@ -2786,11 +2795,6 @@ internal sealed class NaiveDatePickerPanel : Control
         // Compute effective range preview bounds for DateRange / DateTimeRange.
         (DateOnly? rangeStart, DateOnly? rangeEnd) = ResolveVisualRange();
 
-        DateOnly firstOfMonth = new(year, month, 1);
-        int leadingDays = isWeekMode
-            ? ((int)firstOfMonth.DayOfWeek + 6) % 7
-            : (int)firstOfMonth.DayOfWeek;
-        DateOnly gridStart = firstOfMonth.AddDays(-leadingDays);
         DateOnly today = DateOnly.FromDateTime(DateTime.Today);
         double gridTop = HeaderHeight + WeekdayHeight;
         DateOnly? selectedSingleDate = _pendingSingle.HasValue
@@ -2799,7 +2803,13 @@ internal sealed class NaiveDatePickerPanel : Control
 
         for (int idx = 0; idx < 42; idx++)
         {
-            DateOnly day = gridStart.AddDays(idx);
+            DateOnly? maybeDay = TryComputeCalendarCellDate(year, month, isWeekMode, idx);
+            if (!maybeDay.HasValue)
+            {
+                continue;
+            }
+
+            DateOnly day = maybeDay.Value;
             int row = idx / 7;
             int col = idx % 7;
             bool inMonth = day.Month == month && day.Year == year;
@@ -2974,6 +2984,7 @@ internal sealed class NaiveDatePickerPanel : Control
         NaivePalette palette
     )
     {
+        _viewYear = Math.Clamp(_viewYear, 1, 9999);
         double gridW = CellSize * 7.0;
         double padX = (PaneWidth - gridW) * 0.5;
         AddNavButton(
@@ -2986,9 +2997,13 @@ internal sealed class NaiveDatePickerPanel : Control
             "«",
             () =>
             {
-                _viewYear--;
-                InvalidateVisual();
-            }
+                if (_viewYear > 1)
+                {
+                    _viewYear--;
+                    InvalidateVisual();
+                }
+            },
+            enabled: _viewYear > 1
         );
         AddNavButton(
             context,
@@ -3000,9 +3015,13 @@ internal sealed class NaiveDatePickerPanel : Control
             "»",
             () =>
             {
-                _viewYear++;
-                InvalidateVisual();
-            }
+                if (_viewYear < 9999)
+                {
+                    _viewYear++;
+                    InvalidateVisual();
+                }
+            },
+            enabled: _viewYear < 9999
         );
 
         Rect titleLocal = new(padX + 36.0, 4.0, gridW - 72.0, 28.0);
@@ -3099,9 +3118,11 @@ internal sealed class NaiveDatePickerPanel : Control
         NaivePalette palette
     )
     {
+        _viewYear = Math.Clamp(_viewYear, 1, 9999);
         double gridW = CellSize * 7.0;
         double padX = (PaneWidth - gridW) * 0.5;
-        int decadeStart = (_viewYear / 10) * 10;
+        int decadeStart = Math.Clamp((_viewYear / 10) * 10, 1, 9990);
+        int decadeEnd = Math.Min(9999, decadeStart + 11);
 
         AddNavButton(
             context,
@@ -3113,9 +3134,10 @@ internal sealed class NaiveDatePickerPanel : Control
             "«",
             () =>
             {
-                _viewYear -= 10;
+                _viewYear = Math.Max(1, _viewYear - 10);
                 InvalidateVisual();
-            }
+            },
+            enabled: decadeStart > 1
         );
         AddNavButton(
             context,
@@ -3127,9 +3149,10 @@ internal sealed class NaiveDatePickerPanel : Control
             "»",
             () =>
             {
-                _viewYear += 10;
+                _viewYear = Math.Min(9999, _viewYear + 10);
                 InvalidateVisual();
-            }
+            },
+            enabled: decadeEnd < 9999
         );
 
         NaiveTextDrawing.Draw(
@@ -3137,7 +3160,7 @@ internal sealed class NaiveDatePickerPanel : Control
             factory,
             dpi,
             in baseStyle,
-            $"{decadeStart} - {decadeStart + 11}",
+            $"{decadeStart} - {decadeEnd}",
             new Rect(Bounds.X + padX + 36.0, Bounds.Y + 4.0, gridW - 72.0, 28.0),
             palette.Text1,
             fontSize: 14.0,
@@ -3153,6 +3176,11 @@ internal sealed class NaiveDatePickerPanel : Control
         for (int i = 0; i < 12; i++)
         {
             int yr = decadeStart + i;
+            if (yr < 1 || yr > 9999)
+            {
+                continue;
+            }
+
             int row = i / 3;
             int col = i % 3;
             bool selected = _pendingSingle.HasValue && _pendingSingle.Value.Year == yr;
@@ -3212,6 +3240,7 @@ internal sealed class NaiveDatePickerPanel : Control
         NaivePalette palette
     )
     {
+        _viewYear = Math.Clamp(_viewYear, 1, 9999);
         double gridW = CellSize * 7.0;
         double padX = (PaneWidth - gridW) * 0.5;
 
@@ -3225,9 +3254,13 @@ internal sealed class NaiveDatePickerPanel : Control
             "«",
             () =>
             {
-                _viewYear--;
-                InvalidateVisual();
-            }
+                if (_viewYear > 1)
+                {
+                    _viewYear--;
+                    InvalidateVisual();
+                }
+            },
+            enabled: _viewYear > 1
         );
         AddNavButton(
             context,
@@ -3239,9 +3272,13 @@ internal sealed class NaiveDatePickerPanel : Control
             "»",
             () =>
             {
-                _viewYear++;
-                InvalidateVisual();
-            }
+                if (_viewYear < 9999)
+                {
+                    _viewYear++;
+                    InvalidateVisual();
+                }
+            },
+            enabled: _viewYear < 9999
         );
 
         NaiveTextDrawing.Draw(
@@ -3566,6 +3603,9 @@ internal sealed class NaiveDatePickerPanel : Control
     /// <param name="onClick">
     /// Click callback.
     /// </param>
+    /// <param name="enabled">
+    /// Whether navigation in this direction stays within valid <see cref="DateOnly"/> bounds.
+    /// </param>
     private void AddNavButton(
         IGraphicsContext context,
         IGraphicsFactory factory,
@@ -3574,10 +3614,15 @@ internal sealed class NaiveDatePickerPanel : Control
         NaivePalette palette,
         Rect local,
         string glyph,
-        Action onClick
+        Action onClick,
+        bool enabled = true
     )
     {
-        _clickTargets.Add((local, onClick));
+        if (enabled)
+        {
+            _clickTargets.Add((local, onClick));
+        }
+
         NaiveTextDrawing.Draw(
             context,
             factory,
@@ -3585,7 +3630,7 @@ internal sealed class NaiveDatePickerPanel : Control
             in baseStyle,
             glyph,
             new Rect(Bounds.X + local.X, Bounds.Y + local.Y, local.Width, local.Height),
-            palette.Text2,
+            enabled ? palette.Text2 : palette.TextDisabled,
             fontSize: 15.0,
             horizontalAlignment: TextAlignment.Center,
             verticalAlignment: TextAlignment.Center,
@@ -3678,10 +3723,116 @@ internal sealed class NaiveDatePickerPanel : Control
     /// </param>
     private void StepCalendarMonths(int deltaMonths)
     {
-        DateOnly next = new DateOnly(_viewYear, _viewMonth, 1).AddMonths(deltaMonths);
-        _viewYear = next.Year;
-        _viewMonth = next.Month;
+        bool isDualRange = _owner.IsRangeMode && _activeView == PanelView.Days;
+        (_viewYear, _viewMonth) = StepYearMonthClamped(
+            _viewYear,
+            _viewMonth,
+            deltaMonths,
+            isDualRange
+        );
         InvalidateVisual();
+    }
+
+    /// <summary>
+    /// Computes the calendar date for cell <paramref name="cellIndex"/> (<c>0..41</c>) of the requested month using
+    /// <see cref="DateOnly.DayNumber"/> arithmetic, returning <c>null</c> for slots outside <see cref="DateOnly.MinValue"/>..<see cref="DateOnly.MaxValue"/>.
+    /// </summary>
+    /// <param name="year">
+    /// Displayed calendar year (<c>1..9999</c>).
+    /// </param>
+    /// <param name="month">
+    /// Displayed calendar month (<c>1..12</c>).
+    /// </param>
+    /// <param name="isWeekMode">
+    /// Whether the grid starts weeks on Monday (ISO-8601 week mode) rather than Sunday.
+    /// </param>
+    /// <param name="cellIndex">
+    /// Zero-based slot index within the 6×7 calendar grid (<c>0..41</c>).
+    /// </param>
+    /// <returns>
+    /// Resolved <see cref="DateOnly"/>, or <c>null</c> when the slot falls outside representable calendar range.
+    /// </returns>
+    internal static DateOnly? TryComputeCalendarCellDate(
+        int year,
+        int month,
+        bool isWeekMode,
+        int cellIndex
+    )
+    {
+        DateOnly firstOfMonth = new(Math.Clamp(year, 1, 9999), Math.Clamp(month, 1, 12), 1);
+        int leadingDays = isWeekMode
+            ? ((int)firstOfMonth.DayOfWeek + 6) % 7
+            : (int)firstOfMonth.DayOfWeek;
+        long targetDayNumber = (long)firstOfMonth.DayNumber - leadingDays + cellIndex;
+        if (
+            targetDayNumber < DateOnly.MinValue.DayNumber
+            || targetDayNumber > DateOnly.MaxValue.DayNumber
+        )
+        {
+            return null;
+        }
+
+        return DateOnly.FromDayNumber((int)targetDayNumber);
+    }
+
+    /// <summary>
+    /// Clamps a displayed <c>(Year, Month)</c> anchor within representable <see cref="DateOnly"/> bounds, reserving
+    /// room for the trailing month when <paramref name="isDualRange"/> is <c>true</c>.
+    /// </summary>
+    /// <param name="year">
+    /// Candidate calendar year.
+    /// </param>
+    /// <param name="month">
+    /// Candidate calendar month.
+    /// </param>
+    /// <param name="isDualRange">
+    /// Whether a second adjacent month pane is rendered to the right.
+    /// </param>
+    /// <returns>
+    /// Valid clamped <c>(Year, Month)</c> pair.
+    /// </returns>
+    internal static (int Year, int Month) ClampViewYearMonth(int year, int month, bool isDualRange)
+    {
+        int y = Math.Clamp(year, 1, 9999);
+        int m = Math.Clamp(month, 1, 12);
+        if (isDualRange && y == 9999 && m == 12)
+        {
+            return (9999, 11);
+        }
+
+        return (y, m);
+    }
+
+    /// <summary>
+    /// Advances a <c>(Year, Month)</c> anchor by <paramref name="deltaMonths"/> while clamping within representable bounds.
+    /// </summary>
+    /// <param name="year">
+    /// Starting calendar year.
+    /// </param>
+    /// <param name="month">
+    /// Starting calendar month.
+    /// </param>
+    /// <param name="deltaMonths">
+    /// Signed month delta.
+    /// </param>
+    /// <param name="isDualRange">
+    /// Whether a second adjacent month pane is rendered to the right.
+    /// </param>
+    /// <returns>
+    /// Clamped <c>(Year, Month)</c> pair.
+    /// </returns>
+    internal static (int Year, int Month) StepYearMonthClamped(
+        int year,
+        int month,
+        int deltaMonths,
+        bool isDualRange
+    )
+    {
+        (int clampedY, int clampedM) = ClampViewYearMonth(year, month, isDualRange);
+        int maxMonthIndex = isDualRange ? (9999 - 1) * 12 + 10 : (9999 - 1) * 12 + 11;
+        long nextIndex = (long)(clampedY - 1) * 12 + (clampedM - 1) + deltaMonths;
+        int clampedIndex = (int)Math.Clamp(nextIndex, 0L, maxMonthIndex);
+        return (clampedIndex / 12 + 1, clampedIndex % 12 + 1);
     }
 
     /// <summary>
