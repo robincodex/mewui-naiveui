@@ -509,28 +509,34 @@ carousel.CurrentIndexChanged += (current, last) => { /* handle change */ };
 
 ### `NaiveDataTable<TItem>`
 
-Zero-reflection, NativeAOT-safe strongly-typed table with 3-state column sorting (Asc → Desc → Unsorted), zebra striping, vertical border toggles, and row selection.
+Zero-reflection, NativeAOT-safe data table mirroring `<n-data-table>` with checkbox/radio selection (`SelectionMode`, tri-state Select All, `RowCheckDisabled`), single & multi-column priority sorting (`SetSorter`, `SetCustomSorter`), anchored column filter popovers (`SetFilters`), custom `RenderCell` elements, expandable detail rows (`SetExpandable`), hierarchical tree data (`SetTreeData`), 2-level grouped headers, drag-resizable columns (`SetResizable`), sticky headers & fixed Left/Right columns (`SetScroll(maxHeight, scrollX)` + `SetFixed`), summary rows (`SetSummary`, `SummaryPlacement`), `Loading` spin overlay, `SingleLine`/`SingleColumn`/`BottomBordered`/`IsStriped`, integrated `NaivePagination` (`SetPagination` + `ShowSizePicker`), and custom `#empty` slot.
 
 ```csharp
-record UserRow(int Id, string Name, int Score);
+record UserRow(string Id, string Name, string Dept, int Score);
 
 var table = new NaiveDataTable<UserRow>()
     .Striped()
-    .SetSize(NaiveSize.Medium) // Small=36px, Medium=44px, Large=46px headers
-    .AddColumn(new NaiveTableColumn<UserRow>("id", "ID", r => r.Id.ToString(), width: 64, sortKeySelector: r => r.Id))
-    .AddColumn(new NaiveTableColumn<UserRow>("name", "Name", r => r.Name, sortKeySelector: r => r.Name))
-    .AddColumn(new NaiveTableColumn<UserRow>(
-        "score", "Score", r => $"{r.Score} pts", width: 110,
-        sortKeySelector: r => r.Score, alignment: TextAlignment.Right
-    ))
+    .SetSelectionMode(NaiveDataTableSelectionMode.Multiple, r => r.Id)
+    .SetExpandable(r => new NaiveText($"Details for {r.Name}"))
+    .SetPagination(pageSize: 10, showSizePicker: true)
+    .AddColumn(new NaiveTableColumn<UserRow>("name", "Name", r => r.Name, width: 160)
+        .SetFixed(NaiveDataTableFixedSide.Left)
+        .SetResizable(true)
+        .SetSummary(_ => "Total"))
+    .AddColumn(new NaiveTableColumn<UserRow>("dept", "Dept", (r, _) => new NaiveTag(r.Dept, NaiveStatus.Info), width: 110)
+        .SetFilters([new("Eng", "Eng"), new("Design", "Design")], (v, r) => r.Dept == v))
+    .AddColumn(new NaiveTableColumn<UserRow>("score", "Score", r => $"{r.Score} pts", width: 110, alignment: TextAlignment.Right)
+        .SetSorter(r => r.Score, priority: 1)
+        .SetSummary(rows => rows.Sum(x => x.Score).ToString()))
     .SetItems([
-        new UserRow(1, "Alice", 96),
-        new UserRow(2, "Bob", 88),
+        new UserRow("1", "Alice", "Eng", 96),
+        new UserRow("2", "Bob", "Design", 88),
     ]);
 
-table.ShowVerticalBorders = false;
-table.RowSelected += (row, index) => { /* handle row click */ };
-table.SortChanged += (colKey, ascending) => { /* react */ };
+table.CheckedRowKeysChanged += keys => { /* handle selection */ };
+table.SortStatesChanged += orders => { /* handle multi-sort */ };
+table.FilterChanged += (colKey, values) => { /* handle filter */ };
+table.PageChanged += page => { /* handle paging */ };
 ```
 
 ### `NaiveTree`

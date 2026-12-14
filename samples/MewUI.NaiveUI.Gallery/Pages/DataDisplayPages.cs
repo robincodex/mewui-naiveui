@@ -28,7 +28,15 @@ internal static class DataDisplayPages
     /// <param name="Rating">
     /// Numeric popularity score for sorting.
     /// </param>
-    private sealed record SongRow(int No, string Title, string Album, string Length, int Rating);
+    private sealed record SongRow(
+        int No,
+        string Title,
+        string Album,
+        string Length,
+        int Rating,
+        string Genre = "Rock",
+        IReadOnlyList<SongRow>? Children = null
+    );
 
     /// <summary>
     /// Builds the dedicated <see cref="NaiveBadge"/> showcase page.
@@ -642,19 +650,54 @@ internal static class DataDisplayPages
     {
         StackPanel page = GalleryHelpers.CreatePage(
             "DataTable (NaiveDataTable<TItem>)",
-            "NativeAOT-safe strongly typed data table supporting column sorting, zebra striping, vertical borders, and row selection."
+            "Mirrors n-data-table with checkbox/radio selection, multi-column priority sorting, filter popovers, custom RenderCell tags & actions, expandable detail rows, tree data, grouped headers, resizable/fixed columns, summary rows, loading overlay, and integrated NaivePagination."
         );
 
-        NaiveDataTable<SongRow> table = new NaiveDataTable<SongRow>()
+        SongRow[] catalog =
+        [
+            new(1, "Wonderwall", "Morning Glory", "4:18", 96, "Britpop"),
+            new(2, "Don't Look Back in Anger", "Morning Glory", "4:48", 98, "Britpop"),
+            new(3, "Champagne Supernova", "Morning Glory", "7:27", 94, "Britpop"),
+            new(4, "Norwegian Wood", "Rubber Soul", "2:05", 92, "Folk Rock"),
+            new(5, "In My Life", "Rubber Soul", "2:27", 95, "Folk Rock"),
+            new(6, "Come Together", "Abbey Road", "4:19", 97, "Rock"),
+            new(7, "Here Comes The Sun", "Abbey Road", "3:05", 99, "Folk Rock"),
+            new(8, "Something", "Abbey Road", "3:02", 95, "Rock"),
+            new(9, "Drive My Car", "Rubber Soul", "2:25", 90, "Rock"),
+            new(10, "Let It Be", "Let It Be", "4:03", 96, "Rock"),
+            new(11, "Across The Universe", "Let It Be", "3:48", 93, "Folk Rock"),
+            new(12, "Supersonic", "Definitely Maybe", "4:43", 91, "Britpop"),
+        ];
+
+        // 1. Full-featured DataTable (Selection + Expand + Multi-Sort + Filter + RenderCell + Summary + Pagination + Loading)
+        NaiveText selectionStatus = new NaiveText("Checked rows: 0").SetDepth(
+            NaiveTypographyDepth.Depth3
+        );
+
+        NaiveDataTable<SongRow> mainTable = new NaiveDataTable<SongRow>()
             .Striped()
+            .SetSelectionMode(NaiveDataTableSelectionMode.Multiple, r => r.No.ToString())
+            .SetRowCheckDisabled(r => r.No == 3)
+            .SetExpandable(r =>
+            {
+                StackPanel detail = new() { Orientation = Orientation.Vertical, Spacing = 4.0 };
+                detail.Add(new NaiveText($"Track #{r.No}: {r.Title} ({r.Length})").Strong());
+                detail.Add(
+                    new NaiveText(
+                        $"Album: {r.Album} · Genre: {r.Genre} · Score: {r.Rating}/100"
+                    ).SetDepth(NaiveTypographyDepth.Depth3)
+                );
+                return detail;
+            })
+            .SetPagination(pageSize: 5, showSizePicker: true, pageSizes: [5, 10, 20])
             .AddColumn(
                 new NaiveTableColumn<SongRow>(
                     "no",
                     "No",
                     r => r.No.ToString(),
-                    width: 64.0,
+                    width: 60.0,
                     sortKeySelector: r => r.No
-                )
+                ).SetSummary(_ => "Summary")
             )
             .AddColumn(
                 new NaiveTableColumn<SongRow>(
@@ -662,6 +705,30 @@ internal static class DataDisplayPages
                     "Title",
                     r => r.Title,
                     sortKeySelector: r => r.Title
+                ).SetResizable(true)
+            )
+            .AddColumn(
+                new NaiveTableColumn<SongRow>(
+                    "genre",
+                    "Genre",
+                    (r, _) =>
+                    {
+                        NaiveStatus st = r.Genre switch
+                        {
+                            "Britpop" => NaiveStatus.Info,
+                            "Folk Rock" => NaiveStatus.Success,
+                            _ => NaiveStatus.Warning,
+                        };
+                        return new NaiveTag(r.Genre, st).SetSize(NaiveSize.Small).Round();
+                    },
+                    width: 118.0
+                ).SetFilters(
+                    [
+                        new NaiveDataTableFilterOption("Britpop", "Britpop"),
+                        new NaiveDataTableFilterOption("Folk Rock", "Folk Rock"),
+                        new NaiveDataTableFilterOption("Rock", "Rock"),
+                    ],
+                    (val, row) => row.Genre == val
                 )
             )
             .AddColumn(
@@ -670,70 +737,210 @@ internal static class DataDisplayPages
                     "Album",
                     r => r.Album,
                     sortKeySelector: r => r.Album
-                )
-            )
-            .AddColumn(
-                new NaiveTableColumn<SongRow>(
-                    "length",
-                    "Length",
-                    r => r.Length,
-                    width: 96.0,
-                    alignment: TextAlignment.Right
-                )
+                ).SetSorter(r => r.Album, priority: 2)
             )
             .AddColumn(
                 new NaiveTableColumn<SongRow>(
                     "rating",
                     "Rating",
                     r => $"{r.Rating} / 100",
-                    width: 110.0,
-                    sortKeySelector: r => r.Rating,
+                    width: 108.0,
+                    alignment: TextAlignment.Right
+                )
+                    .SetSorter(r => r.Rating, priority: 1)
+                    .SetSummary(rows =>
+                        rows.Count == 0 ? "-" : $"Avg {rows.Average(x => x.Rating):0.0}"
+                    )
+            )
+            .AddColumn(
+                new NaiveTableColumn<SongRow>(
+                    "action",
+                    "Action",
+                    (r, _) =>
+                    {
+                        NaiveButton playBtn = new NaiveButton("Play")
+                            .Type(NaiveButtonType.Primary)
+                            .Size(NaiveSize.Tiny)
+                            .Secondary();
+                        playBtn.Click += () => NaiveMessage.Success(owner, $"Playing {r.Title}");
+                        return playBtn;
+                    },
+                    width: 82.0,
+                    alignment: TextAlignment.Center
+                )
+            )
+            .SetItems(catalog);
+
+        mainTable.CheckedRowKeysChanged += keys =>
+            selectionStatus.Text =
+                keys.Count == 0
+                    ? "Checked rows: 0"
+                    : $"Checked rows ({keys.Count}): #{string.Join(", #", keys)}";
+
+        WrapPanel toolbar = GalleryHelpers.CreateWrapRow(8.0);
+        NaiveButton stripeToggle = new NaiveButton("Striped").Size(NaiveSize.Small).Secondary();
+        stripeToggle.Click += () => mainTable.IsStriped = !mainTable.IsStriped;
+        NaiveButton vBorderToggle = new NaiveButton("SingleLine (Grid)").Size(NaiveSize.Small);
+        vBorderToggle.Click += () => mainTable.SingleLine = !mainTable.SingleLine;
+        NaiveButton singleColToggle = new NaiveButton("SingleColumn").Size(NaiveSize.Small);
+        singleColToggle.Click += () => mainTable.SingleColumn = !mainTable.SingleColumn;
+        NaiveButton loadingToggle = new NaiveButton("Toggle Loading")
+            .Size(NaiveSize.Small)
+            .Dashed();
+        loadingToggle.Click += () => mainTable.SetLoading(!mainTable.Loading, "Syncing tracks...");
+        NaiveButton clearFilterBtn = new NaiveButton("Clear Filters & Sorters").Size(
+            NaiveSize.Small
+        );
+        clearFilterBtn.Click += () =>
+        {
+            mainTable.ClearFilters();
+            mainTable.ClearSorters();
+        };
+        toolbar.Add(stripeToggle);
+        toolbar.Add(vBorderToggle);
+        toolbar.Add(singleColToggle);
+        toolbar.Add(loadingToggle);
+        toolbar.Add(clearFilterBtn);
+
+        StackPanel mainBody = GalleryHelpers.CreateVerticalStack(10.0);
+        mainBody.Add(
+            new NaiveText(
+                "Row #3 checkbox is disabled · Filter by Genre · Multi-sort Album + Rating · Expand rows with chevron · Resize Title column edge."
+            ).SetDepth(NaiveTypographyDepth.Depth3)
+        );
+        mainBody.Add(toolbar);
+        mainBody.Add(mainTable);
+        mainBody.Add(selectionStatus);
+        page.Add(
+            new NaiveCard(
+                "Selection, Expand, Filter, Multi-Sort, RenderCell, Summary & Pagination"
+            ).Body(mainBody)
+        );
+
+        // 2. Grouped Headers + Fixed Left/Right Columns + Sticky Header Vertical/Horizontal Scroll
+        NaiveDataTable<SongRow> fixedTable = new NaiveDataTable<SongRow>()
+            .SetBorders(bordered: true, singleLine: false, singleColumn: false)
+            .SetScroll(maxHeight: 230.0, scrollX: 980.0)
+            .SetRowBackground((r, _) => r.Rating >= 98 ? Color.FromArgb(20, 24, 160, 88) : null)
+            .AddColumn(
+                new NaiveTableColumn<SongRow>(
+                    "no",
+                    "No",
+                    r => r.No.ToString(),
+                    width: 64.0
+                ).SetFixed(NaiveDataTableFixedSide.Left)
+            )
+            .AddColumn(
+                new NaiveTableColumn<SongRow>(
+                    "title",
+                    "Title",
+                    r => r.Title,
+                    width: 200.0
+                ).SetFixed(NaiveDataTableFixedSide.Left)
+            )
+            .AddColumn(
+                new NaiveTableColumn<SongRow>(
+                    "release-meta",
+                    "Release Metadata",
+                    [
+                        new NaiveTableColumn<SongRow>("album", "Album", r => r.Album, width: 190.0),
+                        new NaiveTableColumn<SongRow>("genre", "Genre", r => r.Genre, width: 140.0),
+                        new NaiveTableColumn<SongRow>(
+                            "length",
+                            "Length",
+                            r => r.Length,
+                            width: 110.0,
+                            alignment: TextAlignment.Right
+                        ),
+                    ]
+                )
+            )
+            .AddColumn(
+                new NaiveTableColumn<SongRow>(
+                    "notes",
+                    "Catalog Notes",
+                    r => $"Remastered Studio Edition · {r.Album}",
+                    width: 240.0
+                )
+            )
+            .AddColumn(
+                new NaiveTableColumn<SongRow>(
+                    "rating",
+                    "Rating",
+                    r => $"{r.Rating} pts",
+                    width: 100.0,
+                    alignment: TextAlignment.Right
+                ).SetFixed(NaiveDataTableFixedSide.Right)
+            )
+            .SetItems(catalog);
+
+        page.Add(
+            new NaiveCard(
+                "Grouped Headers, Fixed Left/Right Columns & Sticky Scroll (MaxHeight + ScrollX)"
+            ).Body(fixedTable)
+        );
+
+        // 3. Tree Data Table
+        SongRow[] treeItems =
+        [
+            new(
+                100,
+                "Morning Glory (Album)",
+                "Oasis",
+                "50:06",
+                97,
+                "Britpop",
+                [
+                    new(101, "Wonderwall", "Track 03", "4:18", 96, "Britpop"),
+                    new(102, "Don't Look Back in Anger", "Track 04", "4:48", 98, "Britpop"),
+                ]
+            ),
+            new(
+                200,
+                "Abbey Road (Album)",
+                "The Beatles",
+                "47:23",
+                98,
+                "Rock",
+                [
+                    new(201, "Come Together", "Side A · 01", "4:19", 97, "Rock"),
+                    new(202, "Here Comes The Sun", "Side B · 01", "3:05", 99, "Folk Rock"),
+                ]
+            ),
+        ];
+
+        NaiveDataTable<SongRow> treeTable = new NaiveDataTable<SongRow>()
+            .SetRowKey(r => r.No.ToString())
+            .SetTreeData(r => r.Children, indent: 18.0)
+            .SetSize(NaiveSize.Small)
+            .AddColumn(new NaiveTableColumn<SongRow>("title", "Title", r => r.Title))
+            .AddColumn(
+                new NaiveTableColumn<SongRow>("album", "Details", r => r.Album, width: 160.0)
+            )
+            .AddColumn(
+                new NaiveTableColumn<SongRow>(
+                    "length",
+                    "Length",
+                    r => r.Length,
+                    width: 90.0,
                     alignment: TextAlignment.Right
                 )
             )
-            .SetItems([
-                new SongRow(1, "Wonderwall", "(What's the Story) Morning Glory?", "4:18", 96),
-                new SongRow(
-                    2,
-                    "Don't Look Back in Anger",
-                    "(What's the Story) Morning Glory?",
-                    "4:48",
-                    98
-                ),
-                new SongRow(
-                    3,
-                    "Champagne Supernova",
-                    "(What's the Story) Morning Glory?",
-                    "7:27",
-                    94
-                ),
-                new SongRow(4, "Norwegian Wood", "Rubber Soul", "2:05", 92),
-                new SongRow(5, "In My Life", "Rubber Soul", "2:27", 95),
-            ]);
-        table.RowSelected += (row, _) =>
-            NaiveMessage.Info(owner, $"Selected track #{row.No}: {row.Title}");
+            .SetItems(treeItems)
+            .SetExpandedRowKeys(["100"]);
 
-        WrapPanel tableOptions = GalleryHelpers.CreateWrapRow();
-        NaiveButton stripeToggle = new NaiveButton("Toggle Striped")
-            .Size(NaiveSize.Small)
-            .Secondary();
-        stripeToggle.Click += () => table.IsStriped = !table.IsStriped;
-        NaiveButton vBorderToggle = new NaiveButton("Toggle Vertical Borders").Size(
-            NaiveSize.Small
-        );
-        vBorderToggle.Click += () => table.ShowVerticalBorders = !table.ShowVerticalBorders;
-        tableOptions.Add(stripeToggle);
-        tableOptions.Add(vBorderToggle);
+        WrapPanel treeActions = GalleryHelpers.CreateWrapRow(8.0);
+        NaiveButton expandAllBtn = new NaiveButton("Expand All").Size(NaiveSize.Small).Secondary();
+        expandAllBtn.Click += () => treeTable.ExpandAll();
+        NaiveButton collapseAllBtn = new NaiveButton("Collapse All").Size(NaiveSize.Small);
+        collapseAllBtn.Click += () => treeTable.CollapseAll();
+        treeActions.Add(expandAllBtn);
+        treeActions.Add(collapseAllBtn);
 
-        StackPanel body = GalleryHelpers.CreateVerticalStack(10.0);
-        body.Add(
-            new NaiveText(
-                "Click sortable column headers (No, Title, Album, Rating) or click any row."
-            ).SetDepth(NaiveTypographyDepth.Depth3)
-        );
-        body.Add(tableOptions);
-        body.Add(table);
-        page.Add(new NaiveCard("Sortable Striped DataTable").Body(body));
+        StackPanel treeBody = GalleryHelpers.CreateVerticalStack(10.0);
+        treeBody.Add(treeActions);
+        treeBody.Add(treeTable);
+        page.Add(new NaiveCard("Tree Data (ChildrenSelector) & Small Size").Body(treeBody));
 
         return page;
     }
