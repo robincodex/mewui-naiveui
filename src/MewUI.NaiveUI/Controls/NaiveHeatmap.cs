@@ -2,6 +2,7 @@ using System.Globalization;
 using Aprillz.MewUI;
 using Aprillz.MewUI.Controls;
 using Aprillz.MewUI.Rendering;
+using Aprillz.MewUI.Text;
 
 namespace MewUI.NaiveUI.Controls;
 
@@ -738,6 +739,9 @@ public class NaiveHeatmap : Control
     protected override void OnRender(IGraphicsContext context)
     {
         NaivePalette palette = NaiveTheme.ResolvePalette(Theme);
+        IGraphicsFactory factory = GetGraphicsFactory();
+        uint dpi = GetDpi();
+        TextRunStyle textRunStyle = GetTextRunStyle();
         double cell = ResolveCellSize();
         double leftW = _showWeekLabels ? WeekLabelColumnWidth : 0.0;
         double topH = _showMonthLabels ? MonthLabelRowHeight : 0.0;
@@ -761,9 +765,9 @@ public class NaiveHeatmap : Control
                 Rect labelRect = new(x, Bounds.Y, 34.0, topH - 2.0);
                 NaiveTextDrawing.Draw(
                     context,
-                    GetGraphicsFactory(),
-                    GetDpi(),
-                    GetTextRunStyle(),
+                    factory,
+                    dpi,
+                    in textRunStyle,
                     label,
                     labelRect,
                     palette.Text3,
@@ -789,9 +793,9 @@ public class NaiveHeatmap : Control
                 Rect wkRect = new(Bounds.X, gridY + row * stepY - 1.0, leftW - 6.0, cell + 2.0);
                 NaiveTextDrawing.Draw(
                     context,
-                    GetGraphicsFactory(),
-                    GetDpi(),
-                    GetTextRunStyle(),
+                    factory,
+                    dpi,
+                    in textRunStyle,
                     ShortWeekdayNames[dow],
                     wkRect,
                     palette.Text3,
@@ -867,9 +871,9 @@ public class NaiveHeatmap : Control
 
             NaiveTextDrawing.Draw(
                 context,
-                GetGraphicsFactory(),
-                GetDpi(),
-                GetTextRunStyle(),
+                factory,
+                dpi,
+                in textRunStyle,
                 LessText,
                 new Rect(startX, legendY, 30.0, boxSize + 2.0),
                 palette.Text3,
@@ -897,9 +901,9 @@ public class NaiveHeatmap : Control
 
             NaiveTextDrawing.Draw(
                 context,
-                GetGraphicsFactory(),
-                GetDpi(),
-                GetTextRunStyle(),
+                factory,
+                dpi,
+                in textRunStyle,
                 MoreText,
                 new Rect(sx + swatchesW + 4.0, legendY, 34.0, boxSize + 2.0),
                 palette.Text3,
@@ -944,9 +948,9 @@ public class NaiveHeatmap : Control
             context.FillRoundedRectangle(tipRect, 4.0, 4.0, tipBg);
             NaiveTextDrawing.Draw(
                 context,
-                GetGraphicsFactory(),
-                GetDpi(),
-                GetTextRunStyle(),
+                factory,
+                dpi,
+                in textRunStyle,
                 tip,
                 tipRect,
                 Color.FromRgb(255, 255, 255),

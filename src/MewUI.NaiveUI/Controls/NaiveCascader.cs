@@ -2384,16 +2384,6 @@ internal sealed class NaiveCascaderColumnList : Control
     private readonly Action<NaiveCascaderOption> _onToggleCheck;
 
     /// <summary>
-    /// Cached row hit rectangles aligned with <see cref="_options"/>.
-    /// </summary>
-    private readonly List<Rect> _rowRects = [];
-
-    /// <summary>
-    /// Cached checkbox hit rectangles aligned with <see cref="_options"/> in multiple mode.
-    /// </summary>
-    private readonly List<Rect> _checkRects = [];
-
-    /// <summary>
     /// Currently hovered row index, or <c>-1</c>.
     /// </summary>
     private int _hoveredIndex = -1;
@@ -2469,8 +2459,10 @@ internal sealed class NaiveCascaderColumnList : Control
     /// </param>
     protected override void OnRender(IGraphicsContext context)
     {
-        _rowRects.Clear();
-        _checkRects.Clear();
+        if (_options.Count == 0)
+        {
+            return;
+        }
 
         NaivePalette palette = NaiveTheme.ResolvePalette(Theme);
         IGraphicsFactory factory = GetGraphicsFactory();
@@ -2485,13 +2477,23 @@ internal sealed class NaiveCascaderColumnList : Control
         bool multiple = _owner.IsMultiple;
         string? selectedSingleValue = _owner.SelectedValue;
 
-        for (int i = 0; i < _options.Count; i++)
+        int firstRow = 0;
+        int lastRow = _options.Count - 1;
+        Rect? clipOpt = context.GetClipBoundsLocal();
+        if (clipOpt is { Width: > 0.0, Height: > 0.0 } clip)
+        {
+            firstRow = Math.Max(0, (int)Math.Floor((clip.Y - Bounds.Y) / RowHeight));
+            lastRow = Math.Min(
+                _options.Count - 1,
+                (int)Math.Floor((clip.Bottom - Bounds.Y) / RowHeight)
+            );
+        }
+
+        for (int i = firstRow; i <= lastRow; i++)
         {
             NaiveCascaderOption opt = _options[i];
             double y = i * RowHeight;
-            Rect localRect = new(0.0, y, Bounds.Width, RowHeight);
             Rect drawRect = new(Bounds.X, Bounds.Y + y, Bounds.Width, RowHeight);
-            _rowRects.Add(localRect);
 
             bool isActive = string.Equals(opt.Value, _activeValue, StringComparison.Ordinal);
             bool isSelectedLeaf =
@@ -2510,22 +2512,10 @@ internal sealed class NaiveCascaderColumnList : Control
                 double boxX = drawRect.X + 8.0;
                 double boxY = drawRect.Y + (RowHeight - boxSize) * 0.5;
                 Rect boxRect = new(boxX, boxY, boxSize, boxSize);
-                _checkRects.Add(
-                    new Rect(
-                        boxX - Bounds.X - 4.0,
-                        boxY - Bounds.Y - 4.0,
-                        boxSize + 8.0,
-                        boxSize + 8.0
-                    )
-                );
 
                 bool? checkState = _owner.GetOptionCheckState(opt);
                 DrawCheckbox(context, boxRect, checkState, opt.Disabled, palette);
                 textLeft = boxRect.Right + 8.0;
-            }
-            else
-            {
-                _checkRects.Add(default);
             }
 
             Color fg =
@@ -2597,15 +2587,7 @@ internal sealed class NaiveCascaderColumnList : Control
     {
         base.OnMouseMove(e);
         Point pos = e.GetPosition(this);
-        int hit = -1;
-        for (int i = 0; i < _rowRects.Count; i++)
-        {
-            if (!_options[i].Disabled && _rowRects[i].Contains(pos))
-            {
-                hit = i;
-                break;
-            }
-        }
+        int hit = HitTestRowIndex(pos);
 
         CursorType? nextCursor = hit >= 0 ? CursorType.Hand : null;
         if (Cursor != nextCursor)
@@ -2643,7 +2625,7 @@ internal sealed class NaiveCascaderColumnList : Control
     }
 
     /// <summary>
-    /// Handles clicking checkboxes or option rows.
+    /// Handles clicking checkboxes or option rows in O(1) directly from row geometry.
     /// </summary>
     /// <param name="e">
     /// Mouse event arguments.
@@ -2657,25 +2639,57 @@ internal sealed class NaiveCascaderColumnList : Control
         }
 
         Point pos = e.GetPosition(this);
-        for (int i = 0; i < _rowRects.Count; i++)
+        int hit = HitTestRowIndex(pos);
+        if (hit < 0)
         {
-            if (_options[i].Disabled || !_rowRects[i].Contains(pos))
-            {
-                continue;
-            }
-
-            e.Handled = true;
-            if (_owner.IsMultiple && _checkRects[i].Width > 0 && _checkRects[i].Contains(pos))
-            {
-                _onToggleCheck(_options[i]);
-            }
-            else
-            {
-                _onClick(_options[i]);
-            }
-
             return;
         }
+
+        e.Handled = true;
+        if (_owner.IsMultiple && GetCheckboxHitRect(hit).Contains(pos))
+        {
+            _onToggleCheck(_options[hit]);
+        }
+        else
+        {
+            _onClick(_options[hit]);
+        }
+    }
+
+    /// <summary>
+    /// Computes the enabled option index under <paramref name="pos"/> in O(1) from uniform row height.
+    /// </summary>
+    /// <param name="pos">
+    /// Pointer coordinates local to this column list.
+    /// </param>
+    /// <returns>
+    /// Zero-based enabled option index, or <c>-1</c> if outside bounds or disabled.
+    /// </returns>
+    private int HitTestRowIndex(Point pos)
+    {
+        if (pos.X < 0.0 || pos.X > Bounds.Width || pos.Y < 0.0)
+        {
+            return -1;
+        }
+
+        int idx = (int)Math.Floor(pos.Y / RowHeight);
+        return idx >= 0 && idx < _options.Count && !_options[idx].Disabled ? idx : -1;
+    }
+
+    /// <summary>
+    /// Computes the expanded checkbox hit rectangle in local coordinates for <paramref name="rowIndex"/>.
+    /// </summary>
+    /// <param name="rowIndex">
+    /// Zero-based row index.
+    /// </param>
+    /// <returns>
+    /// Local hit rectangle covering the checkbox and its surrounding click target.
+    /// </returns>
+    private static Rect GetCheckboxHitRect(int rowIndex)
+    {
+        const double boxSize = 14.0;
+        double boxY = rowIndex * RowHeight + (RowHeight - boxSize) * 0.5;
+        return new Rect(4.0, boxY - 4.0, boxSize + 8.0, boxSize + 8.0);
     }
 
     /// <summary>

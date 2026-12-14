@@ -63,6 +63,11 @@ internal static class NaiveSpinClock
     private static readonly HashSet<UIElement> Subscribers = [];
 
     /// <summary>
+    /// Reusable UI-thread snapshot buffer avoiding per-frame array allocations during VSync ticks.
+    /// </summary>
+    private static readonly List<UIElement> TickSnapshot = [];
+
+    /// <summary>
     /// Shared monotonic stopwatch epoch for frame-rate-independent animation sampling.
     /// </summary>
     private static readonly Stopwatch Clock = Stopwatch.StartNew();
@@ -315,7 +320,7 @@ internal static class NaiveSpinClock
     /// </param>
     private static void HandleFrameTick(double _)
     {
-        UIElement[] snapshot;
+        TickSnapshot.Clear();
         lock (SyncRoot)
         {
             if (Subscribers.Count == 0)
@@ -323,15 +328,27 @@ internal static class NaiveSpinClock
                 return;
             }
 
-            snapshot = [.. Subscribers];
+            foreach (UIElement element in Subscribers)
+            {
+                TickSnapshot.Add(element);
+            }
         }
 
-        foreach (UIElement element in snapshot)
+        try
         {
-            if (element.IsVisible)
+            for (int i = 0; i < TickSnapshot.Count; i++)
             {
-                element.InvalidateVisual();
+                UIElement element = TickSnapshot[i];
+                if (element.IsVisible)
+                {
+                    element.InvalidateVisual();
+                }
             }
+        }
+        finally
+        {
+            // Release UIElement references immediately so closed controls remain collectible between frames.
+            TickSnapshot.Clear();
         }
     }
 }

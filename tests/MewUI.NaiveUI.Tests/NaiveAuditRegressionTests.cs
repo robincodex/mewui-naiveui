@@ -335,4 +335,147 @@ public class NaiveAuditRegressionTests
         await drawerHandle.ClosedTask.WaitAsync(TimeSpan.FromSeconds(2));
         Assert.True(drawerHandle.ClosedTask.IsCompletedSuccessfully);
     }
+
+    /// <summary>
+    /// Verifies that <see cref="NaiveTreeSelect"/> preserves cascade tri-state accuracy (unchecked, indeterminate, checked)
+    /// across mutations and handles large multi-selection sets without O(K * N) key lookup regressions.
+    /// </summary>
+    [Fact]
+    public void NaiveTreeSelect_CascadeIndeterminateAndLargeSetValues_RemainAccurate()
+    {
+        NaiveTreeSelectOption leafA = new("leaf-a", "Leaf A");
+        NaiveTreeSelectOption leafB = new("leaf-b", "Leaf B");
+        NaiveTreeSelectOption branch = new("branch", "Branch", [leafA, leafB]);
+        NaiveTreeSelectOption root = new("root", "Root", [branch]);
+
+        NaiveTreeSelect tree = new NaiveTreeSelect()
+            .Multiple()
+            .Checkable()
+            .Cascade()
+            .SetOptions([root]);
+
+        Assert.Equal(NaiveTreeSelect.TreeCheckState.Unchecked, tree.ComputeNodeCheckState(root));
+        Assert.Equal(NaiveTreeSelect.TreeCheckState.Unchecked, tree.ComputeNodeCheckState(branch));
+
+        // Partial child check marks ancestors indeterminate.
+        tree.ToggleCheck(leafA);
+        Assert.Equal(NaiveTreeSelect.TreeCheckState.Checked, tree.ComputeNodeCheckState(leafA));
+        Assert.Equal(
+            NaiveTreeSelect.TreeCheckState.Indeterminate,
+            tree.ComputeNodeCheckState(branch)
+        );
+        Assert.Equal(
+            NaiveTreeSelect.TreeCheckState.Indeterminate,
+            tree.ComputeNodeCheckState(root)
+        );
+
+        // Checking remaining sibling promotes ancestors to fully checked.
+        tree.ToggleCheck(leafB);
+        Assert.Equal(NaiveTreeSelect.TreeCheckState.Checked, tree.ComputeNodeCheckState(branch));
+        Assert.Equal(NaiveTreeSelect.TreeCheckState.Checked, tree.ComputeNodeCheckState(root));
+
+        // Removing one leaf demotes ancestors back to indeterminate; clearing resets to unchecked.
+        tree.RemoveValue("leaf-a");
+        Assert.Equal(
+            NaiveTreeSelect.TreeCheckState.Indeterminate,
+            tree.ComputeNodeCheckState(branch)
+        );
+        tree.Clear();
+        Assert.Equal(NaiveTreeSelect.TreeCheckState.Unchecked, tree.ComputeNodeCheckState(root));
+
+        // Large-tree SetValues using indexed O(1) lookup.
+        List<NaiveTreeSelectOption> manyRoots = [];
+        List<string> keysToSelect = [];
+        for (int i = 0; i < 1000; i++)
+        {
+            string childKey = $"c-{i}";
+            manyRoots.Add(
+                new NaiveTreeSelectOption($"p-{i}", $"Parent {i}", [new(childKey, $"Child {i}")])
+            );
+            keysToSelect.Add(childKey);
+        }
+
+        tree.SetOptions(manyRoots);
+        tree.SetValues(keysToSelect);
+        Assert.Equal(2000, tree.Values.Count);
+        Assert.Equal(
+            NaiveTreeSelect.TreeCheckState.Checked,
+            tree.ComputeNodeCheckState(manyRoots[999])
+        );
+    }
+
+    /// <summary>
+    /// Verifies that <see cref="NaiveSelect"/> indexes flat, grouped, and created tag options for O(1) value resolution.
+    /// </summary>
+    [Fact]
+    public void NaiveSelect_IndexedOptionLookup_ResolvesFlatGroupedAndLargeSelections()
+    {
+        List<NaiveSelectOption> options = [];
+        List<string> selectedValues = [];
+        for (int i = 0; i < 1000; i++)
+        {
+            string val = $"v-{i}";
+            options.Add(new NaiveSelectOption($"Label {i}", val));
+            if (i % 2 == 0)
+            {
+                selectedValues.Add(val);
+            }
+        }
+
+        NaiveSelect select = new NaiveSelect().Multiple().SetOptions(options);
+        select.SetValues(selectedValues);
+
+        Assert.Equal(500, select.Values.Count);
+        Assert.Equal(500, select.SelectedOptions.Count);
+        Assert.Equal("Label 0", select.SelectedOptions[0].Label);
+        Assert.Equal("Label 998", select.SelectedOptions[^1].Label);
+
+        // Switching to grouped options refreshes the index cleanly.
+        select.SetGroupedOptions([
+            new NaiveSelectGroupOption(
+                "Group A",
+                [new NaiveSelectOption("Alpha", "a"), new NaiveSelectOption("Beta", "b")]
+            ),
+        ]);
+        select.SetValues(["b"]);
+        Assert.Single(select.SelectedOptions);
+        Assert.Equal("Beta", select.SelectedOptions[0].Label);
+    }
+
+    /// <summary>
+    /// Verifies that <see cref="NaiveHighlight"/> guards unescaped regex patterns against catastrophic backtracking
+    /// and caches inline token layout cleanly across repeated measure passes.
+    /// </summary>
+    [Fact]
+    public void NaiveHighlight_RegexTimeoutAndLayoutCache_HandleReDoSAndRepeatedMeasure()
+    {
+        // Pathological ReDoS pattern must terminate safely due to the built-in Regex match timeout.
+        string evilInput = new string('a', 30) + "X";
+        List<NaiveHighlightSegment> segments = NaiveHighlight.BuildSegments(
+            evilInput,
+            ["(a+)+$"],
+            caseSensitive: false,
+            autoEscape: false
+        );
+        Assert.Single(segments);
+        Assert.False(segments[0].IsHighlighted);
+        Assert.Equal(evilInput, segments[0].Text);
+
+        // Repeated measure passes on long CJK text must remain deterministic and invalidate when TextFontSize changes.
+        NaiveHighlight highlight = new(
+            string.Concat(Enumerable.Repeat("中文高亮性能测试", 250)),
+            "高亮"
+        );
+        Size constraint = new(360.0, 10000.0);
+        highlight.Measure(constraint);
+        Size firstSize = highlight.DesiredSize;
+        Assert.True(firstSize.Height > 0.0);
+
+        highlight.Measure(constraint);
+        Assert.Equal(firstSize, highlight.DesiredSize);
+
+        highlight.TextFontSize = 20.0;
+        highlight.Measure(constraint);
+        Assert.True(highlight.DesiredSize.Height > firstSize.Height);
+    }
 }

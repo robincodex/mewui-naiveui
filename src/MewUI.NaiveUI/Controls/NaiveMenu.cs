@@ -255,9 +255,19 @@ public class NaiveMenu : Control
     private readonly HashSet<string> _selectedAncestorKeys = new(StringComparer.Ordinal);
 
     /// <summary>
+    /// Cached horizontal divider X offsets aligned with <see cref="_rows"/> when rendering in Horizontal mode.
+    /// </summary>
+    private readonly List<double> _horizontalDividers = [];
+
+    /// <summary>
     /// Indicates whether <see cref="_rows"/> must be rebuilt before the next render or hit test.
     /// </summary>
     private bool _rowsDirty = true;
+
+    /// <summary>
+    /// Menu layout mode for which <see cref="_rows"/> was most recently built.
+    /// </summary>
+    private NaiveMenuMode _rowsBuiltMode = NaiveMenuMode.Vertical;
 
     /// <summary>
     /// Last row width used to populate vertical <see cref="_rows"/>.
@@ -1288,33 +1298,31 @@ public class NaiveMenu : Control
     /// </param>
     private void RenderHorizontal(IGraphicsContext context, NaivePalette palette)
     {
-        _rows.Clear();
-        _rowsDirty = false;
-        double cursorX = Padding.Left;
+        EnsureHorizontalRows();
         double y = Padding.Top;
         IGraphicsFactory factory = GetGraphicsFactory();
         uint dpi = GetDpi();
         TextRunStyle baseStyle = GetTextRunStyle();
 
-        for (int i = 0; i < _options.Count; i++)
+        Color divColor = _inverted ? Color.FromArgb(46, 255, 255, 255) : palette.Divider;
+        for (int d = 0; d < _horizontalDividers.Count; d++)
         {
-            NaiveMenuOption opt = _options[i];
-            if (opt.Type == NaiveMenuOptionType.Divider)
-            {
-                Color divColor = _inverted ? Color.FromArgb(46, 255, 255, 255) : palette.Divider;
-                context.FillRectangle(
-                    new Rect(Bounds.X + cursorX + 5.0, Bounds.Y + y + 10.0, 1.0, RowHeight - 20.0),
-                    divColor
-                );
-                cursorX += 12.0;
-                continue;
-            }
+            context.FillRectangle(
+                new Rect(
+                    Bounds.X + _horizontalDividers[d],
+                    Bounds.Y + y + 10.0,
+                    1.0,
+                    RowHeight - 20.0
+                ),
+                divColor
+            );
+        }
 
-            double itemW = MeasureHorizontalItemWidth(opt);
-            Rect localRect = new(cursorX, y, itemW, RowHeight);
-            int rowIdx = _rows.Count;
-            _rows.Add(new FlattenedRow(opt, 0, localRect));
-            cursorX += itemW + HorizontalItemGap;
+        for (int rowIdx = 0; rowIdx < _rows.Count; rowIdx++)
+        {
+            FlattenedRow row = _rows[rowIdx];
+            NaiveMenuOption opt = row.Option;
+            Rect localRect = row.LocalRect;
 
             Rect drawRect = new(
                 Bounds.X + localRect.X,
@@ -1808,6 +1816,7 @@ public class NaiveMenu : Control
     {
         if (
             !_rowsDirty
+            && _rowsBuiltMode == NaiveMenuMode.Vertical
             && Math.Abs(_rowsBuiltWidth - rowWidth) <= 0.01
             && _rowsBuiltPadding == Padding
         )
@@ -1816,9 +1825,50 @@ public class NaiveMenu : Control
         }
 
         _rows.Clear();
+        _horizontalDividers.Clear();
         double cursorY = Padding.Top;
         BuildFlattenedRows(_options, 0, rowWidth, ref cursorY);
+        _rowsBuiltMode = NaiveMenuMode.Vertical;
         _rowsBuiltWidth = rowWidth;
+        _rowsBuiltPadding = Padding;
+        _rowsDirty = false;
+    }
+
+    /// <summary>
+    /// Rebuilds the cached horizontal <see cref="_rows"/> and divider positions only when options, mode, or padding changed.
+    /// </summary>
+    private void EnsureHorizontalRows()
+    {
+        if (
+            !_rowsDirty
+            && _rowsBuiltMode == NaiveMenuMode.Horizontal
+            && _rowsBuiltPadding == Padding
+        )
+        {
+            return;
+        }
+
+        _rows.Clear();
+        _horizontalDividers.Clear();
+        double cursorX = Padding.Left;
+        double y = Padding.Top;
+        for (int i = 0; i < _options.Count; i++)
+        {
+            NaiveMenuOption opt = _options[i];
+            if (opt.Type == NaiveMenuOptionType.Divider)
+            {
+                _horizontalDividers.Add(cursorX + 5.0);
+                cursorX += 12.0;
+                continue;
+            }
+
+            double itemW = MeasureHorizontalItemWidth(opt);
+            Rect localRect = new(cursorX, y, itemW, RowHeight);
+            _rows.Add(new FlattenedRow(opt, 0, localRect));
+            cursorX += itemW + HorizontalItemGap;
+        }
+
+        _rowsBuiltMode = NaiveMenuMode.Horizontal;
         _rowsBuiltPadding = Padding;
         _rowsDirty = false;
     }
@@ -1913,6 +1963,7 @@ public class NaiveMenu : Control
             return -1;
         }
 
+        EnsureHorizontalRows();
         for (int i = 0; i < _rows.Count; i++)
         {
             if (_rows[i].LocalRect.Contains(localPos))

@@ -216,6 +216,20 @@ public class NaiveSelect : UserControl
     private ScrollViewer? _activeScrollViewer;
 
     /// <summary>
+    /// Ordinal value-to-option lookup table rebuilt whenever options or created tags change,
+    /// keeping <see cref="FindOptionByValue"/> O(1) across flat options, grouped options, and tags.
+    /// </summary>
+    private readonly Dictionary<string, NaiveSelectOption> _optionByValue = new(
+        StringComparer.Ordinal
+    );
+
+    /// <summary>
+    /// Active custom row hosts mounted when <see cref="RenderOption"/> is set, enabling O(N) in-place
+    /// highlight updates without rebuilding the entire popup stack on arrow-key navigation.
+    /// </summary>
+    private readonly List<(int EntryIndex, NaiveSelectCustomRowHost Host)> _activeCustomRows = [];
+
+    /// <summary>
     /// Active stateless option list control when custom option rendering is not in use.
     /// </summary>
     private NaiveSelectMenuList? _activeMenuList;
@@ -1701,6 +1715,7 @@ public class NaiveSelect : UserControl
         _activePopupRootStack = null;
         _activeScrollViewer = null;
         _activeMenuList = null;
+        _activeCustomRows.Clear();
         _hostWindow = null;
 
         ResetFilterQuery(notifySearch: !string.IsNullOrEmpty(_filterInput.Text));
@@ -2699,6 +2714,7 @@ public class NaiveSelect : UserControl
     /// </summary>
     private void SyncAfterOptionsChange()
     {
+        RebuildOptionIndex();
         RecomputeResponsiveTagLimit();
         RebuildTriggerContent();
         UpdateTrailingIndicator();
@@ -2711,7 +2727,37 @@ public class NaiveSelect : UserControl
     }
 
     /// <summary>
-    /// Finds an option matching <paramref name="value"/> across flat options, grouped options, and dynamically created tags.
+    /// Rebuilds <see cref="_optionByValue"/> across flat options, grouped options, and dynamically created tags,
+    /// preserving first-match-wins lookup precedence.
+    /// </summary>
+    private void RebuildOptionIndex()
+    {
+        _optionByValue.Clear();
+        for (int i = 0; i < _staticOptions.Count; i++)
+        {
+            NaiveSelectOption opt = _staticOptions[i];
+            _optionByValue.TryAdd(opt.Value, opt);
+        }
+
+        for (int g = 0; g < _staticGroups.Count; g++)
+        {
+            IReadOnlyList<NaiveSelectOption> children = _staticGroups[g].Children;
+            for (int i = 0; i < children.Count; i++)
+            {
+                NaiveSelectOption opt = children[i];
+                _optionByValue.TryAdd(opt.Value, opt);
+            }
+        }
+
+        for (int i = 0; i < _createdTagOptions.Count; i++)
+        {
+            NaiveSelectOption opt = _createdTagOptions[i];
+            _optionByValue.TryAdd(opt.Value, opt);
+        }
+    }
+
+    /// <summary>
+    /// Finds an option matching <paramref name="value"/> in O(1) across flat options, grouped options, and dynamically created tags.
     /// </summary>
     /// <param name="value">
     /// Option value to locate.
@@ -2719,37 +2765,8 @@ public class NaiveSelect : UserControl
     /// <returns>
     /// Matching <see cref="NaiveSelectOption"/> or <c>null</c>.
     /// </returns>
-    private NaiveSelectOption? FindOptionByValue(string value)
-    {
-        foreach (NaiveSelectOption opt in _staticOptions)
-        {
-            if (string.Equals(opt.Value, value, StringComparison.Ordinal))
-            {
-                return opt;
-            }
-        }
-
-        foreach (NaiveSelectGroupOption group in _staticGroups)
-        {
-            foreach (NaiveSelectOption opt in group.Children)
-            {
-                if (string.Equals(opt.Value, value, StringComparison.Ordinal))
-                {
-                    return opt;
-                }
-            }
-        }
-
-        foreach (NaiveSelectOption opt in _createdTagOptions)
-        {
-            if (string.Equals(opt.Value, value, StringComparison.Ordinal))
-            {
-                return opt;
-            }
-        }
-
-        return null;
-    }
+    private NaiveSelectOption? FindOptionByValue(string value) =>
+        _optionByValue.TryGetValue(value, out NaiveSelectOption? opt) ? opt : null;
 
     /// <summary>
     /// Resolves a display option for <paramref name="value"/>, synthesizing a fallback option if enabled.
@@ -2800,6 +2817,7 @@ public class NaiveSelect : UserControl
 
         NaiveSelectOption cleanOption = option with { Tag = null };
         _createdTagOptions.Add(cleanOption);
+        _optionByValue.TryAdd(cleanOption.Value, cleanOption);
         OptionCreated?.Invoke(cleanOption);
         return cleanOption;
     }
@@ -3130,6 +3148,7 @@ public class NaiveSelect : UserControl
         if (_isLoading && _resolvedEntries.Count == 0)
         {
             _activeMenuList = null;
+            _activeCustomRows.Clear();
             StackPanel loadingBox = new()
             {
                 Orientation = Orientation.Horizontal,
@@ -3160,6 +3179,7 @@ public class NaiveSelect : UserControl
         if (_resolvedEntries.Count == 0)
         {
             _activeMenuList = null;
+            _activeCustomRows.Clear();
             if (_emptyContent is not null)
             {
                 _activeEmptyHost.Padding = new Thickness(12, 14, 12, 14);
@@ -3183,6 +3203,8 @@ public class NaiveSelect : UserControl
             _activeMenuList = null;
             return BuildCustomOptionStack();
         }
+
+        _activeCustomRows.Clear();
 
         NaiveSelectMenuList list = new(
             [.. _resolvedEntries],
@@ -3209,6 +3231,7 @@ public class NaiveSelect : UserControl
     /// </returns>
     private StackPanel BuildCustomOptionStack()
     {
+        _activeCustomRows.Clear();
         NaivePalette palette = NaiveTheme.ResolvePalette(Theme);
         StackPanel stack = new()
         {
@@ -3244,20 +3267,41 @@ public class NaiveSelect : UserControl
             bool isSelected = IsValueSelected(opt.Value);
             bool isHighlighted = capturedIndex == _highlightedIndex;
             Element customChild = _renderOption!(opt, isSelected);
-            stack.Add(
-                new NaiveSelectCustomRowHost(
-                    customChild,
-                    opt,
-                    isSelected,
-                    isHighlighted,
-                    _showCheckmark,
-                    () => SelectOption(opt),
-                    () => _highlightedIndex = capturedIndex
-                )
+            NaiveSelectCustomRowHost rowHost = new(
+                customChild,
+                opt,
+                isSelected,
+                isHighlighted,
+                _showCheckmark,
+                () => SelectOption(opt),
+                () => UpdateCustomRowHighlight(capturedIndex)
             );
+            _activeCustomRows.Add((capturedIndex, rowHost));
+            stack.Add(rowHost);
         }
 
         return stack;
+    }
+
+    /// <summary>
+    /// Updates <see cref="_highlightedIndex"/> from custom-row hover and synchronizes sibling highlight visuals in place.
+    /// </summary>
+    /// <param name="entryIndex">
+    /// Flattened entry index of the hovered custom row.
+    /// </param>
+    private void UpdateCustomRowHighlight(int entryIndex)
+    {
+        if (_highlightedIndex == entryIndex)
+        {
+            return;
+        }
+
+        _highlightedIndex = entryIndex;
+        for (int i = 0; i < _activeCustomRows.Count; i++)
+        {
+            (int idx, NaiveSelectCustomRowHost host) = _activeCustomRows[i];
+            host.SetHighlighted(idx == entryIndex);
+        }
     }
 
     /// <summary>
@@ -3288,6 +3332,42 @@ public class NaiveSelect : UserControl
                 else if (rowBottom > offset + viewportH)
                 {
                     _activeScrollViewer.SetScrollOffsets(0, Math.Max(0, rowBottom - viewportH));
+                }
+            }
+        }
+        else if (_activeCustomRows.Count > 0)
+        {
+            NaiveSelectCustomRowHost? activeHost = null;
+            for (int i = 0; i < _activeCustomRows.Count; i++)
+            {
+                (int idx, NaiveSelectCustomRowHost host) = _activeCustomRows[i];
+                bool isCurrent = idx == _highlightedIndex;
+                host.SetHighlighted(isCurrent);
+                if (isCurrent)
+                {
+                    activeHost = host;
+                }
+            }
+
+            if (ensureVisible && activeHost is not null && _activeScrollViewer is not null)
+            {
+                double viewportH =
+                    _activeScrollViewer.Bounds.Height > 0.0
+                        ? _activeScrollViewer.Bounds.Height
+                        : _maxDropdownHeight;
+                double offset = _activeScrollViewer.VerticalOffset;
+                double rowTop = activeHost.Bounds.Y;
+                double rowBottom = activeHost.Bounds.Bottom;
+                if (rowBottom > rowTop)
+                {
+                    if (rowTop < offset)
+                    {
+                        _activeScrollViewer.SetScrollOffsets(0, rowTop);
+                    }
+                    else if (rowBottom > offset + viewportH)
+                    {
+                        _activeScrollViewer.SetScrollOffsets(0, Math.Max(0, rowBottom - viewportH));
+                    }
                 }
             }
         }
@@ -4904,6 +4984,23 @@ internal sealed class NaiveSelectCustomRowHost : UserControl
         Padding = new Thickness(10, 6, showCheckmark ? 30 : 10, 6);
         Cursor = option.Disabled ? null : CursorType.Hand;
         Content = child;
+    }
+
+    /// <summary>
+    /// Updates the keyboard/hover highlight state in place without rebuilding the custom row host.
+    /// </summary>
+    /// <param name="highlighted">
+    /// Whether this row should render highlighted.
+    /// </param>
+    internal void SetHighlighted(bool highlighted)
+    {
+        if (_isHighlighted == highlighted)
+        {
+            return;
+        }
+
+        _isHighlighted = highlighted;
+        InvalidateVisual();
     }
 
     /// <summary>

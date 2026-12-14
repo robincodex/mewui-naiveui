@@ -537,6 +537,7 @@ table.CheckedRowKeysChanged += keys => { /* handle selection */ };
 table.SortStatesChanged += orders => { /* handle multi-sort */ };
 table.FilterChanged += (colKey, values) => { /* handle filter */ };
 table.PageChanged += page => { /* handle paging */ };
+// Call table.RefreshSelectionState() if RowCheckDisabled predicate depends on external mutable state.
 ```
 
 ### `NaiveTree`

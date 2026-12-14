@@ -83,9 +83,44 @@ public class NaiveHighlight : Control
     private double? _lineHeight;
 
     /// <summary>
+    /// Match timeout protecting unescaped user-supplied regular expressions from catastrophic backtracking.
+    /// </summary>
+    private static readonly TimeSpan RegexMatchTimeout = TimeSpan.FromMilliseconds(250);
+
+    /// <summary>
     /// Cached parsed highlight segments invalidated when text or pattern settings change.
     /// </summary>
     private List<NaiveHighlightSegment>? _cachedSegments;
+
+    /// <summary>
+    /// Cached positioned inline layout tokens reused across measure and paint passes when width and DPI are unchanged.
+    /// </summary>
+    private List<LayoutToken>? _cachedLayoutTokens;
+
+    /// <summary>
+    /// Maximum wrapping width used to compute <see cref="_cachedLayoutTokens"/>, or <see cref="double.NaN"/> when invalid.
+    /// </summary>
+    private double _cachedLayoutWidth = double.NaN;
+
+    /// <summary>
+    /// Widest laid-out line width corresponding to <see cref="_cachedLayoutTokens"/>.
+    /// </summary>
+    private double _cachedMaxLineWidth;
+
+    /// <summary>
+    /// Total laid-out line count corresponding to <see cref="_cachedLayoutTokens"/>.
+    /// </summary>
+    private int _cachedLineCount;
+
+    /// <summary>
+    /// DPI at which <see cref="_cachedLayoutTokens"/> was measured.
+    /// </summary>
+    private uint _cachedLayoutDpi;
+
+    /// <summary>
+    /// Font family name used when <see cref="_cachedLayoutTokens"/> was measured.
+    /// </summary>
+    private string? _cachedLayoutFontFamily;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="NaiveHighlight"/> class.
@@ -216,6 +251,7 @@ public class NaiveHighlight : Control
             if (_highlightFontWeight != value)
             {
                 _highlightFontWeight = value;
+                InvalidateLayoutCache();
                 InvalidateMeasure();
                 InvalidateVisual();
             }
@@ -251,6 +287,7 @@ public class NaiveHighlight : Control
             if (Math.Abs(_highlightPaddingX - clamped) > 0.001)
             {
                 _highlightPaddingX = clamped;
+                InvalidateLayoutCache();
                 InvalidateMeasure();
                 InvalidateVisual();
             }
@@ -269,6 +306,7 @@ public class NaiveHighlight : Control
             if (Math.Abs(_textFontSize - normalized) > 0.001)
             {
                 _textFontSize = normalized;
+                InvalidateLayoutCache();
                 InvalidateMeasure();
                 InvalidateVisual();
             }
@@ -439,7 +477,9 @@ public class NaiveHighlight : Control
                     RegexOptions options = caseSensitive
                         ? RegexOptions.CultureInvariant
                         : RegexOptions.IgnoreCase | RegexOptions.CultureInvariant;
-                    foreach (Match match in Regex.Matches(text, pattern, options))
+                    foreach (
+                        Match match in Regex.Matches(text, pattern, options, RegexMatchTimeout)
+                    )
                     {
                         if (match.Success && match.Length > 0)
                         {
@@ -447,9 +487,9 @@ public class NaiveHighlight : Control
                         }
                     }
                 }
-                catch (ArgumentException)
+                catch (Exception ex) when (ex is ArgumentException or RegexMatchTimeoutException)
                 {
-                    // Ignore malformed user-supplied regex patterns gracefully.
+                    // Ignore malformed or pathologically backtracking user-supplied regex patterns gracefully.
                 }
             }
         }
@@ -553,8 +593,32 @@ public class NaiveHighlight : Control
         double padX = _highlightPaddingX;
 
         List<LayoutToken> tokens = LayoutTokens(Bounds.Width, out _, out _);
-        foreach (LayoutToken tok in tokens)
+        IGraphicsFactory factory = GetGraphicsFactory();
+        uint dpi = GetDpi();
+        TextRunStyle textRunStyle = GetTextRunStyle();
+
+        int firstVisibleLine = 0;
+        int lastVisibleLine = int.MaxValue;
+        Rect? clipOpt = context.GetClipBoundsLocal();
+        if (clipOpt is { Width: > 0.0, Height: > 0.0 } clip && lineH > 0.0)
         {
+            firstVisibleLine = Math.Max(0, (int)Math.Floor((clip.Y - Bounds.Y) / lineH));
+            lastVisibleLine = (int)Math.Floor((clip.Bottom - Bounds.Y) / lineH);
+        }
+
+        for (int i = 0; i < tokens.Count; i++)
+        {
+            LayoutToken tok = tokens[i];
+            if (tok.LineIndex < firstVisibleLine)
+            {
+                continue;
+            }
+
+            if (tok.LineIndex > lastVisibleLine)
+            {
+                break;
+            }
+
             double x = Bounds.X + tok.X;
             double y = Bounds.Y + tok.LineIndex * lineH;
 
@@ -577,9 +641,9 @@ public class NaiveHighlight : Control
             );
             NaiveTextDrawing.Draw(
                 context,
-                GetGraphicsFactory(),
-                GetDpi(),
-                GetTextRunStyle(),
+                factory,
+                dpi,
+                in textRunStyle,
                 tok.Text,
                 textRect,
                 tok.IsHighlighted ? hiFg : normalFg,
@@ -598,13 +662,23 @@ public class NaiveHighlight : Control
     }
 
     /// <summary>
-    /// Invalidates cached highlight segments and triggers re-layout and repaint.
+    /// Invalidates cached highlight segments and positioned layout tokens, then triggers re-layout and repaint.
     /// </summary>
     private void InvalidateSegments()
     {
         _cachedSegments = null;
+        InvalidateLayoutCache();
         InvalidateMeasure();
         InvalidateVisual();
+    }
+
+    /// <summary>
+    /// Clears cached positioned inline layout tokens so the next measure or render recomputes line breaks.
+    /// </summary>
+    private void InvalidateLayoutCache()
+    {
+        _cachedLayoutTokens = null;
+        _cachedLayoutWidth = double.NaN;
     }
 
     /// <summary>
@@ -646,6 +720,37 @@ public class NaiveHighlight : Control
         out int lineCount
     )
     {
+        // Resolve the graphics backend once per layout pass so headless measurements do not throw per token.
+        IGraphicsFactory? factory = null;
+        uint dpi = 96;
+        TextRunStyle textRunStyle = default;
+        try
+        {
+            factory = GetGraphicsFactory();
+            dpi = GetDpi();
+            textRunStyle = GetTextRunStyle();
+        }
+        catch (InvalidOperationException)
+        {
+            factory = null;
+        }
+
+        string currentFontFamily = textRunStyle.FontFamily ?? FontFamily;
+        bool widthMatches = double.IsPositiveInfinity(maxWidth)
+            ? double.IsPositiveInfinity(_cachedLayoutWidth)
+            : Math.Abs(_cachedLayoutWidth - maxWidth) <= 0.01;
+        if (
+            _cachedLayoutTokens is not null
+            && widthMatches
+            && _cachedLayoutDpi == dpi
+            && string.Equals(_cachedLayoutFontFamily, currentFontFamily, StringComparison.Ordinal)
+        )
+        {
+            maxLineWidth = _cachedMaxLineWidth;
+            lineCount = _cachedLineCount;
+            return _cachedLayoutTokens;
+        }
+
         List<LayoutToken> placed = [];
         List<NaiveHighlightSegment> segments = GetSegments();
 
@@ -680,7 +785,7 @@ public class NaiveHighlight : Control
                     FontWeight weight = seg.IsHighlighted
                         ? (_highlightFontWeight ?? FontWeight.Medium)
                         : FontWeight.Normal;
-                    double textW = MeasureSpanWidth(piece, weight);
+                    double textW = MeasureSpanWidth(factory, dpi, in textRunStyle, piece, weight);
                     double totalW = textW + (seg.IsHighlighted ? _highlightPaddingX * 2.0 : 0.0);
 
                     if (!double.IsInfinity(maxWidth) && curX > 0.0 && curX + totalW > maxWidth)
@@ -697,7 +802,13 @@ public class NaiveHighlight : Control
                                 continue;
                             }
 
-                            textW = MeasureSpanWidth(trimmed, weight);
+                            textW = MeasureSpanWidth(
+                                factory,
+                                dpi,
+                                in textRunStyle,
+                                trimmed,
+                                weight
+                            );
                             totalW = textW;
                             placed.Add(new LayoutToken(trimmed, false, curX, curLine, totalW));
                             curX += totalW;
@@ -714,6 +825,12 @@ public class NaiveHighlight : Control
         widest = Math.Max(widest, curX);
         maxLineWidth = widest;
         lineCount = curLine + 1;
+        _cachedLayoutTokens = placed;
+        _cachedLayoutWidth = maxWidth;
+        _cachedMaxLineWidth = widest;
+        _cachedLineCount = lineCount;
+        _cachedLayoutDpi = dpi;
+        _cachedLayoutFontFamily = currentFontFamily;
         return placed;
     }
 
@@ -761,8 +878,17 @@ public class NaiveHighlight : Control
     }
 
     /// <summary>
-    /// Measures a single inline run width with a headless fallback when no graphics backend is registered.
+    /// Measures a single inline run width using hoisted graphics context state, falling back linearly in headless mode.
     /// </summary>
+    /// <param name="factory">
+    /// Graphics factory, or <see langword="null"/> when no backend is active.
+    /// </param>
+    /// <param name="dpi">
+    /// Active monitor DPI.
+    /// </param>
+    /// <param name="textRunStyle">
+    /// Hoisted base text run style.
+    /// </param>
     /// <param name="text">
     /// Run text.
     /// </param>
@@ -772,27 +898,31 @@ public class NaiveHighlight : Control
     /// <returns>
     /// Width in DIPs.
     /// </returns>
-    private double MeasureSpanWidth(string text, FontWeight weight)
+    private double MeasureSpanWidth(
+        IGraphicsFactory? factory,
+        uint dpi,
+        in TextRunStyle textRunStyle,
+        string text,
+        FontWeight weight
+    )
     {
-        try
-        {
-            Size s = NaiveTextDrawing.Measure(
-                GetGraphicsFactory(),
-                GetDpi(),
-                GetTextRunStyle(),
-                text,
-                double.PositiveInfinity,
-                fontSize: _textFontSize,
-                fontWeight: weight,
-                wrapping: TextWrapping.NoWrap,
-                transient: true
-            );
-            return s.Width;
-        }
-        catch (InvalidOperationException)
+        if (factory is null)
         {
             return text.Length * _textFontSize * 0.62;
         }
+
+        Size s = NaiveTextDrawing.Measure(
+            factory,
+            dpi,
+            in textRunStyle,
+            text,
+            double.PositiveInfinity,
+            fontSize: _textFontSize,
+            fontWeight: weight,
+            wrapping: TextWrapping.NoWrap,
+            transient: true
+        );
+        return s.Width;
     }
 
     /// <summary>

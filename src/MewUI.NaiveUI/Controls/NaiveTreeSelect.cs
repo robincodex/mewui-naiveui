@@ -210,6 +210,25 @@ public class NaiveTreeSelect : UserControl
     private readonly List<NaiveTreeSelectOption> _options = [];
 
     /// <summary>
+    /// Ordinal key-to-option lookup table rebuilt whenever options or async-loaded subtrees change,
+    /// keeping key lookups O(1) instead of recursively scanning the tree.
+    /// </summary>
+    private readonly Dictionary<string, NaiveTreeSelectOption> _optionIndex = new(
+        StringComparer.Ordinal
+    );
+
+    /// <summary>
+    /// Cached keys of unchecked ancestor nodes that currently have at least one checked descendant
+    /// in cascade mode, keeping per-row <see cref="ComputeNodeCheckState"/> O(1) during rendering.
+    /// </summary>
+    private readonly HashSet<string> _indeterminateKeys = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// Indicates whether <see cref="_indeterminateKeys"/> must be recomputed before the next cascade check-state lookup.
+    /// </summary>
+    private bool _indeterminateDirty = true;
+
+    /// <summary>
     /// Keys of currently expanded branch nodes.
     /// </summary>
     private readonly HashSet<string> _expandedKeys = new(StringComparer.Ordinal);
@@ -766,9 +785,15 @@ public class NaiveTreeSelect : UserControl
             }
 
             _isCascade = value;
+            _indeterminateDirty = true;
             if (_isCascade && _checkedKeys.Count > 0)
             {
                 NormalizeCascadeState();
+            }
+            else if (!_isCascade)
+            {
+                _indeterminateKeys.Clear();
+                _indeterminateDirty = false;
             }
 
             RecomputeResponsiveTagLimit();
@@ -1162,6 +1187,8 @@ public class NaiveTreeSelect : UserControl
         List<NaiveTreeSelectOption> nextOptions = [.. options];
         _options.Clear();
         _options.AddRange(nextOptions);
+        RebuildOptionIndex();
+        _indeterminateDirty = true;
         if (_defaultExpandAll)
         {
             ExpandAllNodes(notify: false);
@@ -1170,6 +1197,11 @@ public class NaiveTreeSelect : UserControl
         if (_isCascade && _checkedKeys.Count > 0)
         {
             NormalizeCascadeState();
+        }
+        else if (_checkedKeys.Count == 0)
+        {
+            _indeterminateKeys.Clear();
+            _indeterminateDirty = false;
         }
 
         RecomputeResponsiveTagLimit();
@@ -1896,6 +1928,8 @@ public class NaiveTreeSelect : UserControl
         if (_isMultiple)
         {
             _checkedKeys.Clear();
+            _indeterminateKeys.Clear();
+            _indeterminateDirty = false;
             _value = null;
             RecomputeResponsiveTagLimit();
             RebuildTriggerContent();
@@ -1911,6 +1945,8 @@ public class NaiveTreeSelect : UserControl
         {
             _value = null;
             _checkedKeys.Clear();
+            _indeterminateKeys.Clear();
+            _indeterminateDirty = false;
             RebuildTriggerContent();
             UpdateTrailingIndicator();
             RefreshOpenPopup(reposition: false);
@@ -1956,6 +1992,10 @@ public class NaiveTreeSelect : UserControl
         else if (!_checkedKeys.Remove(key))
         {
             return;
+        }
+        else
+        {
+            _indeterminateDirty = true;
         }
 
         IReadOnlyList<string> effective = ComputeEffectiveSelectedKeys();
@@ -2047,6 +2087,8 @@ public class NaiveTreeSelect : UserControl
             {
                 _checkedKeys.Remove(option.Key);
             }
+
+            _indeterminateDirty = true;
         }
 
         CommitMultipleChange();
@@ -2079,6 +2121,7 @@ public class NaiveTreeSelect : UserControl
                 _checkedKeys.Remove(option.Key);
             }
 
+            _indeterminateDirty = true;
             CommitMultipleChange();
             return;
         }
@@ -2629,6 +2672,7 @@ public class NaiveTreeSelect : UserControl
         {
             if (option.HasChildren)
             {
+                RebuildOptionIndex();
                 _expandedKeys.Add(option.Key);
                 if (_isCascade && _checkedKeys.Contains(option.Key))
                 {
@@ -2636,6 +2680,10 @@ public class NaiveTreeSelect : UserControl
                     UpdateAncestorCascadeStates();
                     RecomputeResponsiveTagLimit();
                     RebuildTriggerContent();
+                }
+                else
+                {
+                    _indeterminateDirty = true;
                 }
 
                 ExpandedKeysChanged?.Invoke([.. _expandedKeys]);
@@ -2719,6 +2767,11 @@ public class NaiveTreeSelect : UserControl
         {
             UpdateAncestorCascadeStates();
         }
+        else
+        {
+            _indeterminateKeys.Clear();
+            _indeterminateDirty = false;
+        }
 
         IReadOnlyList<string> effective = ComputeEffectiveSelectedKeys();
         _value = effective.Count > 0 ? effective[0] : null;
@@ -2787,35 +2840,47 @@ public class NaiveTreeSelect : UserControl
     }
 
     /// <summary>
-    /// Recomputes parent checked keys bottom-up so a parent is checked iff all of its checkable children are checked.
+    /// Recomputes parent checked keys and <see cref="_indeterminateKeys"/> in a single bottom-up pass so a parent
+    /// is checked iff all of its checkable children are checked, and indeterminate iff unchecked with any checked descendant.
     /// </summary>
     private void UpdateAncestorCascadeStates()
     {
+        _indeterminateKeys.Clear();
         for (int i = 0; i < _options.Count; i++)
         {
             UpdateNodeCascadeStateRecursive(_options[i]);
         }
+
+        _indeterminateDirty = false;
     }
 
     /// <summary>
-    /// Recursively updates a single subtree's parent check status bottom-up.
+    /// Recursively updates a single subtree's parent check and indeterminate status bottom-up.
     /// </summary>
     /// <param name="node">
     /// Node to evaluate.
     /// </param>
-    private void UpdateNodeCascadeStateRecursive(NaiveTreeSelectOption node)
+    /// <returns>
+    /// <c>true</c> if <paramref name="node"/> or any of its descendants is checked.
+    /// </returns>
+    private bool UpdateNodeCascadeStateRecursive(NaiveTreeSelectOption node)
     {
         if (!node.HasChildren)
         {
-            return;
+            return _checkedKeys.Contains(node.Key);
         }
 
         bool hasCheckableChild = false;
         bool allCheckableChildrenChecked = true;
+        bool hasAnyCheckedDescendant = false;
         for (int i = 0; i < node.Children.Count; i++)
         {
             NaiveTreeSelectOption child = node.Children[i];
-            UpdateNodeCascadeStateRecursive(child);
+            if (UpdateNodeCascadeStateRecursive(child))
+            {
+                hasAnyCheckedDescendant = true;
+            }
+
             if (child.Disabled || child.CheckboxDisabled)
             {
                 continue;
@@ -2839,10 +2904,69 @@ public class NaiveTreeSelect : UserControl
                 _checkedKeys.Remove(node.Key);
             }
         }
+
+        bool isSelfChecked = _checkedKeys.Contains(node.Key);
+        if (!isSelfChecked && hasAnyCheckedDescendant)
+        {
+            _indeterminateKeys.Add(node.Key);
+        }
+
+        return isSelfChecked || hasAnyCheckedDescendant;
     }
 
     /// <summary>
-    /// Computes the tri-state checkbox visual state for <paramref name="node"/>.
+    /// Rebuilds <see cref="_indeterminateKeys"/> lazily in O(N) whenever <see cref="_indeterminateDirty"/> is set.
+    /// </summary>
+    private void EnsureIndeterminateStates()
+    {
+        if (!_indeterminateDirty)
+        {
+            return;
+        }
+
+        _indeterminateKeys.Clear();
+        if (_isMultiple && _isCascade && _checkedKeys.Count > 0)
+        {
+            for (int i = 0; i < _options.Count; i++)
+            {
+                ComputeIndeterminateRecursive(_options[i]);
+            }
+        }
+
+        _indeterminateDirty = false;
+    }
+
+    /// <summary>
+    /// Populates <see cref="_indeterminateKeys"/> for unchecked ancestors with at least one checked descendant.
+    /// </summary>
+    /// <param name="node">
+    /// Subtree root to inspect.
+    /// </param>
+    /// <returns>
+    /// <c>true</c> if <paramref name="node"/> or any descendant is checked.
+    /// </returns>
+    private bool ComputeIndeterminateRecursive(NaiveTreeSelectOption node)
+    {
+        bool hasAnyCheckedDescendant = false;
+        for (int i = 0; i < node.Children.Count; i++)
+        {
+            if (ComputeIndeterminateRecursive(node.Children[i]))
+            {
+                hasAnyCheckedDescendant = true;
+            }
+        }
+
+        bool isSelfChecked = _checkedKeys.Contains(node.Key);
+        if (!isSelfChecked && hasAnyCheckedDescendant)
+        {
+            _indeterminateKeys.Add(node.Key);
+        }
+
+        return isSelfChecked || hasAnyCheckedDescendant;
+    }
+
+    /// <summary>
+    /// Computes the tri-state checkbox visual state for <paramref name="node"/> in O(1) using cached indeterminate keys.
     /// </summary>
     /// <param name="node">
     /// Target tree node.
@@ -2871,32 +2995,10 @@ public class NaiveTreeSelect : UserControl
             return TreeCheckState.Checked;
         }
 
-        return HasAnyCheckedDescendant(node)
+        EnsureIndeterminateStates();
+        return _indeterminateKeys.Contains(node.Key)
             ? TreeCheckState.Indeterminate
             : TreeCheckState.Unchecked;
-    }
-
-    /// <summary>
-    /// Checks whether any descendant of <paramref name="node"/> is currently present in <see cref="_checkedKeys"/>.
-    /// </summary>
-    /// <param name="node">
-    /// Ancestor node.
-    /// </param>
-    /// <returns>
-    /// <c>true</c> if at least one descendant is checked.
-    /// </returns>
-    private bool HasAnyCheckedDescendant(NaiveTreeSelectOption node)
-    {
-        for (int i = 0; i < node.Children.Count; i++)
-        {
-            NaiveTreeSelectOption child = node.Children[i];
-            if (_checkedKeys.Contains(child.Key) || HasAnyCheckedDescendant(child))
-            {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     /// <summary>
@@ -4047,7 +4149,35 @@ public class NaiveTreeSelect : UserControl
         _formatLabel is not null ? (_formatLabel(option) ?? string.Empty) : option.Label;
 
     /// <summary>
-    /// Recursively locates an option by key across <see cref="_options"/>.
+    /// Rebuilds <see cref="_optionIndex"/> in pre-order across <see cref="_options"/> so key lookups run in O(1).
+    /// </summary>
+    private void RebuildOptionIndex()
+    {
+        _optionIndex.Clear();
+        IndexOptionsRecursive(_options);
+    }
+
+    /// <summary>
+    /// Recursively inserts nodes from <paramref name="nodes"/> into <see cref="_optionIndex"/>, preserving first-match-wins precedence.
+    /// </summary>
+    /// <param name="nodes">
+    /// Sibling node list to index.
+    /// </param>
+    private void IndexOptionsRecursive(IReadOnlyList<NaiveTreeSelectOption> nodes)
+    {
+        for (int i = 0; i < nodes.Count; i++)
+        {
+            NaiveTreeSelectOption node = nodes[i];
+            _optionIndex.TryAdd(node.Key, node);
+            if (node.HasChildren)
+            {
+                IndexOptionsRecursive(node.Children);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Locates an option by key across <see cref="_options"/> in O(1) via <see cref="_optionIndex"/>.
     /// </summary>
     /// <param name="key">
     /// Node key to search for.
@@ -4056,45 +4186,7 @@ public class NaiveTreeSelect : UserControl
     /// Matching <see cref="NaiveTreeSelectOption"/>, or <c>null</c>.
     /// </returns>
     private NaiveTreeSelectOption? FindOptionByKey(string key) =>
-        FindOptionRecursive(_options, key);
-
-    /// <summary>
-    /// Recursively searches a node list for a matching key.
-    /// </summary>
-    /// <param name="nodes">
-    /// Sibling node list.
-    /// </param>
-    /// <param name="key">
-    /// Target key.
-    /// </param>
-    /// <returns>
-    /// Matching node, or <c>null</c>.
-    /// </returns>
-    private static NaiveTreeSelectOption? FindOptionRecursive(
-        IReadOnlyList<NaiveTreeSelectOption> nodes,
-        string key
-    )
-    {
-        for (int i = 0; i < nodes.Count; i++)
-        {
-            NaiveTreeSelectOption node = nodes[i];
-            if (string.Equals(node.Key, key, StringComparison.Ordinal))
-            {
-                return node;
-            }
-
-            if (node.HasChildren)
-            {
-                NaiveTreeSelectOption? found = FindOptionRecursive(node.Children, key);
-                if (found is not null)
-                {
-                    return found;
-                }
-            }
-        }
-
-        return null;
-    }
+        _optionIndex.TryGetValue(key, out NaiveTreeSelectOption? node) ? node : null;
 
     /// <summary>
     /// Recursively builds the root-to-node option path for <paramref name="key"/>.
@@ -4643,6 +4735,10 @@ public class NaiveTreeSelect : UserControl
                 );
             }
 
+            IGraphicsFactory factory = GetGraphicsFactory();
+            uint dpi = GetDpi();
+            TextRunStyle textRunStyle = GetTextRunStyle();
+
             for (int i = firstRow; i <= lastRow; i++)
             {
                 FlattenedTreeRow row = rows[i];
@@ -4806,9 +4902,9 @@ public class NaiveTreeSelect : UserControl
 
                 NaiveTextDrawing.Draw(
                     context,
-                    GetGraphicsFactory(),
-                    GetDpi(),
-                    GetTextRunStyle(),
+                    factory,
+                    dpi,
+                    textRunStyle,
                     _owner.FormatNodeLabel(opt),
                     labelRect,
                     textColor,

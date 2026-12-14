@@ -1,6 +1,7 @@
 using Aprillz.MewUI;
 using Aprillz.MewUI.Controls;
 using Aprillz.MewUI.Rendering;
+using Aprillz.MewUI.Text;
 
 namespace MewUI.NaiveUI.Controls;
 
@@ -292,6 +293,9 @@ public class NaiveSteps : Control
     private void RenderHorizontal(IGraphicsContext context, NaivePalette palette, double badgeSize)
     {
         double slotWidth = Bounds.Width / _items.Count;
+        IGraphicsFactory factory = GetGraphicsFactory();
+        uint dpi = GetDpi();
+        TextRunStyle textRunStyle = GetTextRunStyle();
 
         for (int i = 0; i < _items.Count; i++)
         {
@@ -308,9 +312,9 @@ public class NaiveSteps : Control
                 status == NaiveStepStatus.Process ? FontWeight.SemiBold : FontWeight.Medium;
 
             Size titleSize = NaiveTextDrawing.Measure(
-                GetGraphicsFactory(),
-                GetDpi(),
-                GetTextRunStyle(),
+                factory,
+                dpi,
+                in textRunStyle,
                 item.Title,
                 double.PositiveInfinity,
                 fontSize: titleFontSize,
@@ -334,9 +338,9 @@ public class NaiveSteps : Control
             );
             NaiveTextDrawing.Draw(
                 context,
-                GetGraphicsFactory(),
-                GetDpi(),
-                GetTextRunStyle(),
+                factory,
+                dpi,
+                in textRunStyle,
                 item.Title,
                 titleRect,
                 titleColor,
@@ -360,9 +364,9 @@ public class NaiveSteps : Control
                 );
                 NaiveTextDrawing.Draw(
                     context,
-                    GetGraphicsFactory(),
-                    GetDpi(),
-                    GetTextRunStyle(),
+                    factory,
+                    dpi,
+                    in textRunStyle,
                     item.Description,
                     descRect,
                     palette.Text3,
@@ -415,7 +419,23 @@ public class NaiveSteps : Control
     private void RenderVertical(IGraphicsContext context, NaivePalette palette, double badgeSize)
     {
         const double rowHeight = 62.0;
-        for (int i = 0; i < _items.Count; i++)
+        IGraphicsFactory factory = GetGraphicsFactory();
+        uint dpi = GetDpi();
+        TextRunStyle textRunStyle = GetTextRunStyle();
+
+        int firstIndex = 0;
+        int lastIndex = _items.Count - 1;
+        Rect? clipOpt = context.GetClipBoundsLocal();
+        if (clipOpt is { Width: > 0.0, Height: > 0.0 } clip)
+        {
+            firstIndex = Math.Max(0, (int)Math.Floor((clip.Y - Bounds.Y) / rowHeight) - 1);
+            lastIndex = Math.Min(
+                _items.Count - 1,
+                (int)Math.Floor((clip.Bottom - Bounds.Y) / rowHeight) + 1
+            );
+        }
+
+        for (int i = firstIndex; i <= lastIndex; i++)
         {
             NaiveStepItem item = _items[i];
             NaiveStepStatus status = ResolveStepStatus(i);
@@ -452,9 +472,9 @@ public class NaiveSteps : Control
 
             NaiveTextDrawing.Draw(
                 context,
-                GetGraphicsFactory(),
-                GetDpi(),
-                GetTextRunStyle(),
+                factory,
+                dpi,
+                in textRunStyle,
                 item.Title,
                 new Rect(textX, y, textW, badgeSize),
                 titleColor,
@@ -472,9 +492,9 @@ public class NaiveSteps : Control
             {
                 NaiveTextDrawing.Draw(
                     context,
-                    GetGraphicsFactory(),
-                    GetDpi(),
-                    GetTextRunStyle(),
+                    factory,
+                    dpi,
+                    in textRunStyle,
                     item.Description,
                     new Rect(textX, y + badgeSize + 2.0, textW, 24.0),
                     palette.Text3,

@@ -1,6 +1,7 @@
 using Aprillz.MewUI;
 using Aprillz.MewUI.Controls;
 using Aprillz.MewUI.Rendering;
+using Aprillz.MewUI.Text;
 
 namespace MewUI.NaiveUI.Controls;
 
@@ -118,10 +119,25 @@ public class NaiveTimeline : Control
         }
 
         NaivePalette palette = NaiveTheme.ResolvePalette(Theme);
+        IGraphicsFactory factory = GetGraphicsFactory();
+        uint dpi = GetDpi();
+        TextRunStyle textRunStyle = GetTextRunStyle();
         const double ringDiameter = 12.0;
         double centerX = Bounds.X + 8.0;
 
-        for (int i = 0; i < _items.Count; i++)
+        int firstIndex = 0;
+        int lastIndex = _items.Count - 1;
+        Rect? clipOpt = context.GetClipBoundsLocal();
+        if (clipOpt is { Width: > 0.0, Height: > 0.0 } clip)
+        {
+            firstIndex = Math.Max(0, (int)Math.Floor((clip.Y - Bounds.Y) / ItemRowHeight) - 1);
+            lastIndex = Math.Min(
+                _items.Count - 1,
+                (int)Math.Floor((clip.Bottom - Bounds.Y) / ItemRowHeight) + 1
+            );
+        }
+
+        for (int i = firstIndex; i <= lastIndex; i++)
         {
             NaiveTimelineItem item = _items[i];
             double rowY = Bounds.Y + i * ItemRowHeight;
@@ -152,9 +168,9 @@ public class NaiveTimeline : Control
 
             NaiveTextDrawing.Draw(
                 context,
-                GetGraphicsFactory(),
-                GetDpi(),
-                GetTextRunStyle(),
+                factory,
+                dpi,
+                in textRunStyle,
                 item.Title,
                 new Rect(textX, rowY, textW, 20.0),
                 palette.Text1,
@@ -173,9 +189,9 @@ public class NaiveTimeline : Control
             {
                 NaiveTextDrawing.Draw(
                     context,
-                    GetGraphicsFactory(),
-                    GetDpi(),
-                    GetTextRunStyle(),
+                    factory,
+                    dpi,
+                    in textRunStyle,
                     item.Content,
                     new Rect(textX, subY, textW, 18.0),
                     palette.Text2,
@@ -195,9 +211,9 @@ public class NaiveTimeline : Control
             {
                 NaiveTextDrawing.Draw(
                     context,
-                    GetGraphicsFactory(),
-                    GetDpi(),
-                    GetTextRunStyle(),
+                    factory,
+                    dpi,
+                    in textRunStyle,
                     item.Time,
                     new Rect(textX, subY, textW, 16.0),
                     palette.Text3,
