@@ -986,3 +986,82 @@ public enum NaiveCarouselTrigger
     /// </summary>
     Hover,
 }
+
+/// <summary>
+/// Defines sorting directions for columns in <c>NaiveDataTable&lt;TItem&gt;</c>.
+/// </summary>
+public enum NaiveDataTableSortOrder
+{
+    /// <summary>
+    /// Column is not actively sorted.
+    /// </summary>
+    None,
+
+    /// <summary>
+    /// Column is sorted in ascending order.
+    /// </summary>
+    Ascend,
+
+    /// <summary>
+    /// Column is sorted in descending order.
+    /// </summary>
+    Descend,
+}
+
+/// <summary>
+/// Defines horizontal column pinning sides for <c>NaiveDataTable&lt;TItem&gt;</c> when scrolling horizontally.
+/// </summary>
+public enum NaiveDataTableFixedSide
+{
+    /// <summary>
+    /// Column scrolls normally with the table body.
+    /// </summary>
+    None,
+
+    /// <summary>
+    /// Column remains pinned to the left edge of the table viewport.
+    /// </summary>
+    Left,
+
+    /// <summary>
+    /// Column remains pinned to the right edge of the table viewport.
+    /// </summary>
+    Right,
+}
+
+/// <summary>
+/// Defines row selection modes for <c>NaiveDataTable&lt;TItem&gt;</c>.
+/// </summary>
+public enum NaiveDataTableSelectionMode
+{
+    /// <summary>
+    /// Disables the leading selection column (single-row click highlight still works).
+    /// </summary>
+    None,
+
+    /// <summary>
+    /// Renders checkboxes with a tri-state Select All header checkbox.
+    /// </summary>
+    Multiple,
+
+    /// <summary>
+    /// Renders single-choice radio indicators allowing at most one checked row at a time.
+    /// </summary>
+    Single,
+}
+
+/// <summary>
+/// Defines vertical placement of the summary row in <c>NaiveDataTable&lt;TItem&gt;</c>.
+/// </summary>
+public enum NaiveDataTableSummaryPlacement
+{
+    /// <summary>
+    /// Renders the summary row at the bottom of the table body (default).
+    /// </summary>
+    Bottom,
+
+    /// <summary>
+    /// Renders the summary row immediately beneath the table header.
+    /// </summary>
+    Top,
+}

@@ -1,0 +1,260 @@
+using Aprillz.MewUI;
+using Aprillz.MewUI.Controls;
+using MewUI.NaiveUI.Controls;
+using Xunit;
+
+namespace MewUI.NaiveUI.Tests;
+
+/// <summary>
+/// Unit tests covering upgraded <see cref="NaiveDataTable{TItem}"/> features matching NaiveUI's <c>n-data-table</c>.
+/// </summary>
+public sealed class NaiveDataTableUpgradeTests
+{
+    /// <summary>
+    /// Sample employee record for table unit tests.
+    /// </summary>
+    /// <param name="Id">
+    /// Unique identifier.
+    /// </param>
+    /// <param name="Name">
+    /// Employee display name.
+    /// </param>
+    /// <param name="Department">
+    /// Department label.
+    /// </param>
+    /// <param name="Score">
+    /// Numeric performance score.
+    /// </param>
+    /// <param name="Children">
+    /// Optional hierarchical sub-rows for tree data tests.
+    /// </param>
+    private sealed record EmployeeRow(
+        string Id,
+        string Name,
+        string Department,
+        int Score,
+        IReadOnlyList<EmployeeRow>? Children = null
+    );
+
+    /// <summary>
+    /// Verifies <see cref="NaiveDataTableSelectionMode.Multiple"/> (tri-state Select All + disabled rows)
+    /// and <see cref="NaiveDataTableSelectionMode.Single"/> radio selection.
+    /// </summary>
+    [Fact]
+    public void NaiveDataTable_MultipleAndSingleSelection_RespectsDisabledAndSelectAll()
+    {
+        EmployeeRow a = new("1", "Alice", "Eng", 95);
+        EmployeeRow b = new("2", "Bob", "Design", 80);
+        EmployeeRow c = new("3", "Charlie", "Eng", 70);
+
+        NaiveDataTable<EmployeeRow> table = new NaiveDataTable<EmployeeRow>()
+            .SetSelectionMode(NaiveDataTableSelectionMode.Multiple, r => r.Id)
+            .SetRowCheckDisabled(r => r.Id == "2")
+            .AddColumn(new NaiveTableColumn<EmployeeRow>("name", "Name", r => r.Name))
+            .SetItems([a, b, c]);
+
+        Assert.Equal(false, table.GetHeaderCheckState());
+
+        // Disabled row cannot be toggled.
+        table.ToggleRowChecked(b);
+        Assert.Empty(table.CheckedRowKeys);
+
+        // Checking one of two selectable rows yields indeterminate header state.
+        table.ToggleRowChecked(a);
+        Assert.Equal(["1"], table.CheckedRowKeys);
+        Assert.Null(table.GetHeaderCheckState());
+
+        // ToggleAllChecked selects all enabled rows (skipping disabled row "2").
+        table.ToggleAllChecked();
+        Assert.Equal(["1", "3"], table.CheckedRowKeys);
+        Assert.Equal(true, table.GetHeaderCheckState());
+
+        // ToggleAllChecked again clears all enabled rows.
+        table.ToggleAllChecked();
+        Assert.Empty(table.CheckedRowKeys);
+        Assert.Equal(false, table.GetHeaderCheckState());
+
+        // Single radio mode enforces at most one checked key.
+        table.SetSelectionMode(NaiveDataTableSelectionMode.Single);
+        table.ToggleRowChecked(a);
+        Assert.Equal(["1"], table.CheckedRowKeys);
+        table.ToggleRowChecked(c);
+        Assert.Equal(["3"], table.CheckedRowKeys);
+    }
+
+    /// <summary>
+    /// Verifies multi-column priority sorting and column filtering work together cleanly.
+    /// </summary>
+    [Fact]
+    public void NaiveDataTable_MultiColumnPrioritySortAndFiltering_WorkTogether()
+    {
+        NaiveDataTable<EmployeeRow> table = new NaiveDataTable<EmployeeRow>()
+            .AddColumn(
+                new NaiveTableColumn<EmployeeRow>("dept", "Dept", r => r.Department)
+                    .SetSorter(r => r.Department, priority: 2)
+                    .SetFilters(
+                        [
+                            new NaiveDataTableFilterOption("Eng", "Eng"),
+                            new NaiveDataTableFilterOption("Design", "Design"),
+                        ],
+                        (val, row) => row.Department == val
+                    )
+            )
+            .AddColumn(
+                new NaiveTableColumn<EmployeeRow>("score", "Score", r =>
+                    r.Score.ToString()
+                ).SetSorter(r => r.Score, priority: 1)
+            )
+            .SetItems([
+                new EmployeeRow("1", "A", "Eng", 70),
+                new EmployeeRow("2", "B", "Design", 90),
+                new EmployeeRow("3", "C", "Eng", 95),
+                new EmployeeRow("4", "D", "Design", 60),
+            ]);
+
+        // Multi-sort: Dept Ascend (priority 2), then Score Descend (priority 1).
+        table.SetSortOrder("dept", NaiveDataTableSortOrder.Ascend);
+        table.SetSortOrder("score", NaiveDataTableSortOrder.Descend);
+
+        Assert.Equal(2, table.SortOrders.Count);
+        Assert.Equal(["2", "4", "3", "1"], table.DisplayItems.Select(r => r.Id).ToArray());
+
+        // Filter to Eng only -> preserves Score Descend order among Eng rows.
+        table.SetColumnFilter("dept", ["Eng"]);
+        Assert.Equal(["3", "1"], table.DisplayItems.Select(r => r.Id).ToArray());
+
+        table.ClearFilters();
+        Assert.Equal(4, table.DisplayItems.Count);
+
+        table.ClearSorters();
+        Assert.Empty(table.SortOrders);
+        Assert.Equal("1", table.DisplayItems[0].Id);
+    }
+
+    /// <summary>
+    /// Verifies client-side <see cref="NaiveDataTable{TItem}.SetPagination"/> slicing and page-size updates.
+    /// </summary>
+    [Fact]
+    public void NaiveDataTable_PaginationAndSizeChange_SlicePagesCorrectly()
+    {
+        List<EmployeeRow> items = [];
+        for (int i = 1; i <= 8; i++)
+        {
+            items.Add(new EmployeeRow(i.ToString(), $"User {i}", "Eng", i * 10));
+        }
+
+        NaiveDataTable<EmployeeRow> table = new NaiveDataTable<EmployeeRow>()
+            .AddColumn(new NaiveTableColumn<EmployeeRow>("name", "Name", r => r.Name))
+            .SetPagination(pageSize: 3, showSizePicker: true)
+            .SetItems(items);
+
+        Assert.Equal(8, table.DisplayItems.Count);
+        Assert.Equal(3, table.CurrentPageItems.Count);
+        Assert.Equal("User 1", table.CurrentPageItems[0].Name);
+
+        table.Page = 3;
+        Assert.Equal(3, table.Page);
+        Assert.Equal(2, table.CurrentPageItems.Count);
+        Assert.Equal("User 7", table.CurrentPageItems[0].Name);
+
+        // Changing PageSize resets cleanly to Page 1.
+        table.PageSize = 5;
+        Assert.Equal(1, table.Page);
+        Assert.Equal(5, table.CurrentPageItems.Count);
+    }
+
+    /// <summary>
+    /// Verifies expandable detail rows (<see cref="NaiveDataTable{TItem}.RenderExpand"/>) and hierarchical tree data
+    /// (<see cref="NaiveDataTable{TItem}.ChildrenSelector"/>) update flattened rows and measured height.
+    /// </summary>
+    [Fact]
+    public void NaiveDataTable_ExpandableRowsAndTreeData_UpdateRowsAndMeasure()
+    {
+        EmployeeRow child1 = new("1-1", "Subtask A", "Eng", 50);
+        EmployeeRow child2 = new("1-2", "Subtask B", "Eng", 60);
+        EmployeeRow parent = new("1", "Epic", "Eng", 100, [child1, child2]);
+
+        NaiveDataTable<EmployeeRow> treeTable = new NaiveDataTable<EmployeeRow>()
+            .SetRowKey(r => r.Id)
+            .SetTreeData(r => r.Children)
+            .AddColumn(new NaiveTableColumn<EmployeeRow>("name", "Name", r => r.Name))
+            .SetItems([parent]);
+
+        Assert.Single(treeTable.DisplayItems);
+        treeTable.ToggleRowExpand("1");
+        Assert.Equal(3, treeTable.DisplayItems.Count);
+        treeTable.CollapseAll();
+        Assert.Single(treeTable.DisplayItems);
+
+        // Detail expand row increases measured height when expanded.
+        NaiveDataTable<EmployeeRow> expandTable = new NaiveDataTable<EmployeeRow>()
+            .SetRowKey(r => r.Id)
+            .SetExpandable(r => new TextBlock { Text = $"Details for {r.Name}" })
+            .AddColumn(new NaiveTableColumn<EmployeeRow>("name", "Name", r => r.Name))
+            .SetItems([new EmployeeRow("a", "Alpha", "Eng", 90)]);
+
+        expandTable.Measure(new Size(480.0, 600.0));
+        double collapsedH = expandTable.DesiredSize.Height;
+
+        expandTable.ToggleRowExpand("a");
+        expandTable.Measure(new Size(480.0, 600.0));
+        Assert.True(expandTable.DesiredSize.Height > collapsedH);
+    }
+
+    /// <summary>
+    /// Verifies grouped headers, summary row, <see cref="NaiveDataTable{TItem}.MaxHeightOverride"/> clamping,
+    /// custom <see cref="NaiveTableColumn{TItem}.RenderCell"/>, and safe empty-slot disposal.
+    /// </summary>
+    [Fact]
+    public void NaiveDataTable_GroupedHeadersSummaryMaxHeightAndEmptySlot_MeasureCleanly()
+    {
+        TextBlock reusableEmpty = new() { Text = "Nothing matched" };
+
+        NaiveDataTable<EmployeeRow> table = new NaiveDataTable<EmployeeRow>()
+            .SetBorders(bordered: true, singleLine: false, singleColumn: false)
+            .SetScroll(maxHeight: 180.0, scrollX: 720.0)
+            .SetEmpty(reusableEmpty)
+            .AddColumn(
+                new NaiveTableColumn<EmployeeRow>("name", "Name", r => r.Name, width: 140.0)
+                    .SetFixed(NaiveDataTableFixedSide.Left)
+                    .SetResizable(true)
+                    .SetSummary(_ => "Total")
+            )
+            .AddColumn(
+                new NaiveTableColumn<EmployeeRow>(
+                    "metrics",
+                    "Metrics",
+                    [
+                        new NaiveTableColumn<EmployeeRow>("dept", "Dept", r => r.Department),
+                        new NaiveTableColumn<EmployeeRow>(
+                            "score",
+                            "Score",
+                            (r, _) => new NaiveTag(r.Score.ToString(), NaiveStatus.Success),
+                            width: 110.0
+                        ).SetSummary(rows => rows.Sum(x => x.Score).ToString()),
+                    ]
+                )
+            );
+
+        Assert.True(table.HasGroupedHeaders);
+        Assert.True(table.HasSummaryRow);
+        Assert.Equal(3, table.LeafColumns.Count);
+
+        // Empty table measures cleanly.
+        table.Measure(new Size(500.0, 600.0));
+        Assert.True(table.DesiredSize.Height > 0.0);
+
+        // Many rows clamp cleanly to MaxHeightOverride = 180.
+        List<EmployeeRow> many = [];
+        for (int i = 0; i < 20; i++)
+        {
+            many.Add(new EmployeeRow(i.ToString(), $"Row {i}", "Eng", 10));
+        }
+
+        table.SetItems(many);
+        table.Measure(new Size(500.0, 600.0));
+        Assert.True(table.DesiredSize.Height <= 180.5);
+
+        table.Dispose();
+    }
+}
