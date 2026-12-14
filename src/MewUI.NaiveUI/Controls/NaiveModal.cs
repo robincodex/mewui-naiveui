@@ -520,9 +520,12 @@ public static class NaiveModal
         TaskCompletionSource<bool> tcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
         NaiveModalOverlayHost? overlayHost = null;
 
+        void OnOwnerClosed() => Complete(false);
+
         void Complete(bool accepted)
         {
-            if (overlayHost is not null)
+            owner.Closed -= OnOwnerClosed;
+            if (overlayHost is not null && owner.OverlayLayer.Contains(overlayHost))
             {
                 owner.OverlayLayer.Remove(overlayHost);
             }
@@ -532,6 +535,7 @@ public static class NaiveModal
 
         NaiveModalCardSurface card = new(options, Complete);
         overlayHost = new NaiveModalOverlayHost(card, options.MaskClosable, () => Complete(false));
+        owner.Closed += OnOwnerClosed;
         owner.OverlayLayer.Add(overlayHost);
         overlayHost.Focus();
 

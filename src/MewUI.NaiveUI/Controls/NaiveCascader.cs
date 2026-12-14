@@ -2607,7 +2607,12 @@ internal sealed class NaiveCascaderColumnList : Control
             }
         }
 
-        Cursor = hit >= 0 ? CursorType.Hand : null;
+        CursorType? nextCursor = hit >= 0 ? CursorType.Hand : null;
+        if (Cursor != nextCursor)
+        {
+            Cursor = nextCursor;
+        }
+
         if (hit != _hoveredIndex)
         {
             _hoveredIndex = hit;
@@ -2620,11 +2625,16 @@ internal sealed class NaiveCascaderColumnList : Control
     }
 
     /// <summary>
-    /// Clears hover state when the pointer leaves the column.
+    /// Clears hover state and resets cursor when the pointer leaves the column.
     /// </summary>
     protected override void OnMouseLeave()
     {
         base.OnMouseLeave();
+        if (Cursor is not null)
+        {
+            Cursor = null;
+        }
+
         if (_hoveredIndex >= 0)
         {
             _hoveredIndex = -1;

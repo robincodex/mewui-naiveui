@@ -538,12 +538,40 @@ internal sealed class NaiveDrawerOverlayHost : UserControl
     }
 
     /// <summary>
+    /// Stops any active drawer animation clock when detached from the visual tree.
+    /// </summary>
+    /// <param name="oldRoot">
+    /// Previous visual root.
+    /// </param>
+    /// <param name="newRoot">
+    /// New visual root, or <see langword="null"/> when detached.
+    /// </param>
+    protected override void OnVisualRootChanged(Element? oldRoot, Element? newRoot)
+    {
+        base.OnVisualRootChanged(oldRoot, newRoot);
+        if (newRoot is null)
+        {
+            StopClock();
+        }
+    }
+
+    /// <summary>
     /// Stops any active drawer animation clock on disposal.
     /// </summary>
     protected override void OnDispose()
     {
         StopClock();
         base.OnDispose();
+    }
+
+    /// <summary>
+    /// Immediately halts any active slide animation without invoking completion callbacks.
+    /// </summary>
+    internal void CancelAnimation()
+    {
+        _isClosing = true;
+        _progress = 0.0;
+        StopClock();
     }
 
     /// <summary>
@@ -584,8 +612,15 @@ public static class NaiveDrawer
         TaskCompletionSource tcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
         NaiveDrawerOverlayHost? host = null;
 
+        void OnOwnerClosed()
+        {
+            host?.CancelAnimation();
+            FinalizeClose();
+        }
+
         void FinalizeClose()
         {
+            owner.Closed -= OnOwnerClosed;
             if (host is not null && owner.OverlayLayer.Contains(host))
             {
                 owner.OverlayLayer.Remove(host);
@@ -614,6 +649,7 @@ public static class NaiveDrawer
             options.MaskClosable,
             Close
         );
+        owner.Closed += OnOwnerClosed;
         owner.OverlayLayer.Add(host);
         host.StartOpenAnimation();
         host.Focus();

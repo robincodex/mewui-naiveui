@@ -83,6 +83,7 @@ public class NaiveTimeline : Control
     )
     {
         _items.Add(new NaiveTimelineItem(title, content, time, status));
+        InvalidateMeasure();
         InvalidateVisual();
         return this;
     }

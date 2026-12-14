@@ -2083,6 +2083,11 @@ public class NaiveColorPicker : Control
         private Color _cachedAlphaRgb;
 
         /// <summary>
+        /// Window currently holding mouse capture while dragging on the SV square or slider bars.
+        /// </summary>
+        private Window? _captureWindow;
+
+        /// <summary>
         /// Occurs whenever the user drags on the SV square, Hue bar, or Alpha bar.
         /// </summary>
         public event Action<Color>? ColorChanged;
@@ -2212,7 +2217,10 @@ public class NaiveColorPicker : Control
         protected override void OnMouseDown(MouseEventArgs e)
         {
             base.OnMouseDown(e);
-            if (e.Button != MouseButton.Left || NaiveOverlayAnchorHelper.FindWindow(this) is null)
+            if (
+                e.Button != MouseButton.Left
+                || NaiveOverlayAnchorHelper.FindWindow(this) is not Window window
+            )
             {
                 return;
             }
@@ -2233,6 +2241,8 @@ public class NaiveColorPicker : Control
 
             if (_dragTarget != 0)
             {
+                _captureWindow = window;
+                window.CaptureMouse(this);
                 e.Handled = true;
                 ApplyPointer(p);
             }
@@ -2255,22 +2265,41 @@ public class NaiveColorPicker : Control
         }
 
         /// <summary>
-        /// Ends dragging on pointer release.
+        /// Ends dragging on pointer release and releases mouse capture.
         /// </summary>
         /// <param name="e">
         /// Mouse event arguments.
         /// </param>
         protected override void OnMouseUp(MouseEventArgs e)
         {
-            _dragTarget = 0;
+            ReleaseDragCapture();
             base.OnMouseUp(e);
         }
 
         /// <summary>
-        /// Releases cached GPU gradient bitmaps on disposal.
+        /// Releases active mouse capture when detached from the visual tree.
+        /// </summary>
+        /// <param name="oldRoot">
+        /// Previous visual root.
+        /// </param>
+        /// <param name="newRoot">
+        /// New visual root, or <see langword="null"/> when detached.
+        /// </param>
+        protected override void OnVisualRootChanged(Element? oldRoot, Element? newRoot)
+        {
+            base.OnVisualRootChanged(oldRoot, newRoot);
+            if (newRoot is null)
+            {
+                ReleaseDragCapture();
+            }
+        }
+
+        /// <summary>
+        /// Releases active mouse capture and cached GPU gradient bitmaps on disposal.
         /// </summary>
         protected override void OnDispose()
         {
+            ReleaseDragCapture();
             _svImage?.Dispose();
             _hueImage?.Dispose();
             _alphaImage?.Dispose();
@@ -2278,6 +2307,19 @@ public class NaiveColorPicker : Control
             _hueImage = null;
             _alphaImage = null;
             base.OnDispose();
+        }
+
+        /// <summary>
+        /// Ends any active spectrum drag gesture and releases window mouse capture.
+        /// </summary>
+        private void ReleaseDragCapture()
+        {
+            _dragTarget = 0;
+            if (_captureWindow is not null)
+            {
+                _captureWindow.ReleaseMouseCapture();
+                _captureWindow = null;
+            }
         }
 
         /// <summary>

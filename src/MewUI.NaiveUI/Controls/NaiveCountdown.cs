@@ -643,7 +643,7 @@ public class NaiveCountdown : UserControl
     }
 
     /// <summary>
-    /// Stops and clears any active VSync clock or periodic timer.
+    /// Stops, disposes, and clears any active VSync clock or periodic timer.
     /// </summary>
     private void StopAllTimers()
     {
@@ -657,6 +657,7 @@ public class NaiveCountdown : UserControl
         if (_secondTimer is not null)
         {
             _secondTimer.Stop();
+            _secondTimer.Dispose();
             _secondTimer = null;
         }
     }

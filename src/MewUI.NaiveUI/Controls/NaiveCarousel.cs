@@ -2502,13 +2502,14 @@ public class NaiveCarousel : Panel
     }
 
     /// <summary>
-    /// Stops and clears any active autoplay timer.
+    /// Stops, disposes, and clears any active autoplay timer.
     /// </summary>
     private void StopAutoplayTimer()
     {
         if (_autoplayTimer is not null)
         {
             _autoplayTimer.Stop();
+            _autoplayTimer.Dispose();
             _autoplayTimer = null;
         }
     }

@@ -103,7 +103,13 @@ public class NaiveSteps : Control
         get => _orientation;
         set
         {
+            if (_orientation == value)
+            {
+                return;
+            }
+
             _orientation = value;
+            InvalidateMeasure();
             InvalidateVisual();
         }
     }
@@ -116,7 +122,13 @@ public class NaiveSteps : Control
         get => _stepSize;
         set
         {
+            if (_stepSize == value)
+            {
+                return;
+            }
+
             _stepSize = value;
+            InvalidateMeasure();
             InvalidateVisual();
         }
     }
@@ -143,6 +155,7 @@ public class NaiveSteps : Control
     )
     {
         _items.Add(new NaiveStepItem(title, description, statusOverride));
+        InvalidateMeasure();
         InvalidateVisual();
         return this;
     }

@@ -1615,25 +1615,27 @@ public class NaivePopselect : UserControl
     }
 
     /// <summary>
-    /// Stops and clears any active hover-open delay timer.
+    /// Stops, disposes, and clears any active hover-open delay timer.
     /// </summary>
     private void CancelOpenTimer()
     {
         if (_openTimer is not null)
         {
             _openTimer.Stop();
+            _openTimer.Dispose();
             _openTimer = null;
         }
     }
 
     /// <summary>
-    /// Stops and clears any active hover-close grace timer.
+    /// Stops, disposes, and clears any active hover-close grace timer.
     /// </summary>
     private void CancelCloseTimer()
     {
         if (_closeTimer is not null)
         {
             _closeTimer.Stop();
+            _closeTimer.Dispose();
             _closeTimer = null;
         }
     }

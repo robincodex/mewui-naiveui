@@ -242,6 +242,11 @@ public class NaiveUpload : UserControl
     private bool _isDragger;
 
     /// <summary>
+    /// Tracks whether this upload control has been disposed so late async file-dialog continuations are ignored.
+    /// </summary>
+    private bool _isDisposed;
+
+    /// <summary>
     /// Occurs whenever files are added or removed.
     /// </summary>
     public event Action<IReadOnlyList<NaiveUploadFile>>? FilesChanged;
@@ -386,11 +391,23 @@ public class NaiveUpload : UserControl
     }
 
     /// <summary>
+    /// Marks the control disposed so pending asynchronous file-dialog callbacks do not mutate disposed state.
+    /// </summary>
+    protected override void OnDispose()
+    {
+        _isDisposed = true;
+        base.OnDispose();
+    }
+
+    /// <summary>
     /// Opens the platform file dialog asynchronously and appends selected files.
     /// </summary>
+    /// <remarks>
+    /// Catches platform dialog failures so the <see langword="async void"/> UI event handler never crashes the host process.
+    /// </remarks>
     private async void BrowseFilesAsync()
     {
-        if (!IsEffectivelyEnabled || _files.Count >= MaxFiles)
+        if (_isDisposed || !IsEffectivelyEnabled || _files.Count >= MaxFiles)
         {
             return;
         }
@@ -404,7 +421,26 @@ public class NaiveUpload : UserControl
             Filters = Filters,
         };
 
-        string[]? picked = await FileDialog.OpenFilesAsync(options);
+        string[]? picked;
+        try
+        {
+            picked = await FileDialog.OpenFilesAsync(options);
+        }
+        catch (Exception)
+        {
+            // Platform file-dialog errors or cancelled/headless environments must not crash the UI event handler.
+            return;
+        }
+
+        if (
+            _isDisposed
+            || !IsEffectivelyEnabled
+            || (owner is not null && NaiveOverlayAnchorHelper.FindWindow(this) is null)
+        )
+        {
+            return;
+        }
+
         if (picked is not null && picked.Length > 0)
         {
             AddFilePaths(picked);

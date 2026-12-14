@@ -257,4 +257,82 @@ public class NaiveAuditRegressionTests
         carousel.SetSlides(carousel.Slides);
         Assert.Single(carousel.Slides);
     }
+
+    /// <summary>
+    /// Verifies that <see cref="NaiveTimeline.AddItem"/> invalidates layout measure so subsequent
+    /// <see cref="UIElement.Measure"/> calls grow <see cref="UIElement.DesiredSize"/> rather than returning a cached height.
+    /// </summary>
+    [Fact]
+    public void NaiveTimeline_AddItem_InvalidatesMeasureAndUpdatesDesiredHeight()
+    {
+        NaiveTimeline timeline = new NaiveTimeline().AddItem("Step 1");
+        Size constraint = new(360.0, 2000.0);
+
+        timeline.Measure(constraint);
+        double heightWithOne = timeline.DesiredSize.Height;
+
+        timeline.AddItem("Step 2").AddItem("Step 3");
+        timeline.Measure(constraint);
+        double heightWithThree = timeline.DesiredSize.Height;
+
+        Assert.True(heightWithThree > heightWithOne);
+    }
+
+    /// <summary>
+    /// Verifies that <see cref="NaiveSteps"/> invalidates layout measure when orientation, step size, or step count changes.
+    /// </summary>
+    [Fact]
+    public void NaiveSteps_LayoutMutations_InvalidateMeasureAndUpdateDesiredSize()
+    {
+        NaiveSteps steps = new NaiveSteps().AddStep("One", "First").AddStep("Two", "Second");
+        Size constraint = new(480.0, 2000.0);
+
+        steps.Measure(constraint);
+        double horizontalHeight = steps.DesiredSize.Height;
+
+        steps.Orientation = Orientation.Vertical;
+        steps.Measure(constraint);
+        double verticalHeightTwo = steps.DesiredSize.Height;
+        Assert.True(verticalHeightTwo > horizontalHeight);
+
+        steps.AddStep("Three", "Third");
+        steps.Measure(constraint);
+        double verticalHeightThree = steps.DesiredSize.Height;
+        Assert.True(verticalHeightThree > verticalHeightTwo);
+    }
+
+    /// <summary>
+    /// Verifies that closing the host <see cref="Window"/> resolves pending overlay modal and drawer tasks
+    /// and removes their overlay hosts cleanly instead of hanging callers indefinitely.
+    /// </summary>
+    [Fact]
+    public async Task NaiveModalAndDrawer_WhenOwnerWindowCloses_ResolvePendingTasks()
+    {
+        Window modalOwner = new();
+        Task<bool> modalTask = NaiveModal.ShowAsync(
+            modalOwner,
+            new NaiveModalOptions
+            {
+                Title = "Confirm",
+                Message = "Pending modal",
+                Mode = NaiveModalMode.Overlay,
+            }
+        );
+        Assert.False(modalTask.IsCompleted);
+
+        modalOwner.Close();
+        bool accepted = await modalTask.WaitAsync(TimeSpan.FromSeconds(2));
+        Assert.False(accepted);
+
+        Window drawerOwner = new();
+        NaiveDrawerHandle drawerHandle = NaiveDrawer.Show(
+            drawerOwner,
+            new NaiveDrawerOptions { Title = "Drawer", Size = 320.0 }
+        );
+        Assert.False(drawerHandle.ClosedTask.IsCompleted);
+
+        drawerOwner.Close();
+        await drawerHandle.ClosedTask.WaitAsync(TimeSpan.FromSeconds(2));
+        Assert.True(drawerHandle.ClosedTask.IsCompletedSuccessfully);
+    }
 }

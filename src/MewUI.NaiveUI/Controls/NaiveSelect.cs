@@ -4285,7 +4285,12 @@ internal sealed class NaiveSelectTagChip : Control
         }
 
         bool over = _closeHitRect.Contains(e.GetPosition(this));
-        Cursor = over ? CursorType.Hand : null;
+        CursorType? nextCursor = over ? CursorType.Hand : null;
+        if (Cursor != nextCursor)
+        {
+            Cursor = nextCursor;
+        }
+
         if (over != _isCloseHovered)
         {
             _isCloseHovered = over;
@@ -4299,7 +4304,11 @@ internal sealed class NaiveSelectTagChip : Control
     protected override void OnMouseLeave()
     {
         base.OnMouseLeave();
-        Cursor = null;
+        if (Cursor is not null)
+        {
+            Cursor = null;
+        }
+
         if (_isCloseHovered)
         {
             _isCloseHovered = false;

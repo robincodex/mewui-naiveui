@@ -1656,7 +1656,12 @@ internal sealed class NaiveTimeColumnList : Control
         int idx = (int)Math.Floor(pos.Y / RowHeight);
         int hit = idx >= 0 && idx < _items.Count && !_isItemDisabled(_items[idx].Value) ? idx : -1;
 
-        Cursor = hit >= 0 ? CursorType.Hand : null;
+        CursorType? nextCursor = hit >= 0 ? CursorType.Hand : null;
+        if (Cursor != nextCursor)
+        {
+            Cursor = nextCursor;
+        }
+
         if (hit != _hoveredIndex)
         {
             _hoveredIndex = hit;
@@ -1665,11 +1670,16 @@ internal sealed class NaiveTimeColumnList : Control
     }
 
     /// <summary>
-    /// Clears hover highlight immediately when the pointer leaves the column.
+    /// Clears hover highlight and resets cursor immediately when the pointer leaves the column.
     /// </summary>
     protected override void OnMouseLeave()
     {
         base.OnMouseLeave();
+        if (Cursor is not null)
+        {
+            Cursor = null;
+        }
+
         if (_hoveredIndex != -1)
         {
             _hoveredIndex = -1;
