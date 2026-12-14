@@ -74,12 +74,16 @@ public class NaivePopconfirm : UserControl
     /// Trigger control (such as a <see cref="NaiveButton"/>).
     /// </param>
     /// <param name="message">
-    /// Confirmation question text.
+    /// Optional confirmation question text, or <see langword="null"/> to resolve from <see cref="NaiveI18n.Current"/>.
     /// </param>
-    public NaivePopconfirm(Element target, string message)
+    public NaivePopconfirm(Element target, string? message = null)
         : this()
     {
-        Message = message;
+        if (message is not null)
+        {
+            Message = message;
+        }
+
         Target = target;
     }
 
