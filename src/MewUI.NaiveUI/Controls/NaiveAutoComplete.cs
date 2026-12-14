@@ -938,11 +938,13 @@ public class NaiveAutoComplete : UserControl
     /// </returns>
     public NaiveAutoComplete SetOptions(IEnumerable<NaiveAutoCompleteOption> options)
     {
+        ArgumentNullException.ThrowIfNull(options);
+        List<NaiveAutoCompleteOption> nextOptions = [.. options];
         _optionsProvider = null;
         _groupedOptionsProvider = null;
         _staticGroups.Clear();
         _staticOptions.Clear();
-        _staticOptions.AddRange(options);
+        _staticOptions.AddRange(nextOptions);
         RefreshSuggestions(openIfEligible: _isInputFocused || IsOpen);
         return this;
     }
@@ -958,11 +960,13 @@ public class NaiveAutoComplete : UserControl
     /// </returns>
     public NaiveAutoComplete SetGroupedOptions(IEnumerable<NaiveAutoCompleteGroupOption> groups)
     {
+        ArgumentNullException.ThrowIfNull(groups);
+        List<NaiveAutoCompleteGroupOption> nextGroups = [.. groups];
         _optionsProvider = null;
         _groupedOptionsProvider = null;
         _staticOptions.Clear();
         _staticGroups.Clear();
-        _staticGroups.AddRange(groups);
+        _staticGroups.AddRange(nextGroups);
         RefreshSuggestions(openIfEligible: _isInputFocused || IsOpen);
         return this;
     }

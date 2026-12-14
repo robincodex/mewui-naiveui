@@ -243,8 +243,9 @@ public class NaiveTree : Control
     public NaiveTree SetNodes(IEnumerable<NaiveTreeNode> nodes)
     {
         ArgumentNullException.ThrowIfNull(nodes);
+        List<NaiveTreeNode> nextNodes = [.. nodes];
         _nodes.Clear();
-        _nodes.AddRange(nodes);
+        _nodes.AddRange(nextNodes);
         _rowsDirty = true;
         InvalidateMeasure();
         InvalidateVisual();

@@ -548,8 +548,9 @@ public class NaiveMenu : Control
     public NaiveMenu SetOptions(IEnumerable<NaiveMenuOption> options)
     {
         ArgumentNullException.ThrowIfNull(options);
+        List<NaiveMenuOption> nextOptions = [.. options];
         _options.Clear();
-        _options.AddRange(options);
+        _options.AddRange(nextOptions);
         _rowsDirty = true;
         RebuildSelectedAncestors();
         CloseFloatingSubmenu();
@@ -684,8 +685,14 @@ public class NaiveMenu : Control
     public NaiveMenu SetExpandedKeys(IEnumerable<string> keys)
     {
         ArgumentNullException.ThrowIfNull(keys);
-        _expandedKeys.Clear();
+        HashSet<string> nextKeys = new(StringComparer.Ordinal);
         foreach (string key in keys)
+        {
+            nextKeys.Add(key);
+        }
+
+        _expandedKeys.Clear();
+        foreach (string key in nextKeys)
         {
             _expandedKeys.Add(key);
         }

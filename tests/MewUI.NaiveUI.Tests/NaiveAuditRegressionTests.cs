@@ -163,4 +163,98 @@ public class NaiveAuditRegressionTests
         notifService.ClearAllImmediate();
         Assert.Equal(0, notifService.ActiveCount);
     }
+
+    /// <summary>
+    /// Verifies that collection setters across NaiveUI controls materialize incoming sequences before mutating
+    /// backing lists so direct self-writeback, deferred LINQ queries, and mid-enumeration exceptions never lose data.
+    /// </summary>
+    [Fact]
+    public void CollectionSetters_SelfWritebackDeferredLinqAndExceptions_PreserveState()
+    {
+        // NaiveDynamicTags: deferred LINQ query over own Tags property + exception safety.
+        NaiveDynamicTags tags = new NaiveDynamicTags().SetTags(["a", "b", "c"]);
+        tags.SetTags(tags.Tags.Where(x => x != "b"));
+        Assert.Equal(["a", "c"], tags.Tags);
+
+        static IEnumerable<string> ThrowingStrings()
+        {
+            yield return "ok";
+            throw new InvalidOperationException("Enumeration failed");
+        }
+
+        Assert.Throws<InvalidOperationException>(() => tags.SetTags(ThrowingStrings()));
+        Assert.Equal(["a", "c"], tags.Tags);
+
+        // NaiveDynamicInput & NaiveDynamicInput<TItem>.
+        NaiveDynamicInput dynInput = new NaiveDynamicInput().SetValues(["x", "y"]);
+        dynInput.SetValues(dynInput.Values.Where(v => v != "y"));
+        Assert.Equal(["x"], dynInput.Values);
+
+        NaiveDynamicInput<int> genericDyn = new NaiveDynamicInput<int>().SetItems([1, 2, 3]);
+        genericDyn.SetItems(genericDyn.Items.Where(i => i % 2 == 1));
+        Assert.Equal([1, 3], genericDyn.Items);
+
+        // NaiveTransfer.
+        NaiveTransfer transfer = new NaiveTransfer().SetItems(
+            [new NaiveTransferItem("a", "A"), new NaiveTransferItem("b", "B")],
+            ["a"]
+        );
+        transfer.SetItems(transfer.Items, transfer.TargetKeys);
+        Assert.Equal(2, transfer.Items.Count);
+        Assert.Equal(["a"], transfer.TargetKeys);
+
+        // NaiveSelect & NaiveTreeSelect.
+        NaiveSelect select = new NaiveSelect().SetOptions([
+            new NaiveSelectOption("1", "One"),
+            new NaiveSelectOption("2", "Two"),
+        ]);
+        select.SetOptions(select.Options.Where(o => o.Value == "One"));
+        Assert.Single(select.Options);
+
+        NaiveTreeSelect treeSelect = new NaiveTreeSelect().SetOptions([
+            new NaiveTreeSelectOption("1", "One"),
+            new NaiveTreeSelectOption("2", "Two"),
+        ]);
+        treeSelect.SetOptions(treeSelect.Options);
+        Assert.Equal(2, treeSelect.Options.Count);
+
+        // NaiveMenu, NaiveCascader, NaivePopselect, NaiveBreadcrumb, NaiveTree, NaiveDatePicker, NaiveCarousel.
+        NaiveMenu menu = new NaiveMenu().SetOptions([new NaiveMenuOption("m1", "M1")]);
+        menu.SetOptions(menu.Options);
+        Assert.Single(menu.Options);
+
+        NaiveCascader cascader = new NaiveCascader().SetOptions([
+            new NaiveCascaderOption("c1", "C1"),
+        ]);
+        cascader.SetOptions(cascader.Options);
+        Assert.Single(cascader.Options);
+
+        NaivePopselect pop = new NaivePopselect()
+            .SetOptions([new NaiveSelectOption("p1", "P1")])
+            .SetSelectedValues(["p1"]);
+        pop.SetOptions(pop.Options);
+        pop.SetSelectedValues(pop.SelectedValues);
+        Assert.Single(pop.Options);
+        Assert.Equal(["p1"], pop.SelectedValues);
+
+        NaiveBreadcrumb breadcrumb = new NaiveBreadcrumb().SetItems([
+            new NaiveBreadcrumbItem("Home"),
+        ]);
+        breadcrumb.SetItems(breadcrumb.Items);
+        Assert.Single(breadcrumb.Items);
+
+        NaiveTree tree = new NaiveTree().SetNodes([new NaiveTreeNode("n1", "N1")]);
+        tree.SetNodes(tree.Nodes);
+        Assert.Single(tree.Nodes);
+
+        NaiveDatePicker picker = new NaiveDatePicker().SetShortcuts([
+            NaiveDateShortcut.ForDate("Today", () => DateTime.Today),
+        ]);
+        picker.SetShortcuts(picker.Shortcuts);
+        Assert.Single(picker.Shortcuts);
+
+        NaiveCarousel carousel = new NaiveCarousel().SetSlides([new NaiveDivider()]);
+        carousel.SetSlides(carousel.Slides);
+        Assert.Single(carousel.Slides);
+    }
 }

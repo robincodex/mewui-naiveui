@@ -475,8 +475,9 @@ public class NaiveCascader : Control
     public NaiveCascader SetOptions(IEnumerable<NaiveCascaderOption> options)
     {
         ArgumentNullException.ThrowIfNull(options);
+        List<NaiveCascaderOption> nextOptions = [.. options];
         _options.Clear();
-        _options.AddRange(options);
+        _options.AddRange(nextOptions);
         _selectedPath.Clear();
         _checkedValues.Clear();
         InvalidateVisual();
@@ -769,8 +770,9 @@ public class NaiveCascader : Control
     public NaiveCascader SelectValues(IEnumerable<string> values)
     {
         ArgumentNullException.ThrowIfNull(values);
+        List<string> nextValues = [.. values];
         _checkedValues.Clear();
-        foreach (string val in values)
+        foreach (string val in nextValues)
         {
             List<NaiveCascaderOption> path = [];
             if (TryFindPath(_options, val, path) && !path[^1].Disabled)

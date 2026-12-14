@@ -1159,8 +1159,9 @@ public class NaiveTreeSelect : UserControl
     public NaiveTreeSelect SetOptions(IEnumerable<NaiveTreeSelectOption> options)
     {
         ArgumentNullException.ThrowIfNull(options);
+        List<NaiveTreeSelectOption> nextOptions = [.. options];
         _options.Clear();
-        _options.AddRange(options);
+        _options.AddRange(nextOptions);
         if (_defaultExpandAll)
         {
             ExpandAllNodes(notify: false);
@@ -1393,13 +1394,19 @@ public class NaiveTreeSelect : UserControl
     public NaiveTreeSelect SetExpandedKeys(IEnumerable<string> keys)
     {
         ArgumentNullException.ThrowIfNull(keys);
-        _expandedKeys.Clear();
+        HashSet<string> nextKeys = new(StringComparer.Ordinal);
         foreach (string key in keys)
         {
             if (!string.IsNullOrEmpty(key))
             {
-                _expandedKeys.Add(key);
+                nextKeys.Add(key);
             }
+        }
+
+        _expandedKeys.Clear();
+        foreach (string key in nextKeys)
+        {
+            _expandedKeys.Add(key);
         }
 
         RefreshOpenPopup(reposition: true);

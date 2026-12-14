@@ -700,11 +700,9 @@ public class NaiveCarousel : Panel
     /// </returns>
     public NaiveCarousel SetSlides(IEnumerable<Element> slides)
     {
+        List<Element> nextSlides = slides is not null ? [.. slides] : [];
         _slides.Clear();
-        if (slides is not null)
-        {
-            _slides.AddRange(slides);
-        }
+        _slides.AddRange(nextSlides);
 
         _currentIndex = _slides.Count > 0 ? Math.Clamp(_currentIndex, 0, _slides.Count - 1) : 0;
         _displayPosition = _currentIndex;

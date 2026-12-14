@@ -915,21 +915,33 @@ public class NaiveTransfer : UserControl
     )
     {
         ArgumentNullException.ThrowIfNull(items);
-        _items.Clear();
-        _items.AddRange(items);
-        _targetKeys.Clear();
-        _targetKeyOrder.Clear();
-        _legacyTargetMarked.Clear();
 
+        // Materialize both inputs before mutating internal collections so self-writeback (Items/TargetKeys) stays intact.
+        List<NaiveTransferItem> nextItems = [.. items];
+        List<string> nextTargetOrder = [];
+        HashSet<string> nextTargetSet = new(StringComparer.Ordinal);
         if (initialTargetKeys is not null)
         {
             foreach (string key in initialTargetKeys)
             {
-                if (_targetKeys.Add(key))
+                if (nextTargetSet.Add(key))
                 {
-                    _targetKeyOrder.Add(key);
+                    nextTargetOrder.Add(key);
                 }
             }
+        }
+
+        _items.Clear();
+        _items.AddRange(nextItems);
+        _targetKeys.Clear();
+        _targetKeyOrder.Clear();
+        _legacyTargetMarked.Clear();
+
+        for (int i = 0; i < nextTargetOrder.Count; i++)
+        {
+            string key = nextTargetOrder[i];
+            _targetKeys.Add(key);
+            _targetKeyOrder.Add(key);
         }
 
         RebuildAll();

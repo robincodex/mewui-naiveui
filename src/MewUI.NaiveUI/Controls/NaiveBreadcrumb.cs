@@ -95,9 +95,11 @@ public class NaiveBreadcrumb : Control
     public NaiveBreadcrumb SetItems(IEnumerable<NaiveBreadcrumbItem> items)
     {
         ArgumentNullException.ThrowIfNull(items);
+        List<NaiveBreadcrumbItem> nextItems = [.. items];
         _items.Clear();
-        _items.AddRange(items);
+        _items.AddRange(nextItems);
         _hoveredIndex = -1;
+        InvalidateMeasure();
         InvalidateVisual();
         return this;
     }

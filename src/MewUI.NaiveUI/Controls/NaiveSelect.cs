@@ -1065,9 +1065,10 @@ public class NaiveSelect : UserControl
     public NaiveSelect SetOptions(IEnumerable<NaiveSelectOption> options)
     {
         ArgumentNullException.ThrowIfNull(options);
+        List<NaiveSelectOption> nextOptions = [.. options];
         _staticGroups.Clear();
         _staticOptions.Clear();
-        _staticOptions.AddRange(options);
+        _staticOptions.AddRange(nextOptions);
         SyncAfterOptionsChange();
         return this;
     }
@@ -1099,9 +1100,10 @@ public class NaiveSelect : UserControl
     public NaiveSelect SetGroupedOptions(IEnumerable<NaiveSelectGroupOption> groups)
     {
         ArgumentNullException.ThrowIfNull(groups);
+        List<NaiveSelectGroupOption> nextGroups = [.. groups];
         _staticOptions.Clear();
         _staticGroups.Clear();
-        _staticGroups.AddRange(groups);
+        _staticGroups.AddRange(nextGroups);
         SyncAfterOptionsChange();
         return this;
     }

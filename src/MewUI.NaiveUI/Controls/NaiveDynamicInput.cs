@@ -645,9 +645,11 @@ public class NaiveDynamicInput : UserControl
     public NaiveDynamicInput SetValues(IEnumerable<string> values)
     {
         ArgumentNullException.ThrowIfNull(values);
+        // Materialize incoming sequence before clearing _values so self-writeback or deferred LINQ preserves data.
+        List<string> nextValues = [.. values];
         _preset = NaiveDynamicInputPreset.Input;
         _values.Clear();
-        _values.AddRange(values);
+        _values.AddRange(nextValues);
         RebuildRows();
         return this;
     }
@@ -664,9 +666,10 @@ public class NaiveDynamicInput : UserControl
     public NaiveDynamicInput SetPairs(IEnumerable<NaiveDynamicInputPair> pairs)
     {
         ArgumentNullException.ThrowIfNull(pairs);
+        List<NaiveDynamicInputPair> nextPairs = [.. pairs];
         _preset = NaiveDynamicInputPreset.Pair;
         _pairs.Clear();
-        _pairs.AddRange(pairs);
+        _pairs.AddRange(nextPairs);
         RebuildRows();
         return this;
     }
@@ -1272,8 +1275,9 @@ public class NaiveDynamicInput<TItem> : UserControl
     public NaiveDynamicInput<TItem> SetItems(IEnumerable<TItem> items)
     {
         ArgumentNullException.ThrowIfNull(items);
+        List<TItem> nextItems = [.. items];
         _items.Clear();
-        _items.AddRange(items);
+        _items.AddRange(nextItems);
         RebuildRows();
         return this;
     }

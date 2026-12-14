@@ -497,12 +497,10 @@ public class NaivePopselect : UserControl
     /// </returns>
     public NaivePopselect SetOptions(IEnumerable<NaiveSelectOption> options)
     {
+        List<NaiveSelectOption> nextOptions = options is not null ? [.. options] : [];
         _groups.Clear();
         _options.Clear();
-        if (options is not null)
-        {
-            _options.AddRange(options);
-        }
+        _options.AddRange(nextOptions);
 
         return this;
     }
@@ -518,12 +516,10 @@ public class NaivePopselect : UserControl
     /// </returns>
     public NaivePopselect SetGroups(IEnumerable<NaiveSelectGroupOption> groups)
     {
+        List<NaiveSelectGroupOption> nextGroups = groups is not null ? [.. groups] : [];
         _options.Clear();
         _groups.Clear();
-        if (groups is not null)
-        {
-            _groups.AddRange(groups);
-        }
+        _groups.AddRange(nextGroups);
 
         return this;
     }
@@ -569,17 +565,26 @@ public class NaivePopselect : UserControl
     /// </returns>
     public NaivePopselect SetSelectedValues(IEnumerable<string> values)
     {
-        _selectedValues.Clear();
-        _selectedSet.Clear();
+        List<string> nextValues = [];
+        HashSet<string> nextSet = new(StringComparer.Ordinal);
         if (values is not null)
         {
             foreach (string v in values)
             {
-                if (_selectedSet.Add(v))
+                if (nextSet.Add(v))
                 {
-                    _selectedValues.Add(v);
+                    nextValues.Add(v);
                 }
             }
+        }
+
+        _selectedValues.Clear();
+        _selectedSet.Clear();
+        for (int i = 0; i < nextValues.Count; i++)
+        {
+            string v = nextValues[i];
+            _selectedSet.Add(v);
+            _selectedValues.Add(v);
         }
 
         RefreshActiveMenuVisuals();

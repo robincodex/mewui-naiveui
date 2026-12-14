@@ -457,7 +457,9 @@ public class NaiveDynamicTags : UserControl
     public NaiveDynamicTags SetTags(IEnumerable<string> tags)
     {
         ArgumentNullException.ThrowIfNull(tags);
-        _tags.Clear();
+
+        // Materialize and filter incoming tags before clearing _tags so self-writeback or enumeration errors preserve existing state.
+        List<string> nextTags = [];
         foreach (string tag in tags)
         {
             if (string.IsNullOrWhiteSpace(tag))
@@ -465,13 +467,16 @@ public class NaiveDynamicTags : UserControl
                 continue;
             }
 
-            if (_max.HasValue && _tags.Count >= _max.Value)
+            if (_max.HasValue && nextTags.Count >= _max.Value)
             {
                 break;
             }
 
-            _tags.Add(tag);
+            nextTags.Add(tag);
         }
+
+        _tags.Clear();
+        _tags.AddRange(nextTags);
 
         if (_isEditing && IsMaxReached())
         {

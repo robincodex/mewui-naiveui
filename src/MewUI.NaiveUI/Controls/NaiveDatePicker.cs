@@ -771,8 +771,9 @@ public class NaiveDatePicker : UserControl
     public NaiveDatePicker SetShortcuts(IEnumerable<NaiveDateShortcut> shortcuts)
     {
         ArgumentNullException.ThrowIfNull(shortcuts);
+        List<NaiveDateShortcut> nextShortcuts = [.. shortcuts];
         _shortcuts.Clear();
-        _shortcuts.AddRange(shortcuts);
+        _shortcuts.AddRange(nextShortcuts);
         if (_isPanel)
         {
             RebuildInlinePanel();
