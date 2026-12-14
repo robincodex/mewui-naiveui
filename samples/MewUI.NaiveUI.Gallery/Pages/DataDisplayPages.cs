@@ -39,6 +39,62 @@ internal static class DataDisplayPages
     );
 
     /// <summary>
+    /// Sample telemetry row used in the 10,000-row big-data <see cref="NaiveDataTable{TItem}"/> showcase.
+    /// </summary>
+    /// <param name="Id">
+    /// Sequential row identifier.
+    /// </param>
+    /// <param name="Node">
+    /// Cluster node hostname.
+    /// </param>
+    /// <param name="Region">
+    /// Cloud region identifier.
+    /// </param>
+    /// <param name="CpuPercent">
+    /// CPU utilization percentage.
+    /// </param>
+    /// <param name="MemoryMb">
+    /// Allocated memory in megabytes.
+    /// </param>
+    /// <param name="LatencyMs">
+    /// P95 request latency in milliseconds.
+    /// </param>
+    private sealed record TelemetryRow(
+        int Id,
+        string Node,
+        string Region,
+        double CpuPercent,
+        int MemoryMb,
+        double LatencyMs
+    );
+
+    /// <summary>
+    /// Sample order row used in the simulated remote async <see cref="NaiveDataTable{TItem}"/> showcase.
+    /// </summary>
+    /// <param name="OrderId">
+    /// Order code.
+    /// </param>
+    /// <param name="Customer">
+    /// Customer name.
+    /// </param>
+    /// <param name="Status">
+    /// Fulfillment status.
+    /// </param>
+    /// <param name="Amount">
+    /// Order total in USD.
+    /// </param>
+    /// <param name="UpdatedAt">
+    /// Last updated timestamp string.
+    /// </param>
+    private sealed record RemoteOrderRow(
+        string OrderId,
+        string Customer,
+        string Status,
+        decimal Amount,
+        string UpdatedAt
+    );
+
+    /// <summary>
     /// Builds the dedicated <see cref="NaiveBadge"/> showcase page.
     /// </summary>
     /// <returns>
@@ -941,6 +997,351 @@ internal static class DataDisplayPages
         treeBody.Add(treeActions);
         treeBody.Add(treeTable);
         page.Add(new NaiveCard("Tree Data (ChildrenSelector) & Small Size").Body(treeBody));
+
+        // 4. Big Data Showcase (10,000 Rows with O(log N) Viewport Culling)
+        string[] regions = ["us-east-1", "eu-west-1", "ap-northeast-1", "us-west-2"];
+        static List<TelemetryRow> GenerateBigData(int count, string[] regionPool)
+        {
+            List<TelemetryRow> list = new(count);
+            for (int i = 1; i <= count; i++)
+            {
+                string region = regionPool[(i - 1) % regionPool.Length];
+                double cpu = Math.Round(12.0 + ((i * 37) % 850) * 0.1, 1);
+                int mem = 512 + ((i * 193) % 15872);
+                double latency = Math.Round(4.5 + ((i * 53) % 1800) * 0.1, 1);
+                list.Add(new TelemetryRow(i, $"node-{region}-{i:D5}", region, cpu, mem, latency));
+            }
+
+            return list;
+        }
+
+        NaiveText bigDataStats = new NaiveText(
+            "Loaded 10,000 rows · Viewport-culled rendering draws only ~7 visible rows per scroll frame."
+        ).SetDepth(NaiveTypographyDepth.Depth3);
+
+        NaiveDataTable<TelemetryRow> bigDataTable = new NaiveDataTable<TelemetryRow>()
+            .Striped()
+            .SetSize(NaiveSize.Small)
+            .SetScroll(maxHeight: 280.0)
+            .AddColumn(
+                new NaiveTableColumn<TelemetryRow>(
+                    "id",
+                    "ID",
+                    r => r.Id.ToString(),
+                    width: 82.0,
+                    sortKeySelector: r => r.Id
+                ).SetSummary(_ => "Total")
+            )
+            .AddColumn(
+                new NaiveTableColumn<TelemetryRow>(
+                    "node",
+                    "Cluster Node",
+                    r => r.Node,
+                    sortKeySelector: r => r.Node
+                ).SetSummary(rows => $"{rows.Count:N0} rows")
+            )
+            .AddColumn(
+                new NaiveTableColumn<TelemetryRow>(
+                    "region",
+                    "Region",
+                    r => r.Region,
+                    width: 136.0
+                ).SetFilters(
+                    [
+                        new NaiveDataTableFilterOption("us-east-1", "us-east-1"),
+                        new NaiveDataTableFilterOption("eu-west-1", "eu-west-1"),
+                        new NaiveDataTableFilterOption("ap-northeast-1", "ap-northeast-1"),
+                        new NaiveDataTableFilterOption("us-west-2", "us-west-2"),
+                    ],
+                    (v, r) => r.Region == v
+                )
+            )
+            .AddColumn(
+                new NaiveTableColumn<TelemetryRow>(
+                    "cpu",
+                    "CPU %",
+                    r => $"{r.CpuPercent:0.0}%",
+                    width: 108.0,
+                    sortKeySelector: r => r.CpuPercent,
+                    alignment: TextAlignment.Right
+                ).SetSummary(rows =>
+                    rows.Count == 0 ? "-" : $"Avg {rows.Average(x => x.CpuPercent):0.0}%"
+                )
+            )
+            .AddColumn(
+                new NaiveTableColumn<TelemetryRow>(
+                    "mem",
+                    "Memory",
+                    r => $"{r.MemoryMb:N0} MB",
+                    width: 112.0,
+                    sortKeySelector: r => r.MemoryMb,
+                    alignment: TextAlignment.Right
+                )
+            )
+            .AddColumn(
+                new NaiveTableColumn<TelemetryRow>(
+                    "latency",
+                    "P95 Latency",
+                    r => $"{r.LatencyMs:0.0} ms",
+                    width: 112.0,
+                    sortKeySelector: r => r.LatencyMs,
+                    alignment: TextAlignment.Right
+                )
+            )
+            .SetItems(GenerateBigData(10_000, regions));
+
+        WrapPanel bigDataToolbar = GalleryHelpers.CreateWrapRow(8.0);
+        foreach (int preset in new[] { 1_000, 10_000, 50_000 })
+        {
+            int count = preset;
+            NaiveButton loadBtn = new NaiveButton($"Load {count:N0} Rows")
+                .Size(NaiveSize.Small)
+                .Secondary();
+            loadBtn.Click += () =>
+            {
+                System.Diagnostics.Stopwatch sw = System.Diagnostics.Stopwatch.StartNew();
+                bigDataTable.SetItems(GenerateBigData(count, regions));
+                sw.Stop();
+                bigDataStats.Text =
+                    $"Loaded {count:N0} rows in {sw.ElapsedMilliseconds} ms · Scroll wheel or drag scrollbar smoothly.";
+            };
+            bigDataToolbar.Add(loadBtn);
+        }
+
+        StackPanel bigDataBody = GalleryHelpers.CreateVerticalStack(10.0);
+        bigDataBody.Add(bigDataToolbar);
+        bigDataBody.Add(bigDataTable);
+        bigDataBody.Add(bigDataStats);
+        page.Add(
+            new NaiveCard("Big Data (10,000+ Rows · Viewport-Culled Virtual Scroll)").Body(
+                bigDataBody
+            )
+        );
+
+        // 5. Simulated Remote Async Fetch (Remote = true, Pagination Locked During Loading)
+        string[] customers =
+        [
+            "Acme Corp",
+            "Northwind",
+            "Contoso Labs",
+            "Globex Cloud",
+            "Initech Systems",
+            "Stark Foundry",
+        ];
+        string[] orderStatuses = ["Paid", "Pending", "Shipped", "Refunded"];
+        List<RemoteOrderRow> mockServerDb = new(128);
+        for (int i = 1; i <= 128; i++)
+        {
+            mockServerDb.Add(
+                new RemoteOrderRow(
+                    $"ORD-{2026000 + i}",
+                    customers[(i - 1) % customers.Length],
+                    orderStatuses[(i - 1) % orderStatuses.Length],
+                    Math.Round(49.50m + ((i * 73) % 940) + (i % 9) * 0.25m, 2),
+                    $"2026-12-{1 + (i % 28):D2} {8 + (i % 12):D2}:{(i * 7) % 60:D2}"
+                )
+            );
+        }
+
+        NaiveText remoteLog = new NaiveText(
+            "Ready — click any page, sort, or filter to simulate a 600ms remote fetch."
+        ).SetDepth(NaiveTypographyDepth.Depth3);
+
+        NaiveDataTable<RemoteOrderRow> remoteTable = new NaiveDataTable<RemoteOrderRow>()
+            .Striped()
+            .SetPagination(pageSize: 5, showSizePicker: true, pageSizes: [5, 10, 20]);
+        remoteTable.Remote = true;
+        remoteTable.RemoteItemCount = mockServerDb.Count;
+
+        remoteTable
+            .AddColumn(
+                new NaiveTableColumn<RemoteOrderRow>(
+                    "orderId",
+                    "Order ID",
+                    r => r.OrderId,
+                    width: 142.0,
+                    sortKeySelector: r => r.OrderId
+                )
+            )
+            .AddColumn(
+                new NaiveTableColumn<RemoteOrderRow>(
+                    "customer",
+                    "Customer",
+                    r => r.Customer,
+                    sortKeySelector: r => r.Customer
+                )
+            )
+            .AddColumn(
+                new NaiveTableColumn<RemoteOrderRow>(
+                    "status",
+                    "Status",
+                    (r, _) =>
+                    {
+                        NaiveStatus st = r.Status switch
+                        {
+                            "Paid" => NaiveStatus.Success,
+                            "Shipped" => NaiveStatus.Info,
+                            "Pending" => NaiveStatus.Warning,
+                            _ => NaiveStatus.Error,
+                        };
+                        return new NaiveTag(r.Status, st).SetSize(NaiveSize.Small).Round();
+                    },
+                    width: 112.0
+                ).SetFilters(
+                    [
+                        new NaiveDataTableFilterOption("Paid", "Paid"),
+                        new NaiveDataTableFilterOption("Pending", "Pending"),
+                        new NaiveDataTableFilterOption("Shipped", "Shipped"),
+                        new NaiveDataTableFilterOption("Refunded", "Refunded"),
+                    ],
+                    (v, r) => r.Status == v
+                )
+            )
+            .AddColumn(
+                new NaiveTableColumn<RemoteOrderRow>(
+                    "amount",
+                    "Amount",
+                    r => $"${r.Amount:N2}",
+                    width: 118.0,
+                    sortKeySelector: r => r.Amount,
+                    alignment: TextAlignment.Right
+                )
+            )
+            .AddColumn(
+                new NaiveTableColumn<RemoteOrderRow>(
+                    "updated",
+                    "Updated At",
+                    r => r.UpdatedAt,
+                    width: 156.0
+                )
+            );
+
+        DispatcherTimer? remoteTimer = null;
+        int remoteRequestSeq = 0;
+
+        void QueryRemoteServer(int delayMs)
+        {
+            remoteTimer?.Stop();
+            remoteTimer = null;
+
+            int seq = ++remoteRequestSeq;
+            int reqPage = remoteTable.Page;
+            int reqSize = remoteTable.PageSize;
+            string? sortCol = remoteTable.SortColumnKey;
+            bool sortAsc = remoteTable.SortAscending;
+            IReadOnlyCollection<string> statusFilter = remoteTable.GetColumnFilterValues("status");
+
+            string sortDesc = string.IsNullOrEmpty(sortCol)
+                ? "none"
+                : $"{sortCol}:{(sortAsc ? "asc" : "desc")}";
+            string filterDesc = statusFilter.Count == 0 ? "all" : string.Join(",", statusFilter);
+
+            void ApplyResult()
+            {
+                if (seq != remoteRequestSeq)
+                {
+                    return;
+                }
+
+                IEnumerable<RemoteOrderRow> q = mockServerDb;
+                if (statusFilter.Count > 0)
+                {
+                    HashSet<string> allowed = new(statusFilter, StringComparer.Ordinal);
+                    q = q.Where(r => allowed.Contains(r.Status));
+                }
+
+                q = sortCol switch
+                {
+                    "orderId" => sortAsc
+                        ? q.OrderBy(r => r.OrderId, StringComparer.Ordinal)
+                        : q.OrderByDescending(r => r.OrderId, StringComparer.Ordinal),
+                    "customer" => sortAsc
+                        ? q.OrderBy(r => r.Customer, StringComparer.Ordinal)
+                        : q.OrderByDescending(r => r.Customer, StringComparer.Ordinal),
+                    "amount" => sortAsc
+                        ? q.OrderBy(r => r.Amount)
+                        : q.OrderByDescending(r => r.Amount),
+                    _ => q,
+                };
+
+                List<RemoteOrderRow> filtered = q.ToList();
+                int totalPages = Math.Max(1, (int)Math.Ceiling(filtered.Count / (double)reqSize));
+                int safePage = Math.Clamp(reqPage, 1, totalPages);
+                List<RemoteOrderRow> slice = filtered
+                    .Skip((safePage - 1) * reqSize)
+                    .Take(reqSize)
+                    .ToList();
+
+                remoteTable.RemoteItemCount = filtered.Count;
+                remoteTable.Page = safePage;
+                remoteTable.SetItems(slice);
+                remoteTable.SetLoading(false);
+                remoteLog.Text =
+                    $"GET /api/orders?page={safePage}&size={reqSize}&sort={sortDesc}&status={filterDesc} -> {slice.Count} rows ({filtered.Count} total, {delayMs}ms)";
+            }
+
+            if (delayMs <= 0 || !Application.IsRunning)
+            {
+                ApplyResult();
+                return;
+            }
+
+            // Lock pagination & table interaction while simulated remote request is in flight.
+            remoteTable.SetLoading(true, $"Fetching page {reqPage}...");
+            remoteLog.Text =
+                $"Loading GET /api/orders?page={reqPage}&size={reqSize}&sort={sortDesc}&status={filterDesc} (pagination locked)...";
+
+            DispatcherTimer timer = new(TimeSpan.FromMilliseconds(delayMs));
+            timer.Tick += () =>
+            {
+                timer.Stop();
+                if (ReferenceEquals(remoteTimer, timer))
+                {
+                    remoteTimer = null;
+                }
+
+                ApplyResult();
+            };
+            remoteTimer = timer;
+            timer.Start();
+        }
+
+        remoteTable.PageChanged += _ => QueryRemoteServer(600);
+        remoteTable.PageSizeChanged += _ => QueryRemoteServer(600);
+        remoteTable.SortChanged += (_, _) => QueryRemoteServer(600);
+        remoteTable.FilterChanged += (_, _) => QueryRemoteServer(600);
+        owner.Closed += () => remoteTimer?.Stop();
+
+        // Initial synchronous load so the showcase opens populated immediately.
+        QueryRemoteServer(0);
+
+        WrapPanel remoteToolbar = GalleryHelpers.CreateWrapRow(8.0);
+        NaiveButton refreshBtn = new NaiveButton("Simulate Remote Fetch (600ms)")
+            .Type(NaiveButtonType.Primary)
+            .Size(NaiveSize.Small)
+            .Secondary();
+        refreshBtn.Click += () => QueryRemoteServer(600);
+        NaiveButton slowBtn = new NaiveButton("Simulate Slow Fetch (1500ms)")
+            .Size(NaiveSize.Small)
+            .Dashed();
+        slowBtn.Click += () => QueryRemoteServer(1500);
+        remoteToolbar.Add(refreshBtn);
+        remoteToolbar.Add(slowBtn);
+
+        StackPanel remoteBody = GalleryHelpers.CreateVerticalStack(10.0);
+        remoteBody.Add(
+            new NaiveText(
+                "Remote = true delegates paging, sorting, and filtering to the server. Pagination and page-size controls automatically disable while Loading = true."
+            ).SetDepth(NaiveTypographyDepth.Depth3)
+        );
+        remoteBody.Add(remoteToolbar);
+        remoteBody.Add(remoteTable);
+        remoteBody.Add(remoteLog);
+        page.Add(
+            new NaiveCard("Simulated Remote Async Fetch (Pagination Locked While Loading)").Body(
+                remoteBody
+            )
+        );
 
         return page;
     }
