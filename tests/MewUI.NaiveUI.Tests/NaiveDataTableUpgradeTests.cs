@@ -329,4 +329,49 @@ public sealed class NaiveDataTableUpgradeTests
         Assert.Equal(2, remoteTable.CurrentPageItems.Count);
         Assert.Equal("Remote 16", remoteTable.CurrentPageItems[0].Name);
     }
+
+    /// <summary>
+    /// Verifies clicking empty track space on the dedicated vertical or horizontal scrollbar immediately jumps
+    /// the scroll offset to that position.
+    /// </summary>
+    [Fact]
+    public void NaiveDataTable_ScrollbarTrackClick_JumpsImmediately()
+    {
+        List<EmployeeRow> rows = [];
+        for (int i = 1; i <= 40; i++)
+        {
+            rows.Add(new EmployeeRow(i.ToString(), $"Employee {i}", "Eng", i));
+        }
+
+        NaiveDataTable<EmployeeRow> table = new NaiveDataTable<EmployeeRow>()
+            .SetSize(NaiveSize.Small)
+            .SetScroll(maxHeight: 220.0, scrollX: 900.0)
+            .AddColumn(new NaiveTableColumn<EmployeeRow>("name", "Name", r => r.Name, width: 300.0))
+            .AddColumn(
+                new NaiveTableColumn<EmployeeRow>("dept", "Dept", r => r.Department, width: 300.0)
+            )
+            .AddColumn(
+                new NaiveTableColumn<EmployeeRow>(
+                    "score",
+                    "Score",
+                    r => r.Score.ToString(),
+                    width: 300.0
+                )
+            )
+            .SetItems(rows);
+
+        table.Measure(new Size(500.0, 400.0));
+        table.Arrange(new Rect(0.0, 0.0, 500.0, 220.0));
+
+        Assert.Equal(0.0, table.ScrollOffsetY);
+        Assert.Equal(0.0, table.ScrollOffsetX);
+
+        // Click near the bottom of the dedicated 12px vertical scrollbar track (x = 494, y = 180).
+        Assert.True(table.TryClickScrollbar(new Point(494.0, 180.0)));
+        Assert.True(table.ScrollOffsetY > 500.0);
+
+        // Click near the right side of the dedicated 12px horizontal scrollbar track (x = 400, y = 214).
+        Assert.True(table.TryClickScrollbar(new Point(400.0, 214.0)));
+        Assert.True(table.ScrollOffsetX > 200.0);
+    }
 }

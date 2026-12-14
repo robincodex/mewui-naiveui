@@ -2902,6 +2902,28 @@ public class NaiveDataTable<TItem> : UserControl
     }
 
     /// <summary>
+    /// Gets the current vertical body scroll offset in DIPs for internal diagnostics and unit tests.
+    /// </summary>
+    internal double ScrollOffsetY => _gridSurface.ScrollY;
+
+    /// <summary>
+    /// Gets the current horizontal content scroll offset in DIPs for internal diagnostics and unit tests.
+    /// </summary>
+    internal double ScrollOffsetX => _gridSurface.ScrollXOffset;
+
+    /// <summary>
+    /// Simulates a pointer click inside the grid's scrollbar track for headless unit tests.
+    /// </summary>
+    /// <param name="localPoint">
+    /// Local coordinates relative to the grid surface.
+    /// </param>
+    /// <returns>
+    /// <c>true</c> if the click hit a scrollbar track; otherwise <c>false</c>.
+    /// </returns>
+    internal bool TryClickScrollbar(Point localPoint) =>
+        _gridSurface.TryBeginScrollbarDrag(null, localPoint);
+
+    /// <summary>
     /// Gets a value indicating whether the integrated pagination controls are currently interactive (disabled while <see cref="Loading"/> is <c>true</c>).
     /// </summary>
     internal bool IsPaginationInteractive =>
@@ -3134,9 +3156,19 @@ internal sealed class NaiveDataTableGridSurface<TItem> : Panel
     private const double ExpandColumnWidth = 38.0;
 
     /// <summary>
-    /// Thickness in DIPs of the sleek built-in horizontal and vertical scrollbars.
+    /// Dedicated clickable scrollbar track lane thickness in DIPs separating the scrollbar from table cells.
+    /// </summary>
+    private const double ScrollbarLaneSize = 12.0;
+
+    /// <summary>
+    /// Thickness in DIPs of the centered rounded thumb pill inside the scrollbar track lane.
     /// </summary>
     private const double ScrollbarThickness = 6.0;
+
+    /// <summary>
+    /// End-cap inset in DIPs inside the scrollbar track lane.
+    /// </summary>
+    private const double ScrollbarTrackPadding = 3.0;
 
     /// <summary>
     /// Hit half-width in DIPs on column header right dividers when resizing is enabled.
@@ -3284,6 +3316,11 @@ internal sealed class NaiveDataTableGridSurface<TItem> : Panel
     private int _draggingScrollbar;
 
     /// <summary>
+    /// Currently hovered scrollbar lane (<c>0</c> = none, <c>1</c> = vertical, <c>2</c> = horizontal).
+    /// </summary>
+    private int _hoveredScrollbar;
+
+    /// <summary>
     /// Starting pointer coordinate for scrollbar thumb dragging.
     /// </summary>
     private double _scrollDragStartPos;
@@ -3309,6 +3346,16 @@ internal sealed class NaiveDataTableGridSurface<TItem> : Panel
         _owner = owner;
         HorizontalAlignment = HorizontalAlignment.Stretch;
     }
+
+    /// <summary>
+    /// Gets the current vertical body scroll offset in DIPs for internal diagnostics and tests.
+    /// </summary>
+    internal double ScrollY => _scrollY;
+
+    /// <summary>
+    /// Gets the current horizontal content scroll offset in DIPs for internal diagnostics and tests.
+    /// </summary>
+    internal double ScrollXOffset => _scrollX;
 
     /// <summary>
     /// Resets vertical body scroll offset to the top (for example, on page navigation).
@@ -3531,8 +3578,27 @@ internal sealed class NaiveDataTableGridSurface<TItem> : Panel
             _totalBodyHeight = y;
         }
 
-        double hScrollReserve =
-            _totalContentWidth > viewportW + 0.5 ? ScrollbarThickness + 2.0 : 0.0;
+        // Determine whether vertical and horizontal scrollbar lanes are required without overlapping cells.
+        bool needsVScroll =
+            _owner.MaxHeightOverride.HasValue
+            && (_headerTotalHeight + _summaryHeight + _totalBodyHeight)
+                > _owner.MaxHeightOverride.Value + 0.5;
+        double contentW = Math.Max(0.0, viewportW - (needsVScroll ? ScrollbarLaneSize : 0.0));
+        ComputeColumnLayout(contentW);
+
+        double hScrollReserve = _totalContentWidth > contentW + 0.5 ? ScrollbarLaneSize : 0.0;
+        if (!needsVScroll && hScrollReserve > 0.0 && _owner.MaxHeightOverride.HasValue)
+        {
+            needsVScroll =
+                (_headerTotalHeight + _summaryHeight + _totalBodyHeight + hScrollReserve)
+                > _owner.MaxHeightOverride.Value + 0.5;
+            if (needsVScroll)
+            {
+                contentW = Math.Max(0.0, viewportW - ScrollbarLaneSize);
+                ComputeColumnLayout(contentW);
+            }
+        }
+
         double naturalHeight =
             _headerTotalHeight + _summaryHeight + _totalBodyHeight + hScrollReserve;
         double finalHeight = _owner.MaxHeightOverride.HasValue
@@ -3555,23 +3621,16 @@ internal sealed class NaiveDataTableGridSurface<TItem> : Panel
     /// </param>
     protected override void ArrangeContent(Rect bounds)
     {
-        ComputeColumnLayout(bounds.Width);
-        ClampScrollOffsets(bounds.Width);
+        double contentW = GetContentViewportWidth(bounds.Width);
+        ComputeColumnLayout(contentW);
+        ClampScrollOffsets(contentW);
 
-        double bodyTopY =
-            bounds.Y
-            + _headerTotalHeight
-            + (
-                _owner.HasSummaryRow
-                && _owner.SummaryPlacement == NaiveDataTableSummaryPlacement.Top
-                    ? _summaryHeight
-                    : 0.0
-            );
+        double bodyTopY = bounds.Y + GetBodyTopLocal();
 
         if (_mountedEmpty is not null)
         {
             double emptyH = Math.Max(48.0, _bodyViewportHeight);
-            _mountedEmpty.Arrange(new Rect(bounds.X, bodyTopY, bounds.Width, emptyH));
+            _mountedEmpty.Arrange(new Rect(bounds.X, bodyTopY, contentW, emptyH));
             return;
         }
 
@@ -3586,7 +3645,7 @@ internal sealed class NaiveDataTableGridSurface<TItem> : Panel
                 continue;
             }
 
-            double cellX = GetRenderedColumnX(bounds.X, bounds.Width, cell.ColumnIndex);
+            double cellX = GetRenderedColumnX(bounds.X, contentW, cell.ColumnIndex);
             double cw = _colWidths[cell.ColumnIndex];
             double cellY = bodyTopY + _rowTops[cell.RowIndex] - _scrollY;
             double treePad =
@@ -3661,8 +3720,10 @@ internal sealed class NaiveDataTableGridSurface<TItem> : Panel
             Math.Ceiling(Bounds.Height)
         );
 
-        ComputeColumnLayout(rect.Width);
-        ClampScrollOffsets(rect.Width);
+        double contentW = GetContentViewportWidth(rect.Width);
+        Rect contentRect = new(rect.X, rect.Y, contentW, rect.Height);
+        ComputeColumnLayout(contentW);
+        ClampScrollOffsets(contentW);
 
         IGraphicsFactory factory = GetGraphicsFactory();
         uint dpi = GetDpi();
@@ -3679,13 +3740,8 @@ internal sealed class NaiveDataTableGridSurface<TItem> : Panel
                 return;
             }
 
-            double summaryTopOffset =
-                _owner.HasSummaryRow
-                && _owner.SummaryPlacement == NaiveDataTableSummaryPlacement.Top
-                    ? _summaryHeight
-                    : 0.0;
-            double bodyTopY = rect.Y + _headerTotalHeight + summaryTopOffset;
-            Rect bodyClip = new(rect.X, bodyTopY, rect.Width, _bodyViewportHeight);
+            double bodyTopY = rect.Y + GetBodyTopLocal();
+            Rect bodyClip = new(rect.X, bodyTopY, contentW, _bodyViewportHeight);
 
             // Phase 1: Render body rows (empty state or viewport-culled rows + custom children + fixed columns).
             if (_owner.PageRows.Count == 0)
@@ -3697,7 +3753,7 @@ internal sealed class NaiveDataTableGridSurface<TItem> : Panel
             }
             else
             {
-                RenderBody(context, palette, factory, dpi, in baseStyle, rect, bodyClip);
+                RenderBody(context, palette, factory, dpi, in baseStyle, contentRect, bodyClip);
             }
 
             // Phase 2: Render summary row (Top or Bottom).
@@ -3707,13 +3763,57 @@ internal sealed class NaiveDataTableGridSurface<TItem> : Panel
                     _owner.SummaryPlacement == NaiveDataTableSummaryPlacement.Top
                         ? rect.Y + _headerTotalHeight
                         : bodyTopY + _bodyViewportHeight;
-                RenderSummaryRow(context, palette, factory, dpi, in baseStyle, rect, sumY);
+                RenderSummaryRow(context, palette, factory, dpi, in baseStyle, contentRect, sumY);
             }
 
             // Phase 3: Render sticky header (single or grouped 2-level, with sort/filter icons and pinned columns).
-            RenderHeader(context, palette, factory, dpi, in baseStyle, rect);
+            RenderHeader(context, palette, factory, dpi, in baseStyle, contentRect);
 
-            // Phase 4: Render subtle scrollbars when horizontal or vertical overflow exists.
+            // Fill vertical header/summary gutter above/below the vertical scrollbar track so header bar extends flush.
+            if (contentW < rect.Width - 0.5)
+            {
+                Color headerBg = palette.IsDark
+                    ? Color.FromHex("#242429")
+                    : palette.ActionBackground;
+                context.FillRectangle(
+                    new Rect(contentRect.Right, rect.Y, rect.Width - contentW, _headerTotalHeight),
+                    headerBg
+                );
+                context.DrawLine(
+                    new Point(contentRect.Right, rect.Y + _headerTotalHeight),
+                    new Point(rect.Right, rect.Y + _headerTotalHeight),
+                    palette.Divider,
+                    1.0,
+                    pixelSnap: true
+                );
+                if (_owner.HasSummaryRow)
+                {
+                    Color sumBg = palette.IsDark
+                        ? Color.FromHex("#222227")
+                        : palette.ActionBackground;
+                    double sumY =
+                        _owner.SummaryPlacement == NaiveDataTableSummaryPlacement.Top
+                            ? rect.Y + _headerTotalHeight
+                            : bodyTopY + _bodyViewportHeight;
+                    context.FillRectangle(
+                        new Rect(contentRect.Right, sumY, rect.Width - contentW, _summaryHeight),
+                        sumBg
+                    );
+                    double sepY =
+                        _owner.SummaryPlacement == NaiveDataTableSummaryPlacement.Top
+                            ? sumY + _summaryHeight
+                            : sumY;
+                    context.DrawLine(
+                        new Point(contentRect.Right, sepY),
+                        new Point(rect.Right, sepY),
+                        palette.Divider,
+                        1.0,
+                        pixelSnap: true
+                    );
+                }
+            }
+
+            // Phase 4: Render dedicated clickable scrollbar tracks and thumbs when overflow exists.
             RenderScrollbars(context, palette, rect, bodyClip);
         }
         finally
@@ -3755,18 +3855,17 @@ internal sealed class NaiveDataTableGridSurface<TItem> : Panel
             return null;
         }
 
+        double localX = point.X - Bounds.X;
         double localY = point.Y - Bounds.Y;
-        double bodyTopLocal =
-            _headerTotalHeight
-            + (
-                _owner.HasSummaryRow
-                && _owner.SummaryPlacement == NaiveDataTableSummaryPlacement.Top
-                    ? _summaryHeight
-                    : 0.0
-            );
+        double bodyTopLocal = GetBodyTopLocal();
+        double contentW = GetContentViewportWidth(Bounds.Width);
 
-        // Header and scrollbar areas always route directly to the grid surface.
-        if (localY <= _headerTotalHeight || localY >= bodyTopLocal + _bodyViewportHeight)
+        // Header, vertical scrollbar lane, and horizontal scrollbar/summary areas always route directly to the grid surface.
+        if (
+            localY <= _headerTotalHeight
+            || localY >= bodyTopLocal + _bodyViewportHeight
+            || localX >= contentW
+        )
         {
             return this;
         }
@@ -3834,31 +3933,57 @@ internal sealed class NaiveDataTableGridSurface<TItem> : Panel
         if (_draggingScrollbar == 1)
         {
             double maxScrollY = GetMaxScrollY();
-            double trackH = Math.Max(1.0, _bodyViewportHeight - 8.0);
-            double thumbH = Math.Max(
-                24.0,
-                trackH * (_bodyViewportHeight / Math.Max(1.0, _totalBodyHeight))
-            );
-            double travel = Math.Max(1.0, trackH - thumbH);
-            double nextY =
-                _scrollDragStartOffset + (local.Y - _scrollDragStartPos) / travel * maxScrollY;
-            SetScrollOffsets(_scrollX, nextY);
+            if (GetVerticalScrollbarMetrics(Bounds.Width, out _, out _, out double travel))
+            {
+                double nextY =
+                    _scrollDragStartOffset + (local.Y - _scrollDragStartPos) / travel * maxScrollY;
+                SetScrollOffsets(_scrollX, nextY);
+            }
+
             return;
         }
 
         if (_draggingScrollbar == 2)
         {
-            double maxScrollX = GetMaxScrollX(Bounds.Width);
-            double trackW = Math.Max(1.0, Bounds.Width - 8.0);
-            double thumbW = Math.Max(
-                28.0,
-                trackW * (Bounds.Width / Math.Max(1.0, _totalContentWidth))
-            );
-            double travel = Math.Max(1.0, trackW - thumbW);
-            double nextX =
-                _scrollDragStartOffset + (local.X - _scrollDragStartPos) / travel * maxScrollX;
-            SetScrollOffsets(nextX, _scrollY);
+            double contentW = GetContentViewportWidth(Bounds.Width);
+            double maxScrollX = GetMaxScrollX(contentW);
+            if (
+                GetHorizontalScrollbarMetrics(
+                    Bounds.Width,
+                    Bounds.Height,
+                    out _,
+                    out _,
+                    out double travel
+                )
+            )
+            {
+                double nextX =
+                    _scrollDragStartOffset + (local.X - _scrollDragStartPos) / travel * maxScrollX;
+                SetScrollOffsets(nextX, _scrollY);
+            }
+
             return;
+        }
+
+        int nextScrollbar = 0;
+        if (
+            GetVerticalScrollbarMetrics(Bounds.Width, out Rect vTrack, out _, out _)
+            && vTrack.Contains(local)
+        )
+        {
+            nextScrollbar = 1;
+        }
+        else if (
+            GetHorizontalScrollbarMetrics(
+                Bounds.Width,
+                Bounds.Height,
+                out Rect hTrack,
+                out _,
+                out _
+            ) && hTrack.Contains(local)
+        )
+        {
+            nextScrollbar = 2;
         }
 
         int nextHeader = -1;
@@ -3866,25 +3991,29 @@ internal sealed class NaiveDataTableGridSurface<TItem> : Panel
         int nextRow = -1;
         bool overResizer = false;
 
-        if (local.Y <= _headerTotalHeight)
+        if (nextScrollbar == 0)
         {
-            int resizeCol = HitTestHeaderResizer(local);
-            if (resizeCol >= 0)
+            if (local.Y <= _headerTotalHeight)
             {
-                overResizer = true;
+                int resizeCol = HitTestHeaderResizer(local);
+                if (resizeCol >= 0)
+                {
+                    overResizer = true;
+                }
+                else
+                {
+                    nextHeader = HitTestHeaderLeafColumn(local, out nextFilter);
+                }
             }
             else
             {
-                nextHeader = HitTestHeaderLeafColumn(local, out nextFilter);
+                nextRow = HitTestBodyRow(local.Y);
             }
-        }
-        else
-        {
-            nextRow = HitTestBodyRow(local.Y);
         }
 
         bool hand =
-            nextFilter >= 0
+            nextScrollbar != 0
+            || nextFilter >= 0
             || (nextHeader >= 0 && _owner.LeafColumns[nextHeader].IsSortable)
             || (local.Y <= _headerTotalHeight && IsOverHeaderCheckbox(local))
             || nextRow >= 0;
@@ -3899,26 +4028,34 @@ internal sealed class NaiveDataTableGridSurface<TItem> : Panel
             nextHeader != _hoveredHeader
             || nextFilter != _hoveredFilterCol
             || nextRow != _hoveredRow
+            || nextScrollbar != _hoveredScrollbar
         )
         {
             _hoveredHeader = nextHeader;
             _hoveredFilterCol = nextFilter;
             _hoveredRow = nextRow;
+            _hoveredScrollbar = nextScrollbar;
             InvalidateVisual();
         }
     }
 
     /// <summary>
-    /// Clears header and row hover highlights when the pointer exits.
+    /// Clears header, row, and scrollbar hover highlights when the pointer exits.
     /// </summary>
     protected override void OnMouseLeave()
     {
         base.OnMouseLeave();
-        if (_hoveredHeader != -1 || _hoveredFilterCol != -1 || _hoveredRow != -1)
+        if (
+            _hoveredHeader != -1
+            || _hoveredFilterCol != -1
+            || _hoveredRow != -1
+            || _hoveredScrollbar != 0
+        )
         {
             _hoveredHeader = -1;
             _hoveredFilterCol = -1;
             _hoveredRow = -1;
+            _hoveredScrollbar = 0;
             if (_resizingColumnIndex < 0 && _draggingScrollbar == 0 && Cursor is not null)
             {
                 Cursor = null;
@@ -3985,7 +4122,11 @@ internal sealed class NaiveDataTableGridSurface<TItem> : Panel
             {
                 e.Handled = true;
                 NaiveTableColumn<TItem> col = _owner.LeafColumns[filterCol];
-                double colWinX = GetRenderedColumnX(Bounds.X, Bounds.Width, filterCol);
+                double colWinX = GetRenderedColumnX(
+                    Bounds.X,
+                    GetContentViewportWidth(Bounds.Width),
+                    filterCol
+                );
                 Rect filterAnchor = new(
                     colWinX + _colWidths[filterCol] - 26.0,
                     Bounds.Y,
@@ -4051,7 +4192,7 @@ internal sealed class NaiveDataTableGridSurface<TItem> : Panel
         // Check tree expand chevron inside the first leaf column.
         if (row.HasTreeChildren && _colWidths.Length > 0)
         {
-            double col0LocalX = GetRenderedColumnX(0.0, Bounds.Width, 0);
+            double col0LocalX = GetRenderedColumnX(0.0, GetContentViewportWidth(Bounds.Width), 0);
             double chevronStart = col0LocalX + 10.0 + row.Depth * _owner.TreeIndent;
             if (local.X >= chevronStart - 4.0 && local.X <= chevronStart + 20.0)
             {
@@ -4094,8 +4235,9 @@ internal sealed class NaiveDataTableGridSurface<TItem> : Panel
         {
             return;
         }
+        double contentW = GetContentViewportWidth(Bounds.Width);
         double maxY = GetMaxScrollY();
-        double maxX = GetMaxScrollX(Bounds.Width);
+        double maxX = GetMaxScrollX(contentW);
 
         if (maxY <= 0.5 && maxX <= 0.5)
         {
@@ -4134,7 +4276,10 @@ internal sealed class NaiveDataTableGridSurface<TItem> : Panel
     /// </param>
     private void SetScrollOffsets(double x, double y)
     {
-        double clampedX = Math.Clamp(x, 0.0, GetMaxScrollX(Bounds.Width));
+        double contentW = GetContentViewportWidth(
+            Bounds.Width > 0.0 ? Bounds.Width : _totalContentWidth
+        );
+        double clampedX = Math.Clamp(x, 0.0, GetMaxScrollX(contentW));
         double clampedY = Math.Clamp(y, 0.0, GetMaxScrollY());
         if (Math.Abs(clampedX - _scrollX) > 0.01 || Math.Abs(clampedY - _scrollY) > 0.01)
         {
@@ -5331,7 +5476,7 @@ internal sealed class NaiveDataTableGridSurface<TItem> : Panel
     }
 
     /// <summary>
-    /// Draws subtle NaiveUI horizontal and vertical scrollbar thumbs when overflow exists.
+    /// Draws dedicated clickable horizontal and vertical scrollbar tracks with centered NaiveUI thumbs.
     /// </summary>
     /// <param name="context">
     /// Graphics context.
@@ -5352,40 +5497,105 @@ internal sealed class NaiveDataTableGridSurface<TItem> : Panel
         Rect bodyClip
     )
     {
-        Color thumbColor = palette.IsDark
+        Color trackBg = palette.IsDark ? Color.FromHex("#1A1A1F") : Color.FromHex("#FAFAFC");
+        Color thumbIdle = palette.IsDark
             ? Color.FromArgb(95, 255, 255, 255)
-            : Color.FromArgb(75, 0, 0, 0);
+            : Color.FromArgb(72, 0, 0, 0);
+        Color thumbActive = palette.IsDark
+            ? Color.FromArgb(148, 255, 255, 255)
+            : Color.FromArgb(120, 0, 0, 0);
 
-        double maxY = GetMaxScrollY();
-        if (maxY > 0.5 && _totalBodyHeight > 1.0)
+        bool hasV = GetVerticalScrollbarMetrics(
+            rect.Width,
+            out Rect vTrackLocal,
+            out Rect vThumbLocal,
+            out _
+        );
+        if (hasV)
         {
-            double trackH = Math.Max(1.0, bodyClip.Height - 8.0);
-            double thumbH = Math.Max(24.0, trackH * (bodyClip.Height / _totalBodyHeight));
-            double ratio = _scrollY / maxY;
-            double thumbY = bodyClip.Y + 4.0 + (trackH - thumbH) * ratio;
-            Rect vThumb = new(
-                rect.Right - ScrollbarThickness - 2.0,
-                thumbY,
-                ScrollbarThickness,
-                thumbH
+            Rect vTrack = new(
+                rect.X + vTrackLocal.X,
+                rect.Y + vTrackLocal.Y,
+                vTrackLocal.Width,
+                vTrackLocal.Height
             );
-            context.FillRoundedRectangle(vThumb, 3.0, 3.0, thumbColor);
+            Rect vThumb = new(
+                rect.X + vThumbLocal.X,
+                rect.Y + vThumbLocal.Y,
+                vThumbLocal.Width,
+                vThumbLocal.Height
+            );
+            context.FillRectangle(vTrack, trackBg);
+            context.DrawLine(
+                new Point(vTrack.X, vTrack.Y),
+                new Point(vTrack.X, vTrack.Bottom),
+                palette.Divider,
+                1.0,
+                pixelSnap: true
+            );
+            Color vColor =
+                _draggingScrollbar == 1 || _hoveredScrollbar == 1 ? thumbActive : thumbIdle;
+            context.FillRoundedRectangle(vThumb, 3.0, 3.0, vColor);
         }
 
-        double maxX = GetMaxScrollX(rect.Width);
-        if (maxX > 0.5 && _totalContentWidth > 1.0)
+        bool hasH = GetHorizontalScrollbarMetrics(
+            rect.Width,
+            rect.Height,
+            out Rect hTrackLocal,
+            out Rect hThumbLocal,
+            out _
+        );
+        if (hasH)
         {
-            double trackW = Math.Max(1.0, rect.Width - 8.0);
-            double thumbW = Math.Max(28.0, trackW * (rect.Width / _totalContentWidth));
-            double ratio = _scrollX / maxX;
-            double thumbX = rect.X + 4.0 + (trackW - thumbW) * ratio;
-            Rect hThumb = new(
-                thumbX,
-                rect.Bottom - ScrollbarThickness - 2.0,
-                thumbW,
-                ScrollbarThickness
+            Rect hTrack = new(
+                rect.X + hTrackLocal.X,
+                rect.Y + hTrackLocal.Y,
+                hTrackLocal.Width,
+                hTrackLocal.Height
             );
-            context.FillRoundedRectangle(hThumb, 3.0, 3.0, thumbColor);
+            Rect hThumb = new(
+                rect.X + hThumbLocal.X,
+                rect.Y + hThumbLocal.Y,
+                hThumbLocal.Width,
+                hThumbLocal.Height
+            );
+            context.FillRectangle(hTrack, trackBg);
+            context.DrawLine(
+                new Point(hTrack.X, hTrack.Y),
+                new Point(hTrack.Right, hTrack.Y),
+                palette.Divider,
+                1.0,
+                pixelSnap: true
+            );
+            Color hColor =
+                _draggingScrollbar == 2 || _hoveredScrollbar == 2 ? thumbActive : thumbIdle;
+            context.FillRoundedRectangle(hThumb, 3.0, 3.0, hColor);
+
+            // Fill bottom-right corner junction cleanly when both scrollbars are active.
+            if (hasV)
+            {
+                Rect corner = new(
+                    rect.Right - ScrollbarLaneSize,
+                    rect.Bottom - ScrollbarLaneSize,
+                    ScrollbarLaneSize,
+                    ScrollbarLaneSize
+                );
+                context.FillRectangle(corner, trackBg);
+                context.DrawLine(
+                    new Point(corner.X, corner.Y),
+                    new Point(corner.Right, corner.Y),
+                    palette.Divider,
+                    1.0,
+                    pixelSnap: true
+                );
+                context.DrawLine(
+                    new Point(corner.X, corner.Y),
+                    new Point(corner.X, corner.Bottom),
+                    palette.Divider,
+                    1.0,
+                    pixelSnap: true
+                );
+            }
         }
     }
 
@@ -5994,7 +6204,8 @@ internal sealed class NaiveDataTableGridSurface<TItem> : Panel
                 continue;
             }
 
-            double edgeX = GetRenderedColumnX(0.0, Bounds.Width, c) + _colWidths[c];
+            double edgeX =
+                GetRenderedColumnX(0.0, GetContentViewportWidth(Bounds.Width), c) + _colWidths[c];
             if (Math.Abs(local.X - edgeX) <= ResizeHitHalfWidth)
             {
                 return c;
@@ -6039,7 +6250,7 @@ internal sealed class NaiveDataTableGridSurface<TItem> : Panel
                     continue;
                 }
 
-                double x = GetRenderedColumnX(0.0, Bounds.Width, c);
+                double x = GetRenderedColumnX(0.0, GetContentViewportWidth(Bounds.Width), c);
                 double w = _colWidths[c];
                 if (local.X >= x && local.X < x + w)
                 {
@@ -6057,42 +6268,248 @@ internal sealed class NaiveDataTableGridSurface<TItem> : Panel
     }
 
     /// <summary>
-    /// Initiates scrollbar thumb dragging if <paramref name="local"/> hits the vertical or horizontal scrollbar strip.
+    /// Returns the body viewport top offset relative to the grid surface top.
+    /// </summary>
+    /// <returns>
+    /// Local Y coordinate where body rows begin.
+    /// </returns>
+    private double GetBodyTopLocal() =>
+        _headerTotalHeight
+        + (
+            _owner.HasSummaryRow && _owner.SummaryPlacement == NaiveDataTableSummaryPlacement.Top
+                ? _summaryHeight
+                : 0.0
+        );
+
+    /// <summary>
+    /// Returns reserved width in DIPs for the dedicated vertical scrollbar lane (<c>0</c> when no vertical overflow exists).
+    /// </summary>
+    /// <returns>
+    /// Vertical scrollbar lane width.
+    /// </returns>
+    private double GetVerticalScrollbarWidth() => GetMaxScrollY() > 0.5 ? ScrollbarLaneSize : 0.0;
+
+    /// <summary>
+    /// Returns horizontal content viewport width excluding any active vertical scrollbar lane.
+    /// </summary>
+    /// <param name="surfaceWidth">
+    /// Total grid surface width in DIPs.
+    /// </param>
+    /// <returns>
+    /// Available column content width in DIPs.
+    /// </returns>
+    private double GetContentViewportWidth(double surfaceWidth) =>
+        Math.Max(0.0, surfaceWidth - GetVerticalScrollbarWidth());
+
+    /// <summary>
+    /// Computes local track, thumb, and travel geometry for the vertical scrollbar lane.
+    /// </summary>
+    /// <param name="surfaceWidth">
+    /// Grid surface width in DIPs.
+    /// </param>
+    /// <param name="trackLocal">
+    /// Clickable vertical track bounds in local coordinates.
+    /// </param>
+    /// <param name="thumbLocal">
+    /// Rendered vertical thumb bounds in local coordinates.
+    /// </param>
+    /// <param name="travel">
+    /// Maximum thumb travel distance in DIPs.
+    /// </param>
+    /// <returns>
+    /// <c>true</c> when vertical scrolling is active; otherwise <c>false</c>.
+    /// </returns>
+    private bool GetVerticalScrollbarMetrics(
+        double surfaceWidth,
+        out Rect trackLocal,
+        out Rect thumbLocal,
+        out double travel
+    )
+    {
+        double maxY = GetMaxScrollY();
+        if (maxY <= 0.5 || _totalBodyHeight <= 1.0 || _bodyViewportHeight <= 1.0)
+        {
+            trackLocal = default;
+            thumbLocal = default;
+            travel = 0.0;
+            return false;
+        }
+
+        double bodyTop = GetBodyTopLocal();
+        trackLocal = new Rect(
+            Math.Max(0.0, surfaceWidth - ScrollbarLaneSize),
+            bodyTop,
+            ScrollbarLaneSize,
+            _bodyViewportHeight
+        );
+
+        double innerLen = Math.Max(1.0, trackLocal.Height - ScrollbarTrackPadding * 2.0);
+        double thumbH = Math.Min(
+            innerLen,
+            Math.Max(24.0, innerLen * (_bodyViewportHeight / _totalBodyHeight))
+        );
+        travel = Math.Max(1.0, innerLen - thumbH);
+        double ratio = Math.Clamp(_scrollY / maxY, 0.0, 1.0);
+        double thumbY = trackLocal.Y + ScrollbarTrackPadding + travel * ratio;
+        double thumbX = trackLocal.X + (ScrollbarLaneSize - ScrollbarThickness) * 0.5;
+        thumbLocal = new Rect(thumbX, thumbY, ScrollbarThickness, thumbH);
+        return true;
+    }
+
+    /// <summary>
+    /// Computes local track, thumb, and travel geometry for the horizontal scrollbar lane.
+    /// </summary>
+    /// <param name="surfaceWidth">
+    /// Grid surface width in DIPs.
+    /// </param>
+    /// <param name="surfaceHeight">
+    /// Grid surface height in DIPs.
+    /// </param>
+    /// <param name="trackLocal">
+    /// Clickable horizontal track bounds in local coordinates.
+    /// </param>
+    /// <param name="thumbLocal">
+    /// Rendered horizontal thumb bounds in local coordinates.
+    /// </param>
+    /// <param name="travel">
+    /// Maximum thumb travel distance in DIPs.
+    /// </param>
+    /// <returns>
+    /// <c>true</c> when horizontal scrolling is active; otherwise <c>false</c>.
+    /// </returns>
+    private bool GetHorizontalScrollbarMetrics(
+        double surfaceWidth,
+        double surfaceHeight,
+        out Rect trackLocal,
+        out Rect thumbLocal,
+        out double travel
+    )
+    {
+        double contentW = GetContentViewportWidth(surfaceWidth);
+        double maxX = GetMaxScrollX(contentW);
+        if (maxX <= 0.5 || _totalContentWidth <= 1.0 || contentW <= 1.0)
+        {
+            trackLocal = default;
+            thumbLocal = default;
+            travel = 0.0;
+            return false;
+        }
+
+        trackLocal = new Rect(
+            0.0,
+            Math.Max(0.0, surfaceHeight - ScrollbarLaneSize),
+            contentW,
+            ScrollbarLaneSize
+        );
+
+        double innerLen = Math.Max(1.0, trackLocal.Width - ScrollbarTrackPadding * 2.0);
+        double thumbW = Math.Min(
+            innerLen,
+            Math.Max(28.0, innerLen * (contentW / _totalContentWidth))
+        );
+        travel = Math.Max(1.0, innerLen - thumbW);
+        double ratio = Math.Clamp(_scrollX / maxX, 0.0, 1.0);
+        double thumbX = trackLocal.X + ScrollbarTrackPadding + travel * ratio;
+        double thumbY = trackLocal.Y + (ScrollbarLaneSize - ScrollbarThickness) * 0.5;
+        thumbLocal = new Rect(thumbX, thumbY, thumbW, ScrollbarThickness);
+        return true;
+    }
+
+    /// <summary>
+    /// Handles a click anywhere inside the vertical or horizontal scrollbar track, immediately jumping the thumb when
+    /// clicking empty track space and initiating drag capture.
     /// </summary>
     /// <param name="window">
-    /// Host window for mouse capture.
+    /// Optional host window for mouse capture (may be <c>null</c> in headless unit tests).
     /// </param>
     /// <param name="local">
     /// Local pointer coordinates.
     /// </param>
     /// <returns>
-    /// <c>true</c> if a scrollbar drag began; otherwise <c>false</c>.
+    /// <c>true</c> if the click hit a scrollbar track; otherwise <c>false</c>.
     /// </returns>
-    private bool TryBeginScrollbarDrag(Window window, Point local)
+    internal bool TryBeginScrollbarDrag(Window? window, Point local)
     {
-        double maxY = GetMaxScrollY();
+        double surfaceW = Bounds.Width > 0.0 ? Bounds.Width : _totalContentWidth;
+        double surfaceH =
+            Bounds.Height > 0.0
+                ? Bounds.Height
+                : (
+                    _headerTotalHeight
+                    + _summaryHeight
+                    + _bodyViewportHeight
+                    + (
+                        GetMaxScrollX(GetContentViewportWidth(surfaceW)) > 0.5
+                            ? ScrollbarLaneSize
+                            : 0.0
+                    )
+                );
+
         if (
-            maxY > 0.5
-            && local.X >= Bounds.Width - ScrollbarThickness - 6.0
-            && local.Y > _headerTotalHeight
+            GetVerticalScrollbarMetrics(
+                surfaceW,
+                out Rect vTrack,
+                out Rect vThumb,
+                out double vTravel
+            ) && vTrack.Contains(local)
         )
         {
-            _draggingScrollbar = 1;
-            _scrollDragStartPos = local.Y;
-            _scrollDragStartOffset = _scrollY;
-            _captureWindow = window;
-            window.CaptureMouse(this);
+            double maxY = GetMaxScrollY();
+            if (!vThumb.Contains(local))
+            {
+                // Clicking empty vertical track immediately centers the thumb on the clicked Y coordinate.
+                double targetRatio = Math.Clamp(
+                    (local.Y - vTrack.Y - ScrollbarTrackPadding - vThumb.Height * 0.5) / vTravel,
+                    0.0,
+                    1.0
+                );
+                SetScrollOffsets(_scrollX, targetRatio * maxY);
+            }
+
+            if (window is not null)
+            {
+                _draggingScrollbar = 1;
+                _scrollDragStartPos = local.Y;
+                _scrollDragStartOffset = _scrollY;
+                _captureWindow = window;
+                window.CaptureMouse(this);
+            }
+
             return true;
         }
 
-        double maxX = GetMaxScrollX(Bounds.Width);
-        if (maxX > 0.5 && local.Y >= Bounds.Height - ScrollbarThickness - 6.0)
+        if (
+            GetHorizontalScrollbarMetrics(
+                surfaceW,
+                surfaceH,
+                out Rect hTrack,
+                out Rect hThumb,
+                out double hTravel
+            ) && hTrack.Contains(local)
+        )
         {
-            _draggingScrollbar = 2;
-            _scrollDragStartPos = local.X;
-            _scrollDragStartOffset = _scrollX;
-            _captureWindow = window;
-            window.CaptureMouse(this);
+            double contentW = GetContentViewportWidth(surfaceW);
+            double maxX = GetMaxScrollX(contentW);
+            if (!hThumb.Contains(local))
+            {
+                // Clicking empty horizontal track immediately centers the thumb on the clicked X coordinate.
+                double targetRatio = Math.Clamp(
+                    (local.X - hTrack.X - ScrollbarTrackPadding - hThumb.Width * 0.5) / hTravel,
+                    0.0,
+                    1.0
+                );
+                SetScrollOffsets(targetRatio * maxX, _scrollY);
+            }
+
+            if (window is not null)
+            {
+                _draggingScrollbar = 2;
+                _scrollDragStartPos = local.X;
+                _scrollDragStartOffset = _scrollX;
+                _captureWindow = window;
+                window.CaptureMouse(this);
+            }
+
             return true;
         }
 
