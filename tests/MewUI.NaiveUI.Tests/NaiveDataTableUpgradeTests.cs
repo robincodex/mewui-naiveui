@@ -384,4 +384,65 @@ public sealed class NaiveDataTableUpgradeTests
         Assert.True(table.VerticalScrollBar.IsEnabled);
         Assert.True(table.HorizontalScrollBar.IsEnabled);
     }
+
+    /// <summary>
+    /// Verifies that clicking empty track space on the embedded vertical or horizontal <see cref="ScrollBar"/>
+    /// in a 10,000-row big-data table immediately jumps to the clicked ratio rather than paging by one viewport.
+    /// </summary>
+    [Fact]
+    public void NaiveDataTable_BigData_ScrollBarTrackClick_JumpsDirectlyToPosition()
+    {
+        List<EmployeeRow> bigRows = new(10_000);
+        for (int i = 1; i <= 10_000; i++)
+        {
+            bigRows.Add(new EmployeeRow(i.ToString(), $"Node {i:D5}", "Infra", i % 100));
+        }
+
+        NaiveDataTable<EmployeeRow> table = new NaiveDataTable<EmployeeRow>()
+            .SetSize(NaiveSize.Small)
+            .SetScroll(maxHeight: 280.0, scrollX: 1200.0)
+            .AddColumn(new NaiveTableColumn<EmployeeRow>("name", "Node", r => r.Name, width: 400.0))
+            .AddColumn(
+                new NaiveTableColumn<EmployeeRow>("dept", "Dept", r => r.Department, width: 400.0)
+            )
+            .AddColumn(
+                new NaiveTableColumn<EmployeeRow>(
+                    "score",
+                    "Score",
+                    r => r.Score.ToString(),
+                    width: 400.0
+                )
+            )
+            .SetItems(bigRows);
+
+        table.Measure(new Size(600.0, 400.0));
+        table.Arrange(new Rect(0.0, 0.0, 600.0, 280.0));
+
+        Assert.True(table.VerticalScrollBar.IsVisible);
+        Assert.True(table.HorizontalScrollBar.IsVisible);
+        Assert.True(table.VerticalScrollBar.Maximum > 300_000.0);
+
+        // Clicking directly on the top thumb must NOT jump.
+        Assert.False(table.TryClickScrollBarTrack(vertical: true, localPosition: 8.0));
+        Assert.Equal(0.0, table.ScrollOffsetY);
+
+        // Clicking near 80% down the vertical track must jump directly into the bottom quarter of 10,000 rows.
+        double trackH = table.VerticalScrollBar.Bounds.Height;
+        Assert.True(table.TryClickScrollBarTrack(vertical: true, localPosition: trackH * 0.8));
+        Assert.True(
+            table.ScrollOffsetY > table.VerticalScrollBar.Maximum * 0.70,
+            $"Expected direct jump past 70% of range, actual ScrollOffsetY={table.ScrollOffsetY}, Max={table.VerticalScrollBar.Maximum}"
+        );
+
+        // Clicking near the right side of the horizontal track jumps horizontal scroll directly as well.
+        double trackW = table.HorizontalScrollBar.Bounds.Width;
+        Assert.True(table.TryClickScrollBarTrack(vertical: false, localPosition: trackW * 0.85));
+        Assert.True(table.ScrollOffsetX > table.HorizontalScrollBar.Maximum * 0.65);
+
+        // While Loading is active, track clicks are ignored.
+        double lockedY = table.ScrollOffsetY;
+        table.SetLoading(true);
+        Assert.False(table.TryClickScrollBarTrack(vertical: true, localPosition: trackH * 0.1));
+        Assert.Equal(lockedY, table.ScrollOffsetY);
+    }
 }

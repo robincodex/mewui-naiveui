@@ -2922,6 +2922,25 @@ public class NaiveDataTable<TItem> : UserControl
     internal ScrollBar HorizontalScrollBar => _gridSurface.HorizontalScrollBar;
 
     /// <summary>
+    /// Simulates clicking a local track position on the embedded vertical or horizontal <see cref="ScrollBar"/>
+    /// for unit-test verification of direct jump-to-position behavior.
+    /// </summary>
+    /// <param name="vertical">
+    /// <c>true</c> to target the vertical scrollbar; <c>false</c> to target the horizontal scrollbar.
+    /// </param>
+    /// <param name="localPosition">
+    /// Click offset along the bar's main axis in scrollbar-local DIPs.
+    /// </param>
+    /// <returns>
+    /// <c>true</c> when the click jumped the scroll offset to a new position; <c>false</c> when it landed on the existing thumb or was ignored.
+    /// </returns>
+    internal bool TryClickScrollBarTrack(bool vertical, double localPosition) =>
+        _gridSurface.TryJumpScrollBarToLocalPosition(
+            vertical ? _gridSurface.VerticalScrollBar : _gridSurface.HorizontalScrollBar,
+            localPosition
+        );
+
+    /// <summary>
     /// Gets a value indicating whether the integrated pagination controls are currently interactive (disabled while <see cref="Loading"/> is <c>true</c>).
     /// </summary>
     internal bool IsPaginationInteractive =>
@@ -3333,6 +3352,7 @@ internal sealed class NaiveDataTableGridSurface<TItem> : Panel
                 SetScrollOffsets(_scrollX, val);
             }
         };
+        _vScrollBar.MouseDown += e => HandleScrollBarTrackJump(_vScrollBar, e);
 
         _hScrollBar = new ScrollBar { Orientation = Orientation.Horizontal, IsVisible = false };
         _hScrollBar.ValueChanged += val =>
@@ -3342,6 +3362,7 @@ internal sealed class NaiveDataTableGridSurface<TItem> : Panel
                 SetScrollOffsets(val, _scrollY);
             }
         };
+        _hScrollBar.MouseDown += e => HandleScrollBarTrackJump(_hScrollBar, e);
 
         Add(_vScrollBar);
         Add(_hScrollBar);
@@ -3921,15 +3942,20 @@ internal sealed class NaiveDataTableGridSurface<TItem> : Panel
             return null;
         }
 
-        // Route pointer hits over built-in MewUI ScrollBars directly to them first.
+        // Route pointer hits over built-in MewUI ScrollBars directly to them when inside the inner track;
+        // route the outer 3px end-caps to this grid surface so clamping never triggers ScrollBar's +/-LargeChange bounce.
         if (_vScrollBar.IsVisible && _vScrollBar.Bounds.Contains(point))
         {
-            return _vScrollBar.HitTest(point) ?? _vScrollBar;
+            return IsWithinScrollBarInnerTrack(_vScrollBar, point.Y - _vScrollBar.Bounds.Y)
+                ? (_vScrollBar.HitTest(point) ?? _vScrollBar)
+                : this;
         }
 
         if (_hScrollBar.IsVisible && _hScrollBar.Bounds.Contains(point))
         {
-            return _hScrollBar.HitTest(point) ?? _hScrollBar;
+            return IsWithinScrollBarInnerTrack(_hScrollBar, point.X - _hScrollBar.Bounds.X)
+                ? (_hScrollBar.HitTest(point) ?? _hScrollBar)
+                : this;
         }
 
         double localX = point.X - Bounds.X;
@@ -4095,6 +4121,22 @@ internal sealed class NaiveDataTableGridSurface<TItem> : Panel
         }
 
         Point local = e.GetPosition(this);
+        Point winPos = new(Bounds.X + local.X, Bounds.Y + local.Y);
+
+        // 0. Scrollbar outer end-caps (routed here by OnHitTest to jump directly to 0 / Max without LargeChange bounce).
+        if (_vScrollBar.IsVisible && _vScrollBar.Bounds.Contains(winPos))
+        {
+            TryJumpScrollBarToLocalPosition(_vScrollBar, winPos.Y - _vScrollBar.Bounds.Y);
+            e.Handled = true;
+            return;
+        }
+
+        if (_hScrollBar.IsVisible && _hScrollBar.Bounds.Contains(winPos))
+        {
+            TryJumpScrollBarToLocalPosition(_hScrollBar, winPos.X - _hScrollBar.Bounds.X);
+            e.Handled = true;
+            return;
+        }
 
         // 1. Header interactions (select-all checkbox, column resizer, filter button, sort toggle).
         if (local.Y <= _headerTotalHeight)
@@ -6235,6 +6277,154 @@ internal sealed class NaiveDataTableGridSurface<TItem> : Panel
         {
             _syncingScrollBars = false;
         }
+    }
+
+    /// <summary>
+    /// Computes the exact inset track geometry matching MewUI's built-in <see cref="ScrollBar"/> layout metrics.
+    /// </summary>
+    /// <param name="bar">
+    /// Target vertical or horizontal scrollbar.
+    /// </param>
+    /// <param name="inset">
+    /// Symmetrical end inset in DIPs separating the track from <see cref="Element.Bounds"/>.
+    /// </param>
+    /// <param name="trackLength">
+    /// Usable track length in DIPs along the main axis.
+    /// </param>
+    /// <param name="thumbLength">
+    /// Rendered thumb length in DIPs along the main axis.
+    /// </param>
+    /// <param name="usableTravel">
+    /// Travel span in DIPs available to the thumb (<c>trackLength - thumbLength</c>).
+    /// </param>
+    private void ComputeScrollBarTrackMetrics(
+        ScrollBar bar,
+        out double inset,
+        out double trackLength,
+        out double thumbLength,
+        out double usableTravel
+    )
+    {
+        bool isVertical = bar.Orientation == Orientation.Vertical;
+        double crossLen = isVertical ? bar.Bounds.Width : bar.Bounds.Height;
+        double mainLen = isVertical ? bar.Bounds.Height : bar.Bounds.Width;
+        double thickness =
+            Theme.Metrics.ScrollBarThickness > 0.0 ? Theme.Metrics.ScrollBarThickness : 4.0;
+        double minThumbMetric =
+            Theme.Metrics.ScrollBarMinThumbLength > 0.0
+                ? Theme.Metrics.ScrollBarMinThumbLength
+                : 14.0;
+
+        inset = Math.Max(0.0, (crossLen - thickness) * 0.5);
+        trackLength = Math.Max(1.0, mainLen - inset * 2.0);
+
+        double range = Math.Max(0.0, bar.Maximum - bar.Minimum);
+        double viewport = Math.Max(0.0, bar.ViewportSize);
+        double total = range + viewport;
+        double minThumb = Math.Min(trackLength, minThumbMetric);
+        thumbLength =
+            total > 0.0
+                ? Math.Clamp(trackLength * (viewport / total), minThumb, trackLength)
+                : minThumb;
+        usableTravel = Math.Max(0.0, trackLength - thumbLength);
+    }
+
+    /// <summary>
+    /// Determines whether <paramref name="localPosition"/> falls inside <paramref name="bar"/>'s inner track
+    /// (excluding the symmetrical outer end-cap insets).
+    /// </summary>
+    /// <param name="bar">
+    /// Target vertical or horizontal scrollbar.
+    /// </param>
+    /// <param name="localPosition">
+    /// Main-axis pointer coordinate in scrollbar-local DIPs.
+    /// </param>
+    /// <returns>
+    /// <c>true</c> when inside the inner track; <c>false</c> when inside the outer end-caps.
+    /// </returns>
+    private bool IsWithinScrollBarInnerTrack(ScrollBar bar, double localPosition)
+    {
+        ComputeScrollBarTrackMetrics(bar, out double inset, out double trackLength, out _, out _);
+        return localPosition >= inset && localPosition <= inset + trackLength;
+    }
+
+    /// <summary>
+    /// Handles <see cref="UIElement.MouseDown"/> on an embedded <see cref="ScrollBar"/> before
+    /// <see cref="ScrollBar"/> executes its own page-step fallback, immediately jumping the thumb to the
+    /// clicked empty track position so large datasets jump in one click and seamlessly hand off to native thumb drag.
+    /// </summary>
+    /// <param name="bar">
+    /// Target vertical or horizontal scrollbar.
+    /// </param>
+    /// <param name="e">
+    /// Mouse event arguments.
+    /// </param>
+    private void HandleScrollBarTrackJump(ScrollBar bar, MouseEventArgs e)
+    {
+        if (
+            !_owner.IsEffectivelyEnabled
+            || _owner.Loading
+            || e.Button != MouseButton.Left
+            || e.Handled
+        )
+        {
+            return;
+        }
+
+        Point local = e.GetPosition(bar);
+        double localPos = bar.Orientation == Orientation.Vertical ? local.Y : local.X;
+        TryJumpScrollBarToLocalPosition(bar, localPos);
+    }
+
+    /// <summary>
+    /// Immediately moves <paramref name="bar"/>'s <see cref="RangeBase.Value"/> so its thumb centers on
+    /// <paramref name="localPosition"/> whenever the click falls outside the current thumb bounds.
+    /// </summary>
+    /// <param name="bar">
+    /// Target vertical or horizontal scrollbar.
+    /// </param>
+    /// <param name="localPosition">
+    /// Click coordinate along the bar's main axis in scrollbar-local DIPs.
+    /// </param>
+    /// <returns>
+    /// <c>true</c> when the click landed on empty track space and updated <see cref="RangeBase.Value"/>;
+    /// <c>false</c> when the click landed on the existing thumb or scrolling is unavailable.
+    /// </returns>
+    internal bool TryJumpScrollBarToLocalPosition(ScrollBar bar, double localPosition)
+    {
+        if (!bar.IsVisible || !_owner.IsEffectivelyEnabled || _owner.Loading)
+        {
+            return false;
+        }
+
+        double range = bar.Maximum - bar.Minimum;
+        if (range <= 0.0)
+        {
+            return false;
+        }
+
+        ComputeScrollBarTrackMetrics(
+            bar,
+            out double inset,
+            out _,
+            out double thumbLen,
+            out double usable
+        );
+        double currentRatio = Math.Clamp((bar.Value - bar.Minimum) / range, 0.0, 1.0);
+        double thumbStart = inset + usable * currentRatio;
+
+        // Preserve exact grab offset when clicking directly on the thumb itself.
+        if (localPosition >= thumbStart && localPosition <= thumbStart + thumbLen)
+        {
+            return false;
+        }
+
+        double targetRatio =
+            usable > 0.0
+                ? Math.Clamp((localPosition - inset - thumbLen * 0.5) / usable, 0.0, 1.0)
+                : 0.0;
+        bar.Value = bar.Minimum + targetRatio * range;
+        return true;
     }
 
     /// <summary>
