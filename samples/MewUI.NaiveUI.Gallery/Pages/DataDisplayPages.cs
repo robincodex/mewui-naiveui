@@ -1916,4 +1916,177 @@ internal static class DataDisplayPages
 
         return page;
     }
+
+    /// <summary>
+    /// Builds the dedicated <see cref="NaiveCarousel"/> showcase page.
+    /// </summary>
+    /// <returns>
+    /// Root section element.
+    /// </returns>
+    internal static Element BuildCarousel()
+    {
+        StackPanel page = GalleryHelpers.CreatePage(
+            "Carousel (NaiveCarousel)",
+            "Mirrors n-carousel with Slide / Fade / Card effects, horizontal & vertical directions, multi-slide viewports, autoplay, drag/wheel/keyboard navigation, built-in arrows & dots, and custom #arrow/#dots slots."
+        );
+
+        static Element MakeBannerSlide(string title, string subtitle, Color bg, NaiveIconKind icon)
+        {
+            StackPanel stack = new()
+            {
+                Orientation = Orientation.Vertical,
+                Spacing = 6.0,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+            };
+            stack.Add(
+                new NaiveIcon(icon, 32.0)
+                {
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                }.SetColor(Color.FromHex("#FFFFFF"))
+            );
+            stack.Add(
+                new TextBlock
+                {
+                    Text = title,
+                    FontSize = 20.0,
+                    FontWeight = FontWeight.SemiBold,
+                    Foreground = Color.FromHex("#FFFFFF"),
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                }
+            );
+            stack.Add(
+                new TextBlock
+                {
+                    Text = subtitle,
+                    FontSize = 13.0,
+                    Foreground = Color.FromArgb(220, 255, 255, 255),
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                }
+            );
+
+            return new Border
+            {
+                Background = bg,
+                CornerRadius = 6.0,
+                Padding = new Thickness(20),
+                Child = stack,
+            };
+        }
+
+        static Element[] BuildSampleSlides() =>
+            [
+                MakeBannerSlide(
+                    "01 · Alpine Forest",
+                    "Hardware-accelerated Direct2D VSync transitions",
+                    Color.FromHex("#18A058"),
+                    NaiveIconKind.Star
+                ),
+                MakeBannerSlide(
+                    "02 · Pacific Horizon",
+                    "Drag, scroll wheel, keyboard arrows, or autoplay",
+                    Color.FromHex("#2080F0"),
+                    NaiveIconKind.Sun
+                ),
+                MakeBannerSlide(
+                    "03 · Midnight Violet",
+                    "Zero layout mutations during 60/120Hz animation",
+                    Color.FromHex("#722ED1"),
+                    NaiveIconKind.Moon
+                ),
+                MakeBannerSlide(
+                    "04 · Sunset Amber",
+                    "Seamless circular loop wrap-around across all effects",
+                    Color.FromHex("#D97706"),
+                    NaiveIconKind.Calendar
+                ),
+            ];
+
+        // 1. Interactive Playground (Effect / Direction / DotType / DotPlacement / Autoplay / Arrow)
+        NaiveCarousel playground = new NaiveCarousel(BuildSampleSlides())
+            .SetShowArrow(true)
+            .SetDraggable(true)
+            .SetKeyboard(true)
+            .SetBorderRadius(6.0);
+        playground.Height = 220.0;
+
+        NaiveText indexLabel = new NaiveText("Active slide: 1 / 4").SetDepth(
+            NaiveTypographyDepth.Depth3
+        );
+        playground.CurrentIndexChanged += (cur, _) =>
+            indexLabel.Text = $"Active slide: {cur + 1} / {playground.Slides.Count}";
+
+        WrapPanel effectRow = GalleryHelpers.CreateWrapRow(8.0);
+        foreach (NaiveCarouselEffect eff in Enum.GetValues<NaiveCarouselEffect>())
+        {
+            NaiveCarouselEffect captured = eff;
+            NaiveButton btn = new NaiveButton($"Effect: {captured}").Size(NaiveSize.Small);
+            btn.Click += () => playground.Effect = captured;
+            effectRow.Add(btn);
+        }
+
+        foreach (NaiveCarouselDotType dt in Enum.GetValues<NaiveCarouselDotType>())
+        {
+            NaiveCarouselDotType captured = dt;
+            NaiveButton btn = new NaiveButton($"Dot: {captured}").Size(NaiveSize.Small).Secondary();
+            btn.Click += () => playground.DotType = captured;
+            effectRow.Add(btn);
+        }
+
+        NaiveSwitch autoplaySwitch = new(false)
+        {
+            CheckedText = "Autoplay",
+            UncheckedText = "Manual",
+        };
+        autoplaySwitch.CheckedChanged += on => playground.SetAutoplay(on, 2400);
+        effectRow.Add(autoplaySwitch);
+
+        StackPanel playgroundBody = GalleryHelpers.CreateVerticalStack(10.0);
+        playgroundBody.Add(effectRow);
+        playgroundBody.Add(playground);
+        playgroundBody.Add(indexLabel);
+        page.Add(
+            new NaiveCard("Interactive Carousel (Slide / Fade / Card, Drag & Autoplay)").Body(
+                playgroundBody
+            )
+        );
+
+        // 2. Card Effect (3D focus + clickable flanking side cards)
+        NaiveCarousel cardCarousel = new NaiveCarousel(BuildSampleSlides())
+            .SetEffect(NaiveCarouselEffect.Card)
+            .SetShowArrow(true)
+            .SetDraggable(true)
+            .SetDotType(NaiveCarouselDotType.Line)
+            .SetBorderRadius(6.0);
+        cardCarousel.Height = 220.0;
+        page.Add(new NaiveCard("Card Effect (Click Side Cards or Drag)").Body(cardCarousel));
+
+        // 3. Multi-Slide Viewport (SlidesPerView = 3, SpaceBetween = 16)
+        NaiveCarousel multiCarousel = new NaiveCarousel(BuildSampleSlides())
+            .SetSlidesPerView(3, spaceBetween: 16.0)
+            .SetShowArrow(true)
+            .SetDraggable(true)
+            .SetBorderRadius(6.0);
+        multiCarousel.Height = 180.0;
+        page.Add(
+            new NaiveCard("Multiple Slides Per View (SlidesPerView = 3, SpaceBetween = 16)").Body(
+                multiCarousel
+            )
+        );
+
+        // 4. Vertical Direction with Mousewheel & Right Line Dots
+        NaiveCarousel verticalCarousel = new NaiveCarousel(BuildSampleSlides())
+            .SetDirection(NaiveCarouselDirection.Vertical)
+            .SetDotType(NaiveCarouselDotType.Line)
+            .SetDotPlacement(NaiveCarouselDotPlacement.Right)
+            .SetMousewheel(true)
+            .SetShowArrow(true)
+            .SetBorderRadius(6.0);
+        verticalCarousel.Height = 200.0;
+        page.Add(
+            new NaiveCard("Vertical Carousel (Mousewheel + Right Line Dots)").Body(verticalCarousel)
+        );
+
+        return page;
+    }
 }

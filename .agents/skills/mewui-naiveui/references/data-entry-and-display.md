@@ -492,6 +492,21 @@ dynTags.TagsChanged += tags => { /* IReadOnlyList<string> */ };
 
 ## Data Display Controls
 
+### `NaiveCarousel`
+
+Mirrors NaiveUI's `<n-carousel>` with `Slide` / `Fade` / `Card` (3D-scaled flanking cards) effects, `Horizontal` / `Vertical` directions, multi-slide viewports (`SlidesPerView`, `SpaceBetween`, `CenteredSlides`), seamless `Loop` wrap-around, VSync `AnimationClock` transitions, hover-pausing `Autoplay` (`Interval`), `Draggable`, `Mousewheel`, `Keyboard`, built-in translucent arrows (`ShowArrow`), `Dot`/`Line` indicators across `Bottom`/`Top`/`Left`/`Right` (`DotPlacement`, `Click`/`Hover` `Trigger`), and custom `RenderArrow` / `RenderDots` slots.
+
+```csharp
+var carousel = new NaiveCarousel([slide1, slide2, slide3, slide4])
+    .SetEffect(NaiveCarouselEffect.Card) // Slide, Fade, Card
+    .SetShowArrow(true)
+    .SetDotType(NaiveCarouselDotType.Line)
+    .SetDraggable(true)
+    .SetAutoplay(true, intervalMs: 3500);
+carousel.Height = 240.0;
+carousel.CurrentIndexChanged += (current, last) => { /* handle change */ };
+```
+
 ### `NaiveDataTable<TItem>`
 
 Zero-reflection, NativeAOT-safe strongly-typed table with 3-state column sorting (Asc → Desc → Unsorted), zebra striping, vertical border toggles, and row selection.

@@ -90,8 +90,9 @@ internal static class Program
             ["upload"] = DataEntryAdvancedPages.BuildUpload,
             ["builtin-inputs"] = DataEntryBasicPages.BuildBuiltInInputs,
 
-            // Data Display (16 components)
+            // Data Display (17 components)
             ["badge"] = DataDisplayPages.BuildBadge,
+            ["carousel"] = DataDisplayPages.BuildCarousel,
             ["collapse"] = () => DataDisplayPages.BuildCollapse(window),
             ["countdown"] = () => DataDisplayPages.BuildCountdown(window),
             ["data-table"] = () => DataDisplayPages.BuildDataTable(window),
@@ -233,6 +234,7 @@ internal static class Program
                     children:
                     [
                         new NaiveMenuOption("badge", "Badge"),
+                        new NaiveMenuOption("carousel", "Carousel"),
                         new NaiveMenuOption("collapse", "Collapse"),
                         new NaiveMenuOption("countdown", "Countdown"),
                         new NaiveMenuOption("data-table", "DataTable"),
