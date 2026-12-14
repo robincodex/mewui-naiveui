@@ -66,6 +66,11 @@ public class NaiveTransfer : UserControl
     private readonly List<NaiveTransferItem> _items = [];
 
     /// <summary>
+    /// Ordinal key index mapping item keys to their first declared <see cref="NaiveTransferItem"/> for O(1) lookup.
+    /// </summary>
+    private readonly Dictionary<string, NaiveTransferItem> _itemByKey = new(StringComparer.Ordinal);
+
+    /// <summary>
     /// Keys currently selected in the Target (right) pane.
     /// </summary>
     private readonly HashSet<string> _targetKeys = new(StringComparer.Ordinal);
@@ -933,6 +938,12 @@ public class NaiveTransfer : UserControl
 
         _items.Clear();
         _items.AddRange(nextItems);
+        _itemByKey.Clear();
+        for (int i = 0; i < nextItems.Count; i++)
+        {
+            _itemByKey.TryAdd(nextItems[i].Key, nextItems[i]);
+        }
+
         _targetKeys.Clear();
         _targetKeyOrder.Clear();
         _legacyTargetMarked.Clear();
@@ -971,7 +982,20 @@ public class NaiveTransfer : UserControl
             }
         }
 
-        bool changed = nextSet.Count != _targetKeys.Count || !nextSet.SetEquals(_targetKeys);
+        // Compare deduplicated sequences in order so reordering target keys updates display order and notifies listeners.
+        bool changed = nextOrdered.Count != _targetKeyOrder.Count;
+        if (!changed)
+        {
+            for (int i = 0; i < nextOrdered.Count; i++)
+            {
+                if (!string.Equals(nextOrdered[i], _targetKeyOrder[i], StringComparison.Ordinal))
+                {
+                    changed = true;
+                    break;
+                }
+            }
+        }
+
         if (!changed)
         {
             return this;
@@ -987,7 +1011,7 @@ public class NaiveTransfer : UserControl
         }
 
         SyncSelectionVisuals();
-        TargetKeysChanged?.Invoke(_targetKeyOrder);
+        TargetKeysChanged?.Invoke([.. _targetKeyOrder]);
         return this;
     }
 
@@ -1023,7 +1047,7 @@ public class NaiveTransfer : UserControl
         }
 
         SyncSelectionVisuals();
-        TargetKeysChanged?.Invoke(_targetKeyOrder);
+        TargetKeysChanged?.Invoke([.. _targetKeyOrder]);
     }
 
     /// <summary>
@@ -1053,7 +1077,7 @@ public class NaiveTransfer : UserControl
         _targetKeyOrder.Remove(key);
         _legacyTargetMarked.Remove(key);
         SyncSelectionVisuals();
-        TargetKeysChanged?.Invoke(_targetKeyOrder);
+        TargetKeysChanged?.Invoke([.. _targetKeyOrder]);
     }
 
     /// <summary>
@@ -1079,7 +1103,7 @@ public class NaiveTransfer : UserControl
         if (changed)
         {
             SyncSelectionVisuals();
-            TargetKeysChanged?.Invoke(_targetKeyOrder);
+            TargetKeysChanged?.Invoke([.. _targetKeyOrder]);
         }
     }
 
@@ -1107,7 +1131,7 @@ public class NaiveTransfer : UserControl
         if (changed)
         {
             SyncSelectionVisuals();
-            TargetKeysChanged?.Invoke(_targetKeyOrder);
+            TargetKeysChanged?.Invoke([.. _targetKeyOrder]);
         }
     }
 
@@ -1151,7 +1175,7 @@ public class NaiveTransfer : UserControl
         if (changed)
         {
             SyncSelectionVisuals();
-            TargetKeysChanged?.Invoke(_targetKeyOrder);
+            TargetKeysChanged?.Invoke([.. _targetKeyOrder]);
         }
     }
 
@@ -1195,7 +1219,7 @@ public class NaiveTransfer : UserControl
         if (changed)
         {
             SyncSelectionVisuals();
-            TargetKeysChanged?.Invoke(_targetKeyOrder);
+            TargetKeysChanged?.Invoke([.. _targetKeyOrder]);
         }
     }
 
@@ -1260,7 +1284,7 @@ public class NaiveTransfer : UserControl
         if (changed)
         {
             SyncSelectionVisuals();
-            TargetKeysChanged?.Invoke(_targetKeyOrder);
+            TargetKeysChanged?.Invoke([.. _targetKeyOrder]);
         }
     }
 
@@ -1370,9 +1394,9 @@ public class NaiveTransfer : UserControl
     /// </summary>
     private void RebuildAll()
     {
-        RebuildSourceList();
-        RebuildTargetList();
-        UpdateHeaders();
+        List<NaiveTransferItem>? visibleSource = RebuildSourceListCore();
+        List<NaiveTransferItem> visibleTarget = RebuildTargetListCore();
+        UpdateHeaders(visibleSource, visibleTarget);
     }
 
     /// <summary>
@@ -1380,9 +1404,10 @@ public class NaiveTransfer : UserControl
     /// </summary>
     private void SyncSelectionVisuals()
     {
+        List<NaiveTransferItem>? visibleSource = null;
         if (_renderSourceList is not null)
         {
-            RebuildSourceList();
+            visibleSource = RebuildSourceListCore();
         }
         else
         {
@@ -1392,21 +1417,35 @@ public class NaiveTransfer : UserControl
             }
         }
 
-        RebuildTargetList();
-        UpdateHeaders();
+        List<NaiveTransferItem> visibleTarget = RebuildTargetListCore();
+        UpdateHeaders(visibleSource, visibleTarget);
     }
 
     /// <summary>
-    /// Rebuilds the Source list body (either custom <see cref="RenderSourceList"/> or default checkbox rows).
+    /// Rebuilds the Source list body (either custom <see cref="RenderSourceList"/> or default checkbox rows) and refreshes headers.
     /// </summary>
     private void RebuildSourceList()
+    {
+        List<NaiveTransferItem>? visibleSource = RebuildSourceListCore();
+        UpdateHeaders(visibleSource: visibleSource);
+    }
+
+    /// <summary>
+    /// Rebuilds the Source list body and returns the filtered visible source items when the default list is rendered.
+    /// </summary>
+    /// <returns>
+    /// Filtered Source items, or <c>null</c> when a custom <see cref="RenderSourceList"/> renderer is active.
+    /// </returns>
+    private List<NaiveTransferItem>? RebuildSourceListCore()
     {
         _sourceRows.Clear();
 
         if (_renderSourceList is not null)
         {
-            NaiveTransferSourceListContext ctx = new(_targetKeyOrder, _sourceSearchBox.Text, keys =>
-                SetTargetKeys(keys)
+            NaiveTransferSourceListContext ctx = new(
+                [.. _targetKeyOrder],
+                _sourceSearchBox.Text,
+                keys => SetTargetKeys(keys)
             );
             Element customBody = _renderSourceList(ctx);
             _sourceBodyHost.Content = new ScrollViewer
@@ -1419,8 +1458,7 @@ public class NaiveTransfer : UserControl
                     Content = customBody,
                 },
             };
-            UpdateHeaders();
-            return;
+            return null;
         }
 
         _sourceBodyHost.Content = _sourceScroll;
@@ -1430,8 +1468,7 @@ public class NaiveTransfer : UserControl
         if (filtered.Count == 0)
         {
             _sourceListStack.Add(_sourceEmptyText);
-            UpdateHeaders();
-            return;
+            return filtered;
         }
 
         double rowHeight = GetRowHeight();
@@ -1456,13 +1493,25 @@ public class NaiveTransfer : UserControl
             _sourceListStack.Add(row);
         }
 
-        UpdateHeaders();
+        return filtered;
     }
 
     /// <summary>
-    /// Rebuilds the Target list rows (label + trailing remove button) for all currently selected visible items.
+    /// Rebuilds the Target list rows (label + trailing remove button) and refreshes headers.
     /// </summary>
     private void RebuildTargetList()
+    {
+        List<NaiveTransferItem> visibleTarget = RebuildTargetListCore();
+        UpdateHeaders(visibleTarget: visibleTarget);
+    }
+
+    /// <summary>
+    /// Rebuilds the Target list rows for all currently selected visible items and returns the filtered target items.
+    /// </summary>
+    /// <returns>
+    /// Filtered Target items in selection order.
+    /// </returns>
+    private List<NaiveTransferItem> RebuildTargetListCore()
     {
         _targetListStack.Clear();
 
@@ -1470,8 +1519,7 @@ public class NaiveTransfer : UserControl
         if (filteredTargets.Count == 0)
         {
             _targetListStack.Add(_targetEmptyText);
-            UpdateHeaders();
-            return;
+            return filteredTargets;
         }
 
         double rowHeight = GetRowHeight();
@@ -1495,28 +1543,64 @@ public class NaiveTransfer : UserControl
             _targetListStack.Add(row);
         }
 
-        UpdateHeaders();
+        return filteredTargets;
     }
 
     /// <summary>
     /// Synchronizes Source and Target header counters and <c>Select all</c>/<c>Unselect all</c>/<c>Clear</c> button states.
     /// </summary>
-    private void UpdateHeaders()
+    /// <param name="visibleSource">
+    /// Optional pre-filtered Source items avoiding duplicate filter scans.
+    /// </param>
+    /// <param name="visibleTarget">
+    /// Optional pre-filtered Target items avoiding duplicate filter scans.
+    /// </param>
+    private void UpdateHeaders(
+        List<NaiveTransferItem>? visibleSource = null,
+        List<NaiveTransferItem>? visibleTarget = null
+    )
     {
         bool enabled = IsEffectivelyEnabled;
-        List<NaiveTransferItem> visibleSource = GetFilteredSourceItems();
-        List<NaiveTransferItem> visibleTarget = GetFilteredTargetItems();
+        List<NaiveTransferItem> source = visibleSource ?? GetFilteredSourceItems();
+        List<NaiveTransferItem> target = visibleTarget ?? GetFilteredTargetItems();
 
-        bool hasEligibleSource = visibleSource.Any(i => !i.Disabled);
-        bool allSelected = AreAllVisibleSourceItemsSelected();
-        _sourceSelectAllBtn.SetText(allSelected ? _unselectAllText : _selectAllText);
+        int eligibleSourceCount = 0;
+        bool allSelected = true;
+        for (int i = 0; i < source.Count; i++)
+        {
+            NaiveTransferItem item = source[i];
+            if (item.Disabled)
+            {
+                continue;
+            }
+
+            eligibleSourceCount++;
+            if (!_targetKeys.Contains(item.Key))
+            {
+                allSelected = false;
+            }
+        }
+
+        bool hasEligibleSource = eligibleSourceCount > 0;
+        _sourceSelectAllBtn.SetText(
+            hasEligibleSource && allSelected ? _unselectAllText : _selectAllText
+        );
         _sourceSelectAllBtn.IsEnabled = enabled && hasEligibleSource;
 
-        bool hasRemovableTarget = visibleTarget.Any(i => !i.Disabled);
+        bool hasRemovableTarget = false;
+        for (int i = 0; i < target.Count; i++)
+        {
+            if (!target[i].Disabled)
+            {
+                hasRemovableTarget = true;
+                break;
+            }
+        }
+
         _targetClearBtn.IsEnabled = enabled && hasRemovableTarget;
 
-        _sourceCountText.Text = FormatItemCount(visibleSource.Count);
-        _targetCountText.Text = FormatItemCount(visibleTarget.Count);
+        _sourceCountText.Text = FormatItemCount(source.Count);
+        _targetCountText.Text = FormatItemCount(target.Count);
     }
 
     /// <summary>
@@ -1617,7 +1701,7 @@ public class NaiveTransfer : UserControl
     }
 
     /// <summary>
-    /// Finds a registered <see cref="NaiveTransferItem"/> by key.
+    /// Finds a registered <see cref="NaiveTransferItem"/> by key in O(1) time (retaining first-item-wins semantics for duplicate keys).
     /// </summary>
     /// <param name="key">
     /// Item key to search.
@@ -1625,18 +1709,8 @@ public class NaiveTransfer : UserControl
     /// <returns>
     /// Matching item or <c>null</c>.
     /// </returns>
-    private NaiveTransferItem? FindItem(string key)
-    {
-        foreach (NaiveTransferItem item in _items)
-        {
-            if (string.Equals(item.Key, key, StringComparison.Ordinal))
-            {
-                return item;
-            }
-        }
-
-        return null;
-    }
+    private NaiveTransferItem? FindItem(string key) =>
+        _itemByKey.TryGetValue(key, out NaiveTransferItem? item) ? item : null;
 
     /// <summary>
     /// Formats a pane header item count using <see cref="FormatCount"/> or NaiveUI's default English pluralization.

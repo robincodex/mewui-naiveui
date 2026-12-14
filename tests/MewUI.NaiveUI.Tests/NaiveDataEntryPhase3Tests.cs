@@ -304,4 +304,43 @@ public sealed class NaiveDataEntryPhase3Tests
         Assert.True(form.Validate());
         Assert.Equal(NaiveStatus.Default, validated.Status);
     }
+
+    /// <summary>
+    /// Verifies that <see cref="NaiveTransfer.SetTargetKeys"/> respects order-only changes, skips duplicate same-order
+    /// notifications, emits defensive snapshots in <see cref="NaiveTransfer.TargetKeysChanged"/>, and preserves
+    /// first-item-wins semantics when duplicate keys exist.
+    /// </summary>
+    [Fact]
+    public void NaiveTransfer_SetTargetKeys_PreservesOrderChangesAndDefensiveSnapshots()
+    {
+        NaiveTransfer transfer = new NaiveTransfer().SetItems(
+            [
+                new NaiveTransferItem("a", "First A"),
+                new NaiveTransferItem("a", "Duplicate A"),
+                new NaiveTransferItem("b", "Item B"),
+            ],
+            ["a", "b"]
+        );
+
+        List<string[]> notifications = [];
+        transfer.TargetKeysChanged += keys => notifications.Add([.. keys]);
+
+        // Reordering ["a", "b"] -> ["b", "a"] must update order and raise TargetKeysChanged once.
+        transfer.SetTargetKeys(["b", "a"]);
+        Assert.Equal(["b", "a"], transfer.TargetKeys);
+        Assert.Single(notifications);
+        Assert.Equal(["b", "a"], notifications[0]);
+
+        // Repeating the exact same order (even with duplicates) must not re-notify.
+        transfer.SetTargetKeys(["b", "a", "b"]);
+        Assert.Single(notifications);
+
+        // Subsequent mutations must not mutate previously captured event payload snapshots.
+        IReadOnlyCollection<string>? rawEventArg = null;
+        transfer.TargetKeysChanged += keys => rawEventArg ??= keys;
+        transfer.SetTargetKeys(["a"]);
+        Assert.NotNull(rawEventArg);
+        transfer.SetTargetKeys(["b"]);
+        Assert.Equal(["a"], rawEventArg);
+    }
 }
