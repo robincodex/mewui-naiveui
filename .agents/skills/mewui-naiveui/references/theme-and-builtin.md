@@ -72,6 +72,46 @@ Hover, pressed, and contrasting text colors (`PrimaryHover`, `PrimaryPressed`, `
 
 ---
 
+## Internationalization (`NaiveI18n` & `NaiveLocale`)
+
+`NaiveI18n` coordinates built-in UI text across all `Naive*` controls (Confirm/OK/Cancel/Clear/Reset/Add buttons, input & picker placeholders, empty/loading states, calendar weekdays/months/quarters, heatmap legends, image preview tooltips, upload prompts, transfer counts, and data-table pagination labels) with zero runtime reflection and live updates for mounted controls.
+
+### Built-in Locales (6 Languages)
+
+- `NaiveLocale.EnUS` — English (`en-US`, default)
+- `NaiveLocale.ZhCN` — Simplified Chinese (`zh-CN`, `简体中文`)
+- `NaiveLocale.ZhTW` — Traditional Chinese (`zh-TW`, `繁體中文`)
+- `NaiveLocale.JaJP` — Japanese (`ja-JP`, `日本語`)
+- `NaiveLocale.KoKR` — Korean (`ko-KR`, `한국어`)
+- `NaiveLocale.RuRU` — Russian (`ru-RU`, `Русский`)
+
+### Usage & Customization
+
+```csharp
+// Switch by built-in preset, BCP-47 tag, CultureInfo, or OS UI culture
+NaiveI18n.SetLocale(NaiveLocale.ZhCN);
+NaiveI18n.SetLocale("ja-JP");
+NaiveI18n.UseSystemCulture();
+
+// Override individual built-in strings concisely via C# record `with`
+NaiveI18n.SetLocale(NaiveLocale.ZhCN with
+{
+    Confirm = "好的",
+    Cancel = "算了",
+    NoData = "暂时没有数据",
+});
+
+// Reset back to default English (en-US)
+NaiveI18n.Reset();
+
+// Observe runtime locale changes
+NaiveI18n.Changed += locale => { /* update app-level strings */ };
+```
+
+Explicit per-control properties (`empty.Description = "..."`, `select.Placeholder = "..."`, `modalOptions.NegativeText = null`, `popconfirm.PositiveText = "..."`) always take precedence over `NaiveI18n.Current`.
+
+---
+
 ## Built-in MewUI Control Extensions (`NaiveControlExtensions`)
 
 Once `window.UseNaiveTheme()` is called, MewUI's built-in controls automatically adopt NaiveUI styling. Use fluent extensions to switch variants, sizes, shapes, and validation states.

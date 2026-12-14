@@ -409,6 +409,26 @@ internal static class Program
             themeControls.Add(presetBtn);
         }
 
+        NaiveSelect localeSelect = new NaiveSelect()
+            .SetSize(NaiveSize.Small)
+            .SetOptions(
+                NaiveLocale.BuiltInLocales.Select(l => new NaiveSelectOption(l.NativeName, l.Name))
+            )
+            .SetValue(NaiveI18n.Current.Name);
+        localeSelect.Width = 118.0;
+        localeSelect.ValueChanged += (val, _) =>
+        {
+            if (!string.IsNullOrWhiteSpace(val))
+            {
+                NaiveI18n.SetLocale(val);
+                NaiveMessage.Info(
+                    window,
+                    $"Locale: {NaiveI18n.Current.NativeName} ({NaiveI18n.Current.Name})"
+                );
+            }
+        };
+        themeControls.Add(localeSelect);
+
         NaiveButton darkModeBtn = new NaiveButton("Dark Mode")
             .Size(NaiveSize.Small)
             .SetIcon(NaiveIconKind.Moon);
