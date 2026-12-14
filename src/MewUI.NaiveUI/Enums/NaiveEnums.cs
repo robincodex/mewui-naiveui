@@ -891,3 +891,98 @@ public enum NaiveSplitSizeUnit
     /// </summary>
     Pixel,
 }
+
+/// <summary>
+/// Defines transition visual effects for <c>NaiveCarousel</c>, mirroring NaiveUI's <c>n-carousel</c> <c>effect</c> prop.
+/// </summary>
+public enum NaiveCarouselEffect
+{
+    /// <summary>
+    /// Smoothly translates slides along the active axis (default).
+    /// </summary>
+    Slide,
+
+    /// <summary>
+    /// Smoothly cross-fades opacity between outgoing and incoming slides.
+    /// </summary>
+    Fade,
+
+    /// <summary>
+    /// Displays a centered active card flanked by scaled side preview cards with depth layering.
+    /// </summary>
+    Card,
+}
+
+/// <summary>
+/// Defines slide layout and transition direction for <c>NaiveCarousel</c>.
+/// </summary>
+public enum NaiveCarouselDirection
+{
+    /// <summary>
+    /// Slides transition horizontally left and right (default).
+    /// </summary>
+    Horizontal,
+
+    /// <summary>
+    /// Slides transition vertically up and down.
+    /// </summary>
+    Vertical,
+}
+
+/// <summary>
+/// Defines pagination indicator shapes for <c>NaiveCarousel</c>.
+/// </summary>
+public enum NaiveCarouselDotType
+{
+    /// <summary>
+    /// Circular dot indicators (default).
+    /// </summary>
+    Dot,
+
+    /// <summary>
+    /// Sleek pill-line indicators that expand when active.
+    /// </summary>
+    Line,
+}
+
+/// <summary>
+/// Defines edge placement for <c>NaiveCarousel</c> pagination indicators.
+/// </summary>
+public enum NaiveCarouselDotPlacement
+{
+    /// <summary>
+    /// Centers indicators along the bottom edge (default).
+    /// </summary>
+    Bottom,
+
+    /// <summary>
+    /// Centers indicators along the top edge.
+    /// </summary>
+    Top,
+
+    /// <summary>
+    /// Centers indicators vertically along the left edge.
+    /// </summary>
+    Left,
+
+    /// <summary>
+    /// Centers indicators vertically along the right edge.
+    /// </summary>
+    Right,
+}
+
+/// <summary>
+/// Defines pointer interaction mode for <c>NaiveCarousel</c> pagination indicator dots.
+/// </summary>
+public enum NaiveCarouselTrigger
+{
+    /// <summary>
+    /// Switches slides when clicking an indicator dot (default).
+    /// </summary>
+    Click,
+
+    /// <summary>
+    /// Switches slides immediately when hovering over an indicator dot.
+    /// </summary>
+    Hover,
+}
