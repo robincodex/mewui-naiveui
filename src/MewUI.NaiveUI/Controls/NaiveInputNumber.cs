@@ -328,14 +328,17 @@ public class NaiveInputNumber : UserControl
         set
         {
             _min = value;
-            if (_value.HasValue && _min.HasValue && _value.Value < _min.Value)
+            if (_value.HasValue)
             {
-                Value = _min.Value;
+                decimal? normalized = NormalizeValue(_value);
+                if (normalized != _value)
+                {
+                    Value = normalized;
+                    return;
+                }
             }
-            else
-            {
-                UpdateControlsState();
-            }
+
+            UpdateControlsState();
         }
     }
 
@@ -348,14 +351,17 @@ public class NaiveInputNumber : UserControl
         set
         {
             _max = value;
-            if (_value.HasValue && _max.HasValue && _value.Value > _max.Value)
+            if (_value.HasValue)
             {
-                Value = _max.Value;
+                decimal? normalized = NormalizeValue(_value);
+                if (normalized != _value)
+                {
+                    Value = normalized;
+                    return;
+                }
             }
-            else
-            {
-                UpdateControlsState();
-            }
+
+            UpdateControlsState();
         }
     }
 
@@ -381,12 +387,20 @@ public class NaiveInputNumber : UserControl
         set
         {
             _precision = value.HasValue ? Math.Clamp(value.Value, 0, 12) : null;
+            decimal? previous = _value;
             if (_value.HasValue)
             {
                 _value = NormalizeValue(_value);
             }
 
             SyncTextFromValue();
+            UpdateControlsState();
+            InvalidateVisual();
+
+            if (previous != _value)
+            {
+                ValueChanged?.Invoke(_value);
+            }
         }
     }
 
@@ -1246,7 +1260,21 @@ public class NaiveInputNumber : UserControl
         decimal baseline;
         if (_value.HasValue)
         {
-            baseline = _value.Value + _step * direction;
+            // Check decimal headroom before stepping to avoid OverflowException near MinValue/MaxValue or with huge Step.
+            if (direction > 0)
+            {
+                baseline =
+                    _value.Value > decimal.MaxValue - _step
+                        ? decimal.MaxValue
+                        : _value.Value + _step;
+            }
+            else
+            {
+                baseline =
+                    _value.Value < decimal.MinValue + _step
+                        ? decimal.MinValue
+                        : _value.Value - _step;
+            }
         }
         else if (direction > 0)
         {
@@ -1301,22 +1329,141 @@ public class NaiveInputNumber : UserControl
         }
 
         decimal v = raw.Value;
-        if (_min.HasValue && v < _min.Value)
+
+        if (!_precision.HasValue)
         {
-            v = _min.Value;
+            if (_min.HasValue && v < _min.Value)
+            {
+                v = _min.Value;
+            }
+
+            if (_max.HasValue && v > _max.Value)
+            {
+                v = _max.Value;
+            }
+
+            return v;
         }
 
-        if (_max.HasValue && v > _max.Value)
+        int precision = _precision.Value;
+        decimal? alignedMin = _min.HasValue ? RoundUpToPrecision(_min.Value, precision) : null;
+        decimal? alignedMax = _max.HasValue ? RoundDownToPrecision(_max.Value, precision) : null;
+
+        // If no value at the requested precision exists inside [Min, Max], fall back to strict [Min, Max] clamping.
+        if (
+            (_min.HasValue && !alignedMin.HasValue)
+            || (_max.HasValue && !alignedMax.HasValue)
+            || (alignedMin.HasValue && alignedMax.HasValue && alignedMin.Value > alignedMax.Value)
+        )
         {
-            v = _max.Value;
+            if (_min.HasValue && v < _min.Value)
+            {
+                v = _min.Value;
+            }
+
+            if (_max.HasValue && v > _max.Value)
+            {
+                v = _max.Value;
+            }
+
+            return v;
         }
 
-        if (_precision.HasValue)
+        v = Math.Round(v, precision, MidpointRounding.AwayFromZero);
+
+        if (alignedMin.HasValue && v < alignedMin.Value)
         {
-            v = Math.Round(v, _precision.Value, MidpointRounding.AwayFromZero);
+            v = alignedMin.Value;
+        }
+
+        if (alignedMax.HasValue && v > alignedMax.Value)
+        {
+            v = alignedMax.Value;
         }
 
         return v;
+    }
+
+    /// <summary>
+    /// Computes <c>10^precision</c> as a <see cref="decimal"/> for precision values in <c>0..12</c>.
+    /// </summary>
+    /// <param name="precision">
+    /// Decimal digit count in <c>0..12</c>.
+    /// </param>
+    /// <returns>
+    /// Power of ten scaling factor.
+    /// </returns>
+    private static decimal Pow10(int precision)
+    {
+        decimal factor = 1m;
+        for (int i = 0; i < precision; i++)
+        {
+            factor *= 10m;
+        }
+
+        return factor;
+    }
+
+    /// <summary>
+    /// Returns the smallest <see cref="decimal"/> representable at <paramref name="precision"/> decimal places that is greater than or equal to <paramref name="value"/>.
+    /// </summary>
+    /// <param name="value">
+    /// Lower bound value.
+    /// </param>
+    /// <param name="precision">
+    /// Decimal digit count in <c>0..12</c>.
+    /// </param>
+    /// <returns>
+    /// Rounded-up bound, or <c>null</c> if rounding up would overflow <see cref="decimal.MaxValue"/>.
+    /// </returns>
+    private static decimal? RoundUpToPrecision(decimal value, int precision)
+    {
+        decimal intPart = Math.Truncate(value);
+        decimal frac = value - intPart;
+        if (frac == 0m)
+        {
+            return value;
+        }
+
+        decimal scale = Pow10(precision);
+        decimal ceilFrac = Math.Ceiling(frac * scale) / scale;
+        if (ceilFrac > 0m && intPart > decimal.MaxValue - ceilFrac)
+        {
+            return null;
+        }
+
+        return intPart + ceilFrac;
+    }
+
+    /// <summary>
+    /// Returns the largest <see cref="decimal"/> representable at <paramref name="precision"/> decimal places that is less than or equal to <paramref name="value"/>.
+    /// </summary>
+    /// <param name="value">
+    /// Upper bound value.
+    /// </param>
+    /// <param name="precision">
+    /// Decimal digit count in <c>0..12</c>.
+    /// </param>
+    /// <returns>
+    /// Rounded-down bound, or <c>null</c> if rounding down would underflow <see cref="decimal.MinValue"/>.
+    /// </returns>
+    private static decimal? RoundDownToPrecision(decimal value, int precision)
+    {
+        decimal intPart = Math.Truncate(value);
+        decimal frac = value - intPart;
+        if (frac == 0m)
+        {
+            return value;
+        }
+
+        decimal scale = Pow10(precision);
+        decimal floorFrac = Math.Floor(frac * scale) / scale;
+        if (floorFrac < 0m && intPart < decimal.MinValue - floorFrac)
+        {
+            return null;
+        }
+
+        return intPart + floorFrac;
     }
 
     /// <summary>

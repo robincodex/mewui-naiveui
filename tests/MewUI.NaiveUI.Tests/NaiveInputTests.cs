@@ -223,4 +223,49 @@ public sealed class NaiveInputTests
             .Add(new NaiveButton("Right"));
         Assert.IsType<NaiveGroupElevationStackPanel>(buttonGroup.Content);
     }
+
+    /// <summary>
+    /// Verifies that <see cref="NaiveInputNumber"/> enforces precision-aligned <see cref="NaiveInputNumber.Min"/>/<see cref="NaiveInputNumber.Max"/>
+    /// bounds without rounding past limits, raises <see cref="NaiveInputNumber.ValueChanged"/> when precision alters the value,
+    /// and avoids <see cref="OverflowException"/> when stepping near decimal extremes or with huge step sizes.
+    /// </summary>
+    [Fact]
+    public void NaiveInputNumber_PrecisionBoundsAndExtremeSteps_StayWithinRangeWithoutOverflow()
+    {
+        // Upper-bound rounding must stay <= Max (0.16m at precision 1 -> 0.1m, not 0.2m).
+        decimal? lastNotified = null;
+        NaiveInputNumber upper = new NaiveInputNumber(0.16m).SetRange(0m, 0.16m);
+        upper.ValueChanged += v => lastNotified = v;
+        upper.SetPrecision(1);
+        Assert.Equal(0.1m, upper.Value);
+        Assert.Equal(0.1m, lastNotified);
+
+        // Lower-bound rounding must stay >= Min (0.04m at precision 1 with Min=0.04m -> 0.1m, not 0.0m).
+        NaiveInputNumber lower = new NaiveInputNumber(0.04m).SetRange(0.04m, 0.16m).SetPrecision(1);
+        Assert.Equal(0.1m, lower.Value);
+
+        // Degenerate interval with no representable value at precision 1 falls back to strict [Min, Max].
+        NaiveInputNumber narrow = new NaiveInputNumber(0.15m)
+            .SetRange(0.12m, 0.18m)
+            .SetPrecision(1);
+        Assert.InRange(narrow.Value!.Value, 0.12m, 0.18m);
+
+        // Stepping at decimal.MaxValue / decimal.MinValue must not throw OverflowException.
+        NaiveInputNumber maxNum = new(decimal.MaxValue);
+        maxNum.Increment();
+        Assert.Equal(decimal.MaxValue, maxNum.Value);
+
+        NaiveInputNumber minNum = new(decimal.MinValue);
+        minNum.Decrement();
+        Assert.Equal(decimal.MinValue, minNum.Value);
+
+        // Huge step in both directions must clamp cleanly without overflow.
+        NaiveInputNumber hugeStep = new NaiveInputNumber(10m)
+            .SetRange(-50m, 50m)
+            .SetStep(decimal.MaxValue);
+        hugeStep.Increment();
+        Assert.Equal(50m, hugeStep.Value);
+        hugeStep.Decrement();
+        Assert.Equal(-50m, hugeStep.Value);
+    }
 }
