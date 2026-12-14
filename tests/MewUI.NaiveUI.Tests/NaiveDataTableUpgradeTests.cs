@@ -331,11 +331,11 @@ public sealed class NaiveDataTableUpgradeTests
     }
 
     /// <summary>
-    /// Verifies clicking empty track space on the dedicated vertical or horizontal scrollbar immediately jumps
-    /// the scroll offset to that position.
+    /// Verifies that embedded built-in MewUI scrollbars become visible for overflowing tables, synchronize
+    /// vertical/horizontal offsets when adjusted, and disable cleanly while <see cref="NaiveDataTable{TItem}.Loading"/> is active.
     /// </summary>
     [Fact]
-    public void NaiveDataTable_ScrollbarTrackClick_JumpsImmediately()
+    public void NaiveDataTable_EmbeddedScrollBars_SyncOffsetsAndRespectLoading()
     {
         List<EmployeeRow> rows = [];
         for (int i = 1; i <= 40; i++)
@@ -363,15 +363,25 @@ public sealed class NaiveDataTableUpgradeTests
         table.Measure(new Size(500.0, 400.0));
         table.Arrange(new Rect(0.0, 0.0, 500.0, 220.0));
 
+        Assert.True(table.VerticalScrollBar.IsVisible);
+        Assert.True(table.HorizontalScrollBar.IsVisible);
         Assert.Equal(0.0, table.ScrollOffsetY);
         Assert.Equal(0.0, table.ScrollOffsetX);
 
-        // Click near the bottom of the dedicated 12px vertical scrollbar track (x = 494, y = 180).
-        Assert.True(table.TryClickScrollbar(new Point(494.0, 180.0)));
-        Assert.True(table.ScrollOffsetY > 500.0);
+        // Adjusting built-in ScrollBar values updates table scroll offsets synchronously.
+        table.VerticalScrollBar.Value = 300.0;
+        Assert.Equal(300.0, table.ScrollOffsetY, precision: 2);
 
-        // Click near the right side of the dedicated 12px horizontal scrollbar track (x = 400, y = 214).
-        Assert.True(table.TryClickScrollbar(new Point(400.0, 214.0)));
-        Assert.True(table.ScrollOffsetX > 200.0);
+        table.HorizontalScrollBar.Value = 150.0;
+        Assert.Equal(150.0, table.ScrollOffsetX, precision: 2);
+
+        // Loading state locks both embedded scrollbars alongside pagination.
+        table.SetLoading(true);
+        Assert.False(table.VerticalScrollBar.IsEnabled);
+        Assert.False(table.HorizontalScrollBar.IsEnabled);
+
+        table.SetLoading(false);
+        Assert.True(table.VerticalScrollBar.IsEnabled);
+        Assert.True(table.HorizontalScrollBar.IsEnabled);
     }
 }
