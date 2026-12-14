@@ -30,14 +30,52 @@ public sealed record NaiveModalOptions
     public NaiveStatus Status { get; init; } = NaiveStatus.Default;
 
     /// <summary>
-    /// Gets or sets the positive confirmation button label; when <c>null</c> or empty, no positive button is shown.
+    /// Backing field for <see cref="PositiveText"/> when explicitly specified by the caller.
     /// </summary>
-    public string? PositiveText { get; init; } = "Confirm";
+    private string? _positiveText;
 
     /// <summary>
-    /// Gets or sets the negative/cancel button label; when <c>null</c> or empty, no negative button is shown.
+    /// Indicates whether <see cref="PositiveText"/> was explicitly set (preserving <see langword="null"/> to hide the button).
     /// </summary>
-    public string? NegativeText { get; init; } = "Cancel";
+    private bool _hasCustomPositiveText;
+
+    /// <summary>
+    /// Backing field for <see cref="NegativeText"/> when explicitly specified by the caller.
+    /// </summary>
+    private string? _negativeText;
+
+    /// <summary>
+    /// Indicates whether <see cref="NegativeText"/> was explicitly set (preserving <see langword="null"/> to hide the button).
+    /// </summary>
+    private bool _hasCustomNegativeText;
+
+    /// <summary>
+    /// Gets or sets the positive confirmation button label; defaults to <see cref="NaiveLocale.Confirm"/> from <see cref="NaiveI18n.Current"/>.
+    /// When explicitly set to <see langword="null"/> or empty, no positive button is shown.
+    /// </summary>
+    public string? PositiveText
+    {
+        get => _hasCustomPositiveText ? _positiveText : NaiveI18n.Current.Confirm;
+        init
+        {
+            _positiveText = value;
+            _hasCustomPositiveText = true;
+        }
+    }
+
+    /// <summary>
+    /// Gets or sets the negative/cancel button label; defaults to <see cref="NaiveLocale.Cancel"/> from <see cref="NaiveI18n.Current"/>.
+    /// When explicitly set to <see langword="null"/> or empty, no negative button is shown.
+    /// </summary>
+    public string? NegativeText
+    {
+        get => _hasCustomNegativeText ? _negativeText : NaiveI18n.Current.Cancel;
+        init
+        {
+            _negativeText = value;
+            _hasCustomNegativeText = true;
+        }
+    }
 
     /// <summary>
     /// Gets or sets a value indicating whether a top-right close button is visible.
@@ -486,8 +524,8 @@ public static class NaiveModal
         string title,
         string message,
         NaiveStatus status = NaiveStatus.Warning,
-        string positiveText = "Confirm",
-        string negativeText = "Cancel",
+        string? positiveText = null,
+        string? negativeText = null,
         NaiveModalMode mode = NaiveModalMode.Overlay
     ) =>
         ShowAsync(
@@ -497,8 +535,8 @@ public static class NaiveModal
                 Title = title,
                 Message = message,
                 Status = status,
-                PositiveText = positiveText,
-                NegativeText = negativeText,
+                PositiveText = positiveText ?? NaiveI18n.Current.Confirm,
+                NegativeText = negativeText ?? NaiveI18n.Current.Cancel,
                 Mode = mode,
             }
         );

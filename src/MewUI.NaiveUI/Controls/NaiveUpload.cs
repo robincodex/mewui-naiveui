@@ -247,6 +247,26 @@ public class NaiveUpload : UserControl
     private bool _isDisposed;
 
     /// <summary>
+    /// Explicit custom button label, or <see langword="null"/> to resolve from <see cref="NaiveI18n.Current"/>.
+    /// </summary>
+    private string? _customButtonText;
+
+    /// <summary>
+    /// Explicit custom dragger title, or <see langword="null"/> to resolve from <see cref="NaiveI18n.Current"/>.
+    /// </summary>
+    private string? _customDraggerTitle;
+
+    /// <summary>
+    /// Explicit custom dragger hint, or <see langword="null"/> to resolve from <see cref="NaiveI18n.Current"/>.
+    /// </summary>
+    private string? _customDraggerHint;
+
+    /// <summary>
+    /// Tracks whether this control is currently subscribed to <see cref="NaiveI18n.Changed"/>.
+    /// </summary>
+    private bool _localeSubscribed;
+
+    /// <summary>
     /// Occurs whenever files are added or removed.
     /// </summary>
     public event Action<IReadOnlyList<NaiveUploadFile>>? FilesChanged;
@@ -303,19 +323,46 @@ public class NaiveUpload : UserControl
     public int MaxFiles { get; set; } = 10;
 
     /// <summary>
-    /// Gets or sets the button label used when <see cref="IsDragger"/> is <c>false</c>.
+    /// Gets or sets the button label used when <see cref="IsDragger"/> is <c>false</c>
+    /// (defaults to <see cref="NaiveLocale.UploadButtonText"/> from <see cref="NaiveI18n.Current"/>).
     /// </summary>
-    public string ButtonText { get; set; } = "Upload File";
+    public string ButtonText
+    {
+        get => _customButtonText ?? NaiveI18n.Current.UploadButtonText;
+        set
+        {
+            _customButtonText = value ?? string.Empty;
+            RebuildTrigger();
+        }
+    }
 
     /// <summary>
-    /// Gets or sets the primary dragger prompt text when <see cref="IsDragger"/> is <c>true</c>.
+    /// Gets or sets the primary dragger prompt text when <see cref="IsDragger"/> is <c>true</c>
+    /// (defaults to <see cref="NaiveLocale.UploadDraggerTitle"/> from <see cref="NaiveI18n.Current"/>).
     /// </summary>
-    public string DraggerTitle { get; set; } = "Click to choose files to upload";
+    public string DraggerTitle
+    {
+        get => _customDraggerTitle ?? NaiveI18n.Current.UploadDraggerTitle;
+        set
+        {
+            _customDraggerTitle = value ?? string.Empty;
+            RebuildTrigger();
+        }
+    }
 
     /// <summary>
-    /// Gets or sets the secondary dragger hint text.
+    /// Gets or sets the secondary dragger hint text
+    /// (defaults to <see cref="NaiveLocale.UploadDraggerHint"/> from <see cref="NaiveI18n.Current"/>).
     /// </summary>
-    public string DraggerHint { get; set; } = "Supports single or multiple file selection.";
+    public string DraggerHint
+    {
+        get => _customDraggerHint ?? NaiveI18n.Current.UploadDraggerHint;
+        set
+        {
+            _customDraggerHint = value ?? string.Empty;
+            RebuildTrigger();
+        }
+    }
 
     /// <summary>
     /// Gets or sets optional file dialog filters.
@@ -391,13 +438,56 @@ public class NaiveUpload : UserControl
     }
 
     /// <summary>
-    /// Marks the control disposed so pending asynchronous file-dialog callbacks do not mutate disposed state.
+    /// Subscribes to <see cref="NaiveI18n.Changed"/> while attached so upload prompts refresh live on locale changes.
+    /// </summary>
+    /// <param name="oldRoot">
+    /// Previous visual root.
+    /// </param>
+    /// <param name="newRoot">
+    /// New visual root, or <see langword="null"/> when detached.
+    /// </param>
+    protected override void OnVisualRootChanged(Element? oldRoot, Element? newRoot)
+    {
+        base.OnVisualRootChanged(oldRoot, newRoot);
+        if (newRoot is not null)
+        {
+            if (!_localeSubscribed)
+            {
+                NaiveI18n.Changed += HandleLocaleChanged;
+                _localeSubscribed = true;
+            }
+
+            RebuildTrigger();
+        }
+        else if (_localeSubscribed)
+        {
+            NaiveI18n.Changed -= HandleLocaleChanged;
+            _localeSubscribed = false;
+        }
+    }
+
+    /// <summary>
+    /// Marks the control disposed and detaches locale subscriptions so pending callbacks do not mutate disposed state.
     /// </summary>
     protected override void OnDispose()
     {
+        if (_localeSubscribed)
+        {
+            NaiveI18n.Changed -= HandleLocaleChanged;
+            _localeSubscribed = false;
+        }
+
         _isDisposed = true;
         base.OnDispose();
     }
+
+    /// <summary>
+    /// Rebuilds the trigger button or dragger surface whenever the active locale changes.
+    /// </summary>
+    /// <param name="_">
+    /// Newly activated locale.
+    /// </param>
+    private void HandleLocaleChanged(NaiveLocale _) => RebuildTrigger();
 
     /// <summary>
     /// Opens the platform file dialog asynchronously and appends selected files.

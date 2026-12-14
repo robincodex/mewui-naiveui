@@ -45,9 +45,14 @@ public class NaiveEmpty : UserControl
     private readonly ContentControl _extraHost;
 
     /// <summary>
-    /// Backing field for <see cref="Description"/>.
+    /// Explicit custom description override, or <see langword="null"/> to resolve from <see cref="NaiveI18n.Current"/>.
     /// </summary>
-    private string _description = "No Data";
+    private string? _customDescription;
+
+    /// <summary>
+    /// Tracks whether this control is currently subscribed to <see cref="NaiveI18n.Changed"/>.
+    /// </summary>
+    private bool _localeSubscribed;
 
     /// <summary>
     /// Backing field for <see cref="ShowDescription"/>.
@@ -118,7 +123,7 @@ public class NaiveEmpty : UserControl
 
         _descriptionText = new TextBlock
         {
-            Text = _description,
+            Text = Description,
             HorizontalAlignment = HorizontalAlignment.Center,
             TextAlignment = TextAlignment.Center,
         };
@@ -171,15 +176,15 @@ public class NaiveEmpty : UserControl
     }
 
     /// <summary>
-    /// Gets or sets the empty state description text (defaults to <c>"No Data"</c>).
+    /// Gets or sets the empty state description text (defaults to <see cref="NaiveLocale.NoData"/> from <see cref="NaiveI18n.Current"/>).
     /// </summary>
     public string Description
     {
-        get => _description;
+        get => _customDescription ?? NaiveI18n.Current.NoData;
         set
         {
-            _description = value ?? string.Empty;
-            _descriptionText.Text = _description;
+            _customDescription = value ?? string.Empty;
+            _descriptionText.Text = _customDescription;
             SyncDescriptionSlot();
         }
     }
@@ -481,6 +486,69 @@ public class NaiveEmpty : UserControl
     }
 
     /// <summary>
+    /// Subscribes to <see cref="NaiveI18n.Changed"/> while attached to a visual root so default empty text updates live.
+    /// </summary>
+    /// <param name="oldRoot">
+    /// Previous visual root.
+    /// </param>
+    /// <param name="newRoot">
+    /// New visual root, or <see langword="null"/> when detached.
+    /// </param>
+    protected override void OnVisualRootChanged(Element? oldRoot, Element? newRoot)
+    {
+        base.OnVisualRootChanged(oldRoot, newRoot);
+        if (newRoot is not null)
+        {
+            if (!_localeSubscribed)
+            {
+                NaiveI18n.Changed += HandleLocaleChanged;
+                _localeSubscribed = true;
+            }
+
+            ApplyLocale();
+        }
+        else if (_localeSubscribed)
+        {
+            NaiveI18n.Changed -= HandleLocaleChanged;
+            _localeSubscribed = false;
+        }
+    }
+
+    /// <summary>
+    /// Unsubscribes from <see cref="NaiveI18n.Changed"/> on disposal.
+    /// </summary>
+    protected override void OnDispose()
+    {
+        if (_localeSubscribed)
+        {
+            NaiveI18n.Changed -= HandleLocaleChanged;
+            _localeSubscribed = false;
+        }
+
+        base.OnDispose();
+    }
+
+    /// <summary>
+    /// Handles runtime locale changes by refreshing default empty text when not explicitly overridden.
+    /// </summary>
+    /// <param name="_">
+    /// Newly activated locale.
+    /// </param>
+    private void HandleLocaleChanged(NaiveLocale _) => ApplyLocale();
+
+    /// <summary>
+    /// Synchronizes the internal description label with the active locale when no custom description is set.
+    /// </summary>
+    private void ApplyLocale()
+    {
+        if (_customDescription is null)
+        {
+            _descriptionText.Text = Description;
+            SyncDescriptionSlot();
+        }
+    }
+
+    /// <summary>
     /// Applies size metrics and resolved theme colors to internal icon and description visuals.
     /// </summary>
     /// <param name="theme">
@@ -539,7 +607,7 @@ public class NaiveEmpty : UserControl
     {
         bool visible =
             _showDescription
-            && (_descriptionContent is not null || !string.IsNullOrEmpty(_description));
+            && (_descriptionContent is not null || !string.IsNullOrEmpty(Description));
         _descriptionHost.IsVisible = visible;
         _descriptionHost.Margin = _showIcon ? new Thickness(0, 8, 0, 0) : new Thickness(0);
         if (visible)

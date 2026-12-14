@@ -147,6 +147,11 @@ public class NaiveImage : UserControl
     private NaiveImageGroup? _ownerGroup;
 
     /// <summary>
+    /// Tracks whether this control is currently subscribed to <see cref="NaiveI18n.Changed"/>.
+    /// </summary>
+    private bool _localeSubscribed;
+
+    /// <summary>
     /// Occurs when an image source decodes and prepares successfully.
     /// </summary>
     public event Action? Loaded;
@@ -902,7 +907,9 @@ public class NaiveImage : UserControl
 
         if (_hasError)
         {
-            string errLabel = string.IsNullOrWhiteSpace(_alt) ? "Load Failed" : _alt;
+            string errLabel = string.IsNullOrWhiteSpace(_alt)
+                ? NaiveI18n.Current.ImageLoadFailed
+                : _alt;
             Rect textRect = new(
                 Bounds.X + 6.0,
                 iconRect.Bottom + 4.0,
@@ -965,12 +972,64 @@ public class NaiveImage : UserControl
     }
 
     /// <summary>
-    /// Releases any cached backend <see cref="IImage"/> on disposal.
+    /// Subscribes to <see cref="NaiveI18n.Changed"/> while attached so fallback load-error labels update live.
+    /// </summary>
+    /// <param name="oldRoot">
+    /// Previous visual root.
+    /// </param>
+    /// <param name="newRoot">
+    /// New visual root, or <see langword="null"/> when detached.
+    /// </param>
+    protected override void OnVisualRootChanged(Element? oldRoot, Element? newRoot)
+    {
+        base.OnVisualRootChanged(oldRoot, newRoot);
+        if (newRoot is not null)
+        {
+            if (!_localeSubscribed)
+            {
+                NaiveI18n.Changed += HandleLocaleChanged;
+                _localeSubscribed = true;
+            }
+
+            if (_hasError)
+            {
+                InvalidateVisual();
+            }
+        }
+        else if (_localeSubscribed)
+        {
+            NaiveI18n.Changed -= HandleLocaleChanged;
+            _localeSubscribed = false;
+        }
+    }
+
+    /// <summary>
+    /// Releases any cached backend <see cref="IImage"/> and locale subscription on disposal.
     /// </summary>
     protected override void OnDispose()
     {
+        if (_localeSubscribed)
+        {
+            NaiveI18n.Changed -= HandleLocaleChanged;
+            _localeSubscribed = false;
+        }
+
         InvalidateCachedImage();
         base.OnDispose();
+    }
+
+    /// <summary>
+    /// Repaints error fallback text when the global locale changes.
+    /// </summary>
+    /// <param name="_">
+    /// Newly activated locale.
+    /// </param>
+    private void HandleLocaleChanged(NaiveLocale _)
+    {
+        if (_hasError)
+        {
+            InvalidateVisual();
+        }
     }
 
     /// <summary>
@@ -1654,20 +1713,21 @@ internal sealed class NaiveImagePreviewOverlay : Control
         _toolbarButtons.Clear();
         if (_showToolbar)
         {
+            NaiveLocale locale = NaiveI18n.Current;
             List<(string Id, string Tooltip, string Glyph)> items = [];
             if (_images.Count > 1)
             {
-                items.Add(("prev", "Previous", "‹"));
-                items.Add(("next", "Next", "›"));
+                items.Add(("prev", locale.ImagePreviewPrevious, "‹"));
+                items.Add(("next", locale.ImagePreviewNext, "›"));
             }
 
-            items.Add(("rotL", "Rotate Left", "↺"));
-            items.Add(("rotR", "Rotate Right", "↻"));
-            items.Add(("flipH", "Flip Horizontal", "⇄"));
-            items.Add(("flipV", "Flip Vertical", "⇅"));
-            items.Add(("zoomOut", "Zoom Out", "−"));
-            items.Add(("zoomIn", "Zoom In", "+"));
-            items.Add(("reset", "Reset 1:1", "1:1"));
+            items.Add(("rotL", locale.ImagePreviewRotateLeft, "↺"));
+            items.Add(("rotR", locale.ImagePreviewRotateRight, "↻"));
+            items.Add(("flipH", locale.ImagePreviewFlipHorizontal, "⇄"));
+            items.Add(("flipV", locale.ImagePreviewFlipVertical, "⇅"));
+            items.Add(("zoomOut", locale.ImagePreviewZoomOut, "−"));
+            items.Add(("zoomIn", locale.ImagePreviewZoomIn, "+"));
+            items.Add(("reset", locale.ImagePreviewReset, "1:1"));
 
             const double btnW = 38.0;
             const double btnH = 36.0;

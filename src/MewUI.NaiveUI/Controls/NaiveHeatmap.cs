@@ -80,39 +80,6 @@ public readonly record struct NaiveHeatmapDataPoint(DateOnly Date, double? Value
 public class NaiveHeatmap : Control
 {
     /// <summary>
-    /// Short English weekday names indexed by <see cref="DayOfWeek"/> (<c>0 = Sun .. 6 = Sat</c>).
-    /// </summary>
-    private static readonly string[] ShortWeekdayNames =
-    [
-        "Sun",
-        "Mon",
-        "Tue",
-        "Wed",
-        "Thu",
-        "Fri",
-        "Sat",
-    ];
-
-    /// <summary>
-    /// Short English month names indexed by 1-based month minus one.
-    /// </summary>
-    private static readonly string[] ShortMonthNames =
-    [
-        "Jan",
-        "Feb",
-        "Mar",
-        "Apr",
-        "May",
-        "Jun",
-        "Jul",
-        "Aug",
-        "Sep",
-        "Oct",
-        "Nov",
-        "Dec",
-    ];
-
-    /// <summary>
     /// Width reserved on the left for weekday labels when <see cref="ShowWeekLabels"/> is enabled.
     /// </summary>
     private const double WeekLabelColumnWidth = 34.0;
@@ -160,9 +127,24 @@ public class NaiveHeatmap : Control
     private readonly List<HeatmapCell> _cells = [];
 
     /// <summary>
-    /// Cached month header placements <c>(WeekColumn, MonthLabel)</c>.
+    /// Cached month header placements <c>(WeekColumn, Month1Based)</c> resolved against <see cref="NaiveI18n.Current"/> during rendering.
     /// </summary>
-    private readonly List<(int Column, string Label)> _monthLabels = [];
+    private readonly List<(int Column, int Month)> _monthLabels = [];
+
+    /// <summary>
+    /// Explicit custom left legend text, or <see langword="null"/> to resolve from <see cref="NaiveI18n.Current"/>.
+    /// </summary>
+    private string? _customLessText;
+
+    /// <summary>
+    /// Explicit custom right legend text, or <see langword="null"/> to resolve from <see cref="NaiveI18n.Current"/>.
+    /// </summary>
+    private string? _customMoreText;
+
+    /// <summary>
+    /// Tracks whether this heatmap is currently subscribed to <see cref="NaiveI18n.Changed"/>.
+    /// </summary>
+    private bool _localeSubscribed;
 
     /// <summary>
     /// Backing field for <see cref="ColorTheme"/>.
@@ -537,14 +519,30 @@ public class NaiveHeatmap : Control
     }
 
     /// <summary>
-    /// Gets or sets the left legend text (defaults to <c>"Less"</c>).
+    /// Gets or sets the left legend text (defaults to <see cref="NaiveLocale.HeatmapLess"/> from <see cref="NaiveI18n.Current"/>).
     /// </summary>
-    public string LessText { get; set; } = "Less";
+    public string LessText
+    {
+        get => _customLessText ?? NaiveI18n.Current.HeatmapLess;
+        set
+        {
+            _customLessText = value ?? string.Empty;
+            InvalidateVisual();
+        }
+    }
 
     /// <summary>
-    /// Gets or sets the right legend text (defaults to <c>"More"</c>).
+    /// Gets or sets the right legend text (defaults to <see cref="NaiveLocale.HeatmapMore"/> from <see cref="NaiveI18n.Current"/>).
     /// </summary>
-    public string MoreText { get; set; } = "More";
+    public string MoreText
+    {
+        get => _customMoreText ?? NaiveI18n.Current.HeatmapMore;
+        set
+        {
+            _customMoreText = value ?? string.Empty;
+            InvalidateVisual();
+        }
+    }
 
     /// <summary>
     /// Gets or sets an optional custom tooltip formatter receiving the hovered <see cref="NaiveHeatmapDataPoint"/>.
@@ -739,6 +737,7 @@ public class NaiveHeatmap : Control
     protected override void OnRender(IGraphicsContext context)
     {
         NaivePalette palette = NaiveTheme.ResolvePalette(Theme);
+        NaiveLocale locale = NaiveI18n.Current;
         IGraphicsFactory factory = GetGraphicsFactory();
         uint dpi = GetDpi();
         TextRunStyle textRunStyle = GetTextRunStyle();
@@ -754,7 +753,7 @@ public class NaiveHeatmap : Control
         if (_showMonthLabels)
         {
             double lastLabelRight = double.NegativeInfinity;
-            foreach ((int col, string label) in _monthLabels)
+            foreach ((int col, int month) in _monthLabels)
             {
                 double x = gridX + col * stepX;
                 if (x < lastLabelRight + 6.0)
@@ -762,7 +761,8 @@ public class NaiveHeatmap : Control
                     continue;
                 }
 
-                Rect labelRect = new(x, Bounds.Y, 34.0, topH - 2.0);
+                string label = locale.GetMonthShort(month - 1);
+                Rect labelRect = new(x, Bounds.Y, 40.0, topH - 2.0);
                 NaiveTextDrawing.Draw(
                     context,
                     factory,
@@ -796,7 +796,7 @@ public class NaiveHeatmap : Control
                     factory,
                     dpi,
                     in textRunStyle,
-                    ShortWeekdayNames[dow],
+                    locale.GetWeekdayShort(dow),
                     wkRect,
                     palette.Text3,
                     fontSize: 10.5,
@@ -860,13 +860,52 @@ public class NaiveHeatmap : Control
         // 4. Bottom-right Less [■][■][■][■][■] More legend
         if (_showColorIndicator)
         {
+            string lessLabel = LessText;
+            string moreLabel = MoreText;
+            double lessW = Math.Max(
+                30.0,
+                Math.Ceiling(
+                    NaiveTextDrawing
+                        .Measure(
+                            factory,
+                            dpi,
+                            in textRunStyle,
+                            lessLabel,
+                            double.PositiveInfinity,
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.Normal,
+                            wrapping: TextWrapping.NoWrap,
+                            transient: true
+                        )
+                        .Width
+                ) + 2.0
+            );
+            double moreW = Math.Max(
+                34.0,
+                Math.Ceiling(
+                    NaiveTextDrawing
+                        .Measure(
+                            factory,
+                            dpi,
+                            in textRunStyle,
+                            moreLabel,
+                            double.PositiveInfinity,
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.Normal,
+                            wrapping: TextWrapping.NoWrap,
+                            transient: true
+                        )
+                        .Width
+                ) + 2.0
+            );
+
             double gridW =
                 _weekCount > 0 ? _weekCount * cell + Math.Max(0, _weekCount - 1) * _xGap : 0.0;
             double legendY = gridY + 7.0 * cell + 6.0 * _yGap + 6.0;
             double boxSize = Math.Clamp(cell, 10.0, 12.0);
             int swatchCount = 1 + ramp.Count;
             double swatchesW = swatchCount * boxSize + (swatchCount - 1) * 3.0;
-            double totalLegendW = 34.0 + swatchesW + 34.0;
+            double totalLegendW = lessW + 4.0 + swatchesW + 4.0 + moreW;
             double startX = Math.Max(gridX, gridX + gridW - totalLegendW);
 
             NaiveTextDrawing.Draw(
@@ -874,8 +913,8 @@ public class NaiveHeatmap : Control
                 factory,
                 dpi,
                 in textRunStyle,
-                LessText,
-                new Rect(startX, legendY, 30.0, boxSize + 2.0),
+                lessLabel,
+                new Rect(startX, legendY, lessW, boxSize + 2.0),
                 palette.Text3,
                 fontSize: 10.5,
                 fontWeight: FontWeight.Normal,
@@ -887,7 +926,7 @@ public class NaiveHeatmap : Control
                 transient: true
             );
 
-            double sx = startX + 34.0;
+            double sx = startX + lessW + 4.0;
             for (int s = 0; s < swatchCount; s++)
             {
                 Color c = s == 0 ? emptyFill : ramp[s - 1];
@@ -904,8 +943,8 @@ public class NaiveHeatmap : Control
                 factory,
                 dpi,
                 in textRunStyle,
-                MoreText,
-                new Rect(sx + swatchesW + 4.0, legendY, 34.0, boxSize + 2.0),
+                moreLabel,
+                new Rect(sx + swatchesW + 4.0, legendY, moreW, boxSize + 2.0),
                 palette.Text3,
                 fontSize: 10.5,
                 fontWeight: FontWeight.Normal,
@@ -1089,7 +1128,7 @@ public class NaiveHeatmap : Control
 
             if (d.Month != lastMonth && (d.Day <= 7 || dayIndex == 0))
             {
-                _monthLabels.Add((col, ShortMonthNames[d.Month - 1]));
+                _monthLabels.Add((col, d.Month));
                 lastMonth = d.Month;
             }
         }
@@ -1099,6 +1138,57 @@ public class NaiveHeatmap : Control
         InvalidateMeasure();
         InvalidateVisual();
     }
+
+    /// <summary>
+    /// Subscribes to <see cref="NaiveI18n.Changed"/> while attached so calendar headers and legends update live.
+    /// </summary>
+    /// <param name="oldRoot">
+    /// Previous visual root.
+    /// </param>
+    /// <param name="newRoot">
+    /// New visual root, or <see langword="null"/> when detached.
+    /// </param>
+    protected override void OnVisualRootChanged(Element? oldRoot, Element? newRoot)
+    {
+        base.OnVisualRootChanged(oldRoot, newRoot);
+        if (newRoot is not null)
+        {
+            if (!_localeSubscribed)
+            {
+                NaiveI18n.Changed += HandleLocaleChanged;
+                _localeSubscribed = true;
+            }
+
+            InvalidateVisual();
+        }
+        else if (_localeSubscribed)
+        {
+            NaiveI18n.Changed -= HandleLocaleChanged;
+            _localeSubscribed = false;
+        }
+    }
+
+    /// <summary>
+    /// Unsubscribes from <see cref="NaiveI18n.Changed"/> on disposal.
+    /// </summary>
+    protected override void OnDispose()
+    {
+        if (_localeSubscribed)
+        {
+            NaiveI18n.Changed -= HandleLocaleChanged;
+            _localeSubscribed = false;
+        }
+
+        base.OnDispose();
+    }
+
+    /// <summary>
+    /// Repaints the heatmap whenever the global locale changes.
+    /// </summary>
+    /// <param name="_">
+    /// Newly activated locale.
+    /// </param>
+    private void HandleLocaleChanged(NaiveLocale _) => InvalidateVisual();
 
     /// <summary>
     /// Adds <paramref name="days"/> to <paramref name="date"/> while clamping within <see cref="DateOnly.MinValue"/>..<see cref="DateOnly.MaxValue"/>.

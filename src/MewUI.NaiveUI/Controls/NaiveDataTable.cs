@@ -803,9 +803,14 @@ public class NaiveDataTable<TItem> : UserControl
     private bool _syncingPagination;
 
     /// <summary>
-    /// Backing field for <see cref="EmptyText"/>.
+    /// Explicit custom empty-state text, or <see langword="null"/> to resolve from <see cref="NaiveI18n.Current"/>.
     /// </summary>
-    private string _emptyText = "No Data";
+    private string? _customEmptyText;
+
+    /// <summary>
+    /// Tracks whether this table is currently subscribed to <see cref="NaiveI18n.Changed"/>.
+    /// </summary>
+    private bool _localeSubscribed;
 
     /// <summary>
     /// Occurs when a data row is clicked and selected.
@@ -871,7 +876,9 @@ public class NaiveDataTable<TItem> : UserControl
             IsVisible = false,
         };
 
-        _pageSizeButton = new NaiveButton("10 / page").Size(NaiveSize.Small);
+        _pageSizeButton = new NaiveButton(NaiveI18n.Current.FormatPageSize(_pageSize)).Size(
+            NaiveSize.Small
+        );
         _pageSizePicker = new NaivePopselect(_pageSizeButton, BuildPageSizeOptions())
             .SetSize(NaiveSize.Small)
             .SetValue("10")
@@ -1420,14 +1427,14 @@ public class NaiveDataTable<TItem> : UserControl
     }
 
     /// <summary>
-    /// Gets or sets placeholder text rendered when no rows match (defaults to <c>"No Data"</c>).
+    /// Gets or sets placeholder text rendered when no rows match (defaults to <see cref="NaiveLocale.NoData"/> from <see cref="NaiveI18n.Current"/>).
     /// </summary>
     public string EmptyText
     {
-        get => _emptyText;
+        get => _customEmptyText ?? NaiveI18n.Current.NoData;
         set
         {
-            _emptyText = value ?? string.Empty;
+            _customEmptyText = value ?? string.Empty;
             _gridSurface.RebuildMountedElements();
             _gridSurface.InvalidateVisual();
         }
@@ -1860,7 +1867,7 @@ public class NaiveDataTable<TItem> : UserControl
             _pageSizePicker.SetOptions(BuildPageSizeOptions());
         }
 
-        _pageSizeButton.Text = $"{_pageSize} / page";
+        _pageSizeButton.Text = NaiveI18n.Current.FormatPageSize(_pageSize);
         _pageSizePicker.SetValue(_pageSize.ToString());
         _paginationEnabled = true;
         _page = 1;
@@ -2323,22 +2330,62 @@ public class NaiveDataTable<TItem> : UserControl
     protected override void OnVisualRootChanged(Element? oldRoot, Element? newRoot)
     {
         base.OnVisualRootChanged(oldRoot, newRoot);
-        if (newRoot is null)
+        if (newRoot is not null)
         {
+            if (!_localeSubscribed)
+            {
+                NaiveI18n.Changed += HandleLocaleChanged;
+                _localeSubscribed = true;
+            }
+
+            ApplyLocale();
+        }
+        else
+        {
+            if (_localeSubscribed)
+            {
+                NaiveI18n.Changed -= HandleLocaleChanged;
+                _localeSubscribed = false;
+            }
+
             CloseFilterPopover();
             _gridSurface.ReleaseCaptures();
         }
     }
 
     /// <summary>
-    /// Cleans up active overlays, captures, and reusable empty-state content on disposal.
+    /// Cleans up active overlays, captures, locale subscription, and reusable empty-state content on disposal.
     /// </summary>
     protected override void OnDispose()
     {
+        if (_localeSubscribed)
+        {
+            NaiveI18n.Changed -= HandleLocaleChanged;
+            _localeSubscribed = false;
+        }
+
         CloseFilterPopover();
         _gridSurface.ReleaseCaptures();
         _gridSurface.DetachEmptyContent();
         base.OnDispose();
+    }
+
+    /// <summary>
+    /// Handles runtime locale changes by refreshing pagination labels and default empty-state visuals.
+    /// </summary>
+    /// <param name="_">
+    /// Newly activated locale.
+    /// </param>
+    private void HandleLocaleChanged(NaiveLocale _) => ApplyLocale();
+
+    /// <summary>
+    /// Refreshes localized page-size options, total count summary, and default empty state.
+    /// </summary>
+    private void ApplyLocale()
+    {
+        _pageSizePicker.SetOptions(BuildPageSizeOptions());
+        SyncPaginationControls();
+        _gridSurface.InvalidateVisual();
     }
 
     /// <summary>
@@ -2594,13 +2641,13 @@ public class NaiveDataTable<TItem> : UserControl
             Spacing = 8.0,
             HorizontalAlignment = HorizontalAlignment.Right,
         };
-        NaiveButton resetBtn = new NaiveButton("Reset").Size(NaiveSize.Tiny);
+        NaiveButton resetBtn = new NaiveButton(NaiveI18n.Current.Reset).Size(NaiveSize.Tiny);
         resetBtn.Click += () =>
         {
             CloseFilterPopover();
             SetColumnFilter(column.Key, []);
         };
-        NaiveButton confirmBtn = new NaiveButton("Confirm")
+        NaiveButton confirmBtn = new NaiveButton(NaiveI18n.Current.Confirm)
             .Type(NaiveButtonType.Primary)
             .Size(NaiveSize.Tiny);
         confirmBtn.Click += () =>
@@ -3118,7 +3165,7 @@ public class NaiveDataTable<TItem> : UserControl
             _pagination.PageCount = totalPages;
             _pagination.Page = _page;
             _pageSizePicker.IsVisible = _showSizePicker;
-            _pageSizeButton.Text = $"{_pageSize} / page";
+            _pageSizeButton.Text = NaiveI18n.Current.FormatPageSize(_pageSize);
             _pageSizePicker.SetValue(_pageSize.ToString());
         }
         finally
@@ -3131,7 +3178,7 @@ public class NaiveDataTable<TItem> : UserControl
         _paginationTotalText.IsVisible = _showTotalCount;
         if (_showTotalCount)
         {
-            _paginationTotalText.Text = $"Total {totalItems:N0}";
+            _paginationTotalText.Text = NaiveI18n.Current.FormatTotalItems(totalItems);
             _paginationTotalText.Foreground = NaiveTheme.ResolvePalette(Theme).Text3;
         }
     }
@@ -3332,11 +3379,12 @@ public class NaiveDataTable<TItem> : UserControl
     /// </returns>
     private List<NaiveSelectOption> BuildPageSizeOptions()
     {
+        NaiveLocale locale = NaiveI18n.Current;
         List<NaiveSelectOption> opts = new(_pageSizes.Count);
         for (int i = 0; i < _pageSizes.Count; i++)
         {
             int sz = _pageSizes[i];
-            opts.Add(new NaiveSelectOption($"{sz} / page", sz.ToString()));
+            opts.Add(new NaiveSelectOption(locale.FormatPageSize(sz), sz.ToString()));
         }
 
         return opts;

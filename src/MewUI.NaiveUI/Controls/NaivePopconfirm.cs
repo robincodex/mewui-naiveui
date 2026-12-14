@@ -106,9 +106,39 @@ public class NaivePopconfirm : UserControl
     }
 
     /// <summary>
-    /// Gets or sets the confirmation question text shown when <see cref="CustomContent"/> is <c>null</c>.
+    /// Explicit custom confirmation message, or <see langword="null"/> to resolve from <see cref="NaiveI18n.Current"/>.
     /// </summary>
-    public string Message { get; set; } = "Are you sure?";
+    private string? _customMessage;
+
+    /// <summary>
+    /// Explicit custom positive button label when <see cref="_hasCustomPositiveText"/> is <see langword="true"/>.
+    /// </summary>
+    private string? _positiveText;
+
+    /// <summary>
+    /// Indicates whether <see cref="PositiveText"/> was explicitly set (preserving <see langword="null"/> to hide the button).
+    /// </summary>
+    private bool _hasCustomPositiveText;
+
+    /// <summary>
+    /// Explicit custom negative button label when <see cref="_hasCustomNegativeText"/> is <see langword="true"/>.
+    /// </summary>
+    private string? _negativeText;
+
+    /// <summary>
+    /// Indicates whether <see cref="NegativeText"/> was explicitly set (preserving <see langword="null"/> to hide the button).
+    /// </summary>
+    private bool _hasCustomNegativeText;
+
+    /// <summary>
+    /// Gets or sets the confirmation question text shown when <see cref="CustomContent"/> is <c>null</c>
+    /// (defaults to <see cref="NaiveLocale.PopconfirmMessage"/> from <see cref="NaiveI18n.Current"/>).
+    /// </summary>
+    public string Message
+    {
+        get => _customMessage ?? NaiveI18n.Current.PopconfirmMessage;
+        set => _customMessage = value ?? string.Empty;
+    }
 
     /// <summary>
     /// Gets or sets rich custom confirmation body content replacing <see cref="Message"/>.
@@ -136,14 +166,32 @@ public class NaivePopconfirm : UserControl
     public Color? IconColorOverride { get; set; }
 
     /// <summary>
-    /// Gets or sets the confirm button label; set to <c>null</c> to hide the positive button.
+    /// Gets or sets the confirm button label; defaults to <see cref="NaiveLocale.Confirm"/> from <see cref="NaiveI18n.Current"/>.
+    /// Set explicitly to <see langword="null"/> to hide the positive button.
     /// </summary>
-    public string? PositiveText { get; set; } = "Confirm";
+    public string? PositiveText
+    {
+        get => _hasCustomPositiveText ? _positiveText : NaiveI18n.Current.Confirm;
+        set
+        {
+            _positiveText = value;
+            _hasCustomPositiveText = true;
+        }
+    }
 
     /// <summary>
-    /// Gets or sets the cancel button label; set to <c>null</c> to hide the negative button.
+    /// Gets or sets the cancel button label; defaults to <see cref="NaiveLocale.Cancel"/> from <see cref="NaiveI18n.Current"/>.
+    /// Set explicitly to <see langword="null"/> to hide the negative button.
     /// </summary>
-    public string? NegativeText { get; set; } = "Cancel";
+    public string? NegativeText
+    {
+        get => _hasCustomNegativeText ? _negativeText : NaiveI18n.Current.Cancel;
+        set
+        {
+            _negativeText = value;
+            _hasCustomNegativeText = true;
+        }
+    }
 
     /// <summary>
     /// Gets or sets an optional explicit button type for the positive action button.
