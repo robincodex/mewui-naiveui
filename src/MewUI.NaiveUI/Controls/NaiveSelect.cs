@@ -240,9 +240,9 @@ public class NaiveSelect : UserControl
     private AnimationClock? _openClock;
 
     /// <summary>
-    /// Backing field for <see cref="Placeholder"/>.
+    /// Explicit custom placeholder override, or <see langword="null"/> to resolve from <see cref="NaiveI18n.Current"/>.
     /// </summary>
-    private string _placeholder = "Please Select";
+    private string? _customPlaceholder;
 
     /// <summary>
     /// Backing field for <see cref="Value"/>.
@@ -345,9 +345,14 @@ public class NaiveSelect : UserControl
     private NaiveStatus _status = NaiveStatus.Default;
 
     /// <summary>
-    /// Backing field for <see cref="EmptyText"/>.
+    /// Explicit custom empty-state text override, or <see langword="null"/> to resolve from <see cref="NaiveI18n.Current"/>.
     /// </summary>
-    private string _emptyText = "No Data";
+    private string? _customEmptyText;
+
+    /// <summary>
+    /// Tracks whether this select control is currently subscribed to <see cref="NaiveI18n.Changed"/>.
+    /// </summary>
+    private bool _localeSubscribed;
 
     /// <summary>
     /// Backing field for <see cref="HeaderContent"/>.
@@ -423,11 +428,11 @@ public class NaiveSelect : UserControl
     /// Initializes a new instance of the <see cref="NaiveSelect"/> class.
     /// </summary>
     /// <param name="placeholder">
-    /// Optional initial placeholder prompt text.
+    /// Optional initial placeholder prompt text, or <see langword="null"/> to follow <see cref="NaiveI18n.Current"/>.
     /// </param>
-    public NaiveSelect(string placeholder = "Please Select")
+    public NaiveSelect(string? placeholder = null)
     {
-        _placeholder = placeholder ?? string.Empty;
+        _customPlaceholder = placeholder;
         HorizontalAlignment = HorizontalAlignment.Stretch;
         VerticalAlignment = VerticalAlignment.Center;
         Focusable = true;
@@ -470,7 +475,7 @@ public class NaiveSelect : UserControl
         _filterInput = new TextBox
         {
             StyleName = NaiveStyleNames.InputBare,
-            Placeholder = _placeholder,
+            Placeholder = Placeholder,
             Background = Color.Transparent,
             BorderBrush = Color.Transparent,
             BorderThickness = 0.0,
@@ -527,17 +532,18 @@ public class NaiveSelect : UserControl
     public event Action<NaiveSelectOption>? OptionCreated;
 
     /// <summary>
-    /// Gets or sets the placeholder text rendered when no value is selected.
+    /// Gets or sets the placeholder text rendered when no value is selected
+    /// (defaults to <see cref="NaiveLocale.SelectPlaceholder"/> from <see cref="NaiveI18n.Current"/>).
     /// </summary>
     public string Placeholder
     {
-        get => _placeholder;
+        get => _customPlaceholder ?? NaiveI18n.Current.SelectPlaceholder;
         set
         {
             string normalized = value ?? string.Empty;
-            if (!string.Equals(_placeholder, normalized, StringComparison.Ordinal))
+            if (!string.Equals(_customPlaceholder, normalized, StringComparison.Ordinal))
             {
-                _placeholder = normalized;
+                _customPlaceholder = normalized;
                 RebuildTriggerContent();
                 InvalidateVisual();
             }
@@ -932,17 +938,18 @@ public class NaiveSelect : UserControl
     }
 
     /// <summary>
-    /// Gets or sets the default text displayed inside the dropdown when no options match (defaults to <c>"No Data"</c>).
+    /// Gets or sets the default text displayed inside the dropdown when no options match
+    /// (defaults to <see cref="NaiveLocale.NoData"/> from <see cref="NaiveI18n.Current"/>).
     /// </summary>
     public string EmptyText
     {
-        get => _emptyText;
+        get => _customEmptyText ?? NaiveI18n.Current.NoData;
         set
         {
             string normalized = value ?? string.Empty;
-            if (!string.Equals(_emptyText, normalized, StringComparison.Ordinal))
+            if (!string.Equals(_customEmptyText, normalized, StringComparison.Ordinal))
             {
-                _emptyText = normalized;
+                _customEmptyText = normalized;
                 if (IsOpen && _hostWindow is not null)
                 {
                     RefreshPopupContents(_hostWindow, reposition: true);
@@ -2027,19 +2034,63 @@ public class NaiveSelect : UserControl
     {
         base.OnVisualRootChanged(oldRoot, newRoot);
         _isAttached = newRoot is not null;
-        if (!_isAttached)
+        if (_isAttached)
         {
+            if (!_localeSubscribed)
+            {
+                NaiveI18n.Changed += HandleLocaleChanged;
+                _localeSubscribed = true;
+            }
+
+            ApplyLocale();
+        }
+        else
+        {
+            if (_localeSubscribed)
+            {
+                NaiveI18n.Changed -= HandleLocaleChanged;
+                _localeSubscribed = false;
+            }
+
             Close();
         }
     }
 
     /// <summary>
-    /// Releases active overlays and animation clocks when disposed.
+    /// Releases active overlays, locale subscription, and animation clocks when disposed.
     /// </summary>
     protected override void OnDispose()
     {
+        if (_localeSubscribed)
+        {
+            NaiveI18n.Changed -= HandleLocaleChanged;
+            _localeSubscribed = false;
+        }
+
         Close();
         base.OnDispose();
+    }
+
+    /// <summary>
+    /// Refreshes trigger placeholder and open popup empty/loading labels whenever the active locale changes.
+    /// </summary>
+    /// <param name="_">
+    /// Newly activated locale.
+    /// </param>
+    private void HandleLocaleChanged(NaiveLocale _) => ApplyLocale();
+
+    /// <summary>
+    /// Synchronizes localized placeholder and popup labels on the trigger and any open menu.
+    /// </summary>
+    private void ApplyLocale()
+    {
+        RebuildTriggerContent();
+        if (IsOpen && _hostWindow is not null)
+        {
+            RefreshPopupContents(_hostWindow, reposition: false);
+        }
+
+        InvalidateVisual();
     }
 
     /// <summary>
@@ -2331,7 +2382,7 @@ public class NaiveSelect : UserControl
             {
                 _triggerContentHost.Content = new TextBlock
                 {
-                    Text = _placeholder,
+                    Text = Placeholder,
                     FontSize = fontSize,
                     Foreground = enabled ? palette.Placeholder : palette.TextDisabled,
                     VerticalAlignment = VerticalAlignment.Center,
@@ -2382,7 +2433,7 @@ public class NaiveSelect : UserControl
 
             if (showInlineFilter)
             {
-                _filterInput.Placeholder = selectedOpts.Count == 0 ? _placeholder : string.Empty;
+                _filterInput.Placeholder = selectedOpts.Count == 0 ? Placeholder : string.Empty;
                 _filterInput.MinWidth = 48.0;
                 _filterInput.Width = double.NaN;
                 _filterInput.HorizontalAlignment = HorizontalAlignment.Stretch;
@@ -2402,7 +2453,7 @@ public class NaiveSelect : UserControl
             _filterInput.HorizontalAlignment = HorizontalAlignment.Stretch;
             _filterInput.Placeholder = selected is not null
                 ? FormatOptionText(selected)
-                : _placeholder;
+                : Placeholder;
             _triggerContentHost.Content = _filterInput;
             return;
         }
@@ -2429,7 +2480,7 @@ public class NaiveSelect : UserControl
 
         _triggerContentHost.Content = new TextBlock
         {
-            Text = _placeholder,
+            Text = Placeholder,
             FontSize = fontSize,
             Foreground = enabled ? palette.Placeholder : palette.TextDisabled,
             VerticalAlignment = VerticalAlignment.Center,
@@ -3167,7 +3218,7 @@ public class NaiveSelect : UserControl
             loadingBox.Add(
                 new TextBlock
                 {
-                    Text = "Loading...",
+                    Text = NaiveI18n.Current.Loading,
                     FontSize = 13.0,
                     Foreground = palette.Text3,
                     VerticalAlignment = VerticalAlignment.Center,
@@ -3189,7 +3240,7 @@ public class NaiveSelect : UserControl
 
             return new TextBlock
             {
-                Text = _emptyText,
+                Text = EmptyText,
                 FontSize = 13.0,
                 Foreground = palette.Text3,
                 HorizontalAlignment = HorizontalAlignment.Center,

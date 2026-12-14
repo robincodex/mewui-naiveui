@@ -199,9 +199,9 @@ public class NaivePopselect : UserControl
     private int _duration = 100;
 
     /// <summary>
-    /// Backing field for <see cref="EmptyText"/>.
+    /// Explicit custom empty-state text override, or <see langword="null"/> to resolve from <see cref="NaiveI18n.Current"/>.
     /// </summary>
-    private string _emptyText = "No Data";
+    private string? _customEmptyText;
 
     /// <summary>
     /// Currently highlighted entry index for keyboard navigation in custom-row mode.
@@ -467,12 +467,13 @@ public class NaivePopselect : UserControl
     public Element? EmptyContent { get; set; }
 
     /// <summary>
-    /// Gets or sets the fallback empty-state text shown when <see cref="EmptyContent"/> is <c>null</c>.
+    /// Gets or sets the fallback empty-state text shown when <see cref="EmptyContent"/> is <c>null</c>
+    /// (defaults to <see cref="NaiveLocale.NoData"/> from <see cref="NaiveI18n.Current"/>).
     /// </summary>
     public string EmptyText
     {
-        get => _emptyText;
-        set => _emptyText = value ?? string.Empty;
+        get => _customEmptyText ?? NaiveI18n.Current.NoData;
+        set => _customEmptyText = value ?? string.Empty;
     }
 
     /// <summary>
@@ -866,7 +867,7 @@ public class NaivePopselect : UserControl
             else
             {
                 rootStack.Add(
-                    new NaiveEmpty(_emptyText)
+                    new NaiveEmpty(EmptyText)
                     {
                         MinWidth = _minMenuWidth,
                         Padding = new Thickness(16, 12, 16, 12),

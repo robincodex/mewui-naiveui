@@ -213,24 +213,39 @@ public class NaiveTransfer : UserControl
     private Func<string, NaiveTransferItem, bool>? _filter;
 
     /// <summary>
-    /// Backing field for <see cref="SelectAllText"/>.
+    /// Explicit custom Select All label, or <see langword="null"/> to resolve from <see cref="NaiveI18n.Current"/>.
     /// </summary>
-    private string _selectAllText = "Select all";
+    private string? _customSelectAllText;
 
     /// <summary>
-    /// Backing field for <see cref="UnselectAllText"/>.
+    /// Explicit custom Unselect All label, or <see langword="null"/> to resolve from <see cref="NaiveI18n.Current"/>.
     /// </summary>
-    private string _unselectAllText = "Unselect all";
+    private string? _customUnselectAllText;
 
     /// <summary>
-    /// Backing field for <see cref="ClearText"/>.
+    /// Explicit custom Clear label, or <see langword="null"/> to resolve from <see cref="NaiveI18n.Current"/>.
     /// </summary>
-    private string _clearText = "Clear";
+    private string? _customClearText;
 
     /// <summary>
-    /// Backing field for <see cref="EmptyText"/>.
+    /// Explicit custom Empty label, or <see langword="null"/> to resolve from <see cref="NaiveI18n.Current"/>.
     /// </summary>
-    private string _emptyText = "No Data";
+    private string? _customEmptyText;
+
+    /// <summary>
+    /// Explicit custom Source search placeholder, or <see langword="null"/> to resolve from <see cref="NaiveI18n.Current"/>.
+    /// </summary>
+    private string? _customSourceFilterPlaceholder;
+
+    /// <summary>
+    /// Explicit custom Target search placeholder, or <see langword="null"/> to resolve from <see cref="NaiveI18n.Current"/>.
+    /// </summary>
+    private string? _customTargetFilterPlaceholder;
+
+    /// <summary>
+    /// Tracks whether this transfer control is currently subscribed to <see cref="NaiveI18n.Changed"/>.
+    /// </summary>
+    private bool _localeSubscribed;
 
     /// <summary>
     /// Backing field for <see cref="FormatCount"/>.
@@ -295,10 +310,10 @@ public class NaiveTransfer : UserControl
             Margin = new Thickness(0, 0, 6, 0),
         };
 
-        _sourceSelectAllBtn = new NaiveButton(_selectAllText).Size(NaiveSize.Small).Secondary();
+        _sourceSelectAllBtn = new NaiveButton(SelectAllText).Size(NaiveSize.Small).Secondary();
         _sourceSelectAllBtn.Click += ToggleSelectAll;
 
-        _targetClearBtn = new NaiveButton(_clearText).Size(NaiveSize.Small).Secondary();
+        _targetClearBtn = new NaiveButton(ClearText).Size(NaiveSize.Small).Secondary();
         _targetClearBtn.Click += ClearTarget;
 
         _sourceCountText = new TextBlock
@@ -315,7 +330,7 @@ public class NaiveTransfer : UserControl
         _sourceHeaderBar = BuildHeaderBar(_sourceTitleText, _sourceSelectAllBtn, _sourceCountText);
         _targetHeaderBar = BuildHeaderBar(_targetTitleText, _targetClearBtn, _targetCountText);
 
-        _sourceSearchBox = new NaiveTransferSearchBox("Search");
+        _sourceSearchBox = new NaiveTransferSearchBox(SourceFilterPlaceholder);
         _sourceSearchBox.TextChanged += _ => RebuildSourceList();
         _sourceFilterHost = new ContentControl
         {
@@ -324,7 +339,7 @@ public class NaiveTransfer : UserControl
             Content = _sourceSearchBox,
         };
 
-        _targetSearchBox = new NaiveTransferSearchBox("Search");
+        _targetSearchBox = new NaiveTransferSearchBox(TargetFilterPlaceholder);
         _targetSearchBox.TextChanged += _ => RebuildTargetList();
         _targetFilterHost = new ContentControl
         {
@@ -333,9 +348,10 @@ public class NaiveTransfer : UserControl
             Content = _targetSearchBox,
         };
 
+        string initialEmpty = EmptyText;
         _sourceEmptyText = new TextBlock
         {
-            Text = _emptyText,
+            Text = initialEmpty,
             FontSize = 13.0,
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
@@ -343,7 +359,7 @@ public class NaiveTransfer : UserControl
         };
         _targetEmptyText = new TextBlock
         {
-            Text = _emptyText,
+            Text = initialEmpty,
             FontSize = 13.0,
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
@@ -498,21 +514,31 @@ public class NaiveTransfer : UserControl
     }
 
     /// <summary>
-    /// Gets or sets the placeholder text for the Source search filter (matches NaiveUI <c>source-filter-placeholder</c>).
+    /// Gets or sets the placeholder text for the Source search filter (matches NaiveUI <c>source-filter-placeholder</c>,
+    /// defaulting to <see cref="NaiveLocale.Search"/> from <see cref="NaiveI18n.Current"/>).
     /// </summary>
     public string SourceFilterPlaceholder
     {
-        get => _sourceSearchBox.Placeholder;
-        set => _sourceSearchBox.Placeholder = value ?? "Search";
+        get => _customSourceFilterPlaceholder ?? NaiveI18n.Current.Search;
+        set
+        {
+            _customSourceFilterPlaceholder = value;
+            _sourceSearchBox.Placeholder = SourceFilterPlaceholder;
+        }
     }
 
     /// <summary>
-    /// Gets or sets the placeholder text for the Target search filter (matches NaiveUI <c>target-filter-placeholder</c>).
+    /// Gets or sets the placeholder text for the Target search filter (matches NaiveUI <c>target-filter-placeholder</c>,
+    /// defaulting to <see cref="NaiveLocale.Search"/> from <see cref="NaiveI18n.Current"/>).
     /// </summary>
     public string TargetFilterPlaceholder
     {
-        get => _targetSearchBox.Placeholder;
-        set => _targetSearchBox.Placeholder = value ?? "Search";
+        get => _customTargetFilterPlaceholder ?? NaiveI18n.Current.Search;
+        set
+        {
+            _customTargetFilterPlaceholder = value;
+            _targetSearchBox.Placeholder = TargetFilterPlaceholder;
+        }
     }
 
     /// <summary>
@@ -529,55 +555,60 @@ public class NaiveTransfer : UserControl
     }
 
     /// <summary>
-    /// Gets or sets the label displayed on the Source header Select All button (matches NaiveUI <c>select-all-text</c>).
+    /// Gets or sets the label displayed on the Source header Select All button (matches NaiveUI <c>select-all-text</c>,
+    /// defaulting to <see cref="NaiveLocale.SelectAll"/> from <see cref="NaiveI18n.Current"/>).
     /// </summary>
     public string SelectAllText
     {
-        get => _selectAllText;
+        get => _customSelectAllText ?? NaiveI18n.Current.SelectAll;
         set
         {
-            _selectAllText = string.IsNullOrEmpty(value) ? "Select all" : value;
+            _customSelectAllText = string.IsNullOrEmpty(value) ? null : value;
             UpdateHeaders();
         }
     }
 
     /// <summary>
-    /// Gets or sets the label displayed when all eligible Source items are already selected.
+    /// Gets or sets the label displayed when all eligible Source items are already selected
+    /// (defaulting to <see cref="NaiveLocale.UnselectAll"/> from <see cref="NaiveI18n.Current"/>).
     /// </summary>
     public string UnselectAllText
     {
-        get => _unselectAllText;
+        get => _customUnselectAllText ?? NaiveI18n.Current.UnselectAll;
         set
         {
-            _unselectAllText = string.IsNullOrEmpty(value) ? "Unselect all" : value;
+            _customUnselectAllText = string.IsNullOrEmpty(value) ? null : value;
             UpdateHeaders();
         }
     }
 
     /// <summary>
-    /// Gets or sets the label displayed on the Target header Clear button (matches NaiveUI <c>clear-text</c>).
+    /// Gets or sets the label displayed on the Target header Clear button (matches NaiveUI <c>clear-text</c>,
+    /// defaulting to <see cref="NaiveLocale.Clear"/> from <see cref="NaiveI18n.Current"/>).
     /// </summary>
     public string ClearText
     {
-        get => _clearText;
+        get => _customClearText ?? NaiveI18n.Current.Clear;
         set
         {
-            _clearText = string.IsNullOrEmpty(value) ? "Clear" : value;
-            _targetClearBtn.SetText(_clearText);
+            _customClearText = string.IsNullOrEmpty(value) ? null : value;
+            _targetClearBtn.SetText(ClearText);
         }
     }
 
     /// <summary>
-    /// Gets or sets the placeholder text shown when a pane contains no items.
+    /// Gets or sets the placeholder text shown when a pane contains no items
+    /// (defaulting to <see cref="NaiveLocale.NoData"/> from <see cref="NaiveI18n.Current"/>).
     /// </summary>
     public string EmptyText
     {
-        get => _emptyText;
+        get => _customEmptyText ?? NaiveI18n.Current.NoData;
         set
         {
-            _emptyText = value ?? "No Data";
-            _sourceEmptyText.Text = _emptyText;
-            _targetEmptyText.Text = _emptyText;
+            _customEmptyText = value;
+            string resolved = EmptyText;
+            _sourceEmptyText.Text = resolved;
+            _targetEmptyText.Text = resolved;
         }
     }
 
@@ -1308,6 +1339,71 @@ public class NaiveTransfer : UserControl
     }
 
     /// <summary>
+    /// Subscribes to <see cref="NaiveI18n.Changed"/> while attached so header actions, counts, and placeholders update live.
+    /// </summary>
+    /// <param name="oldRoot">
+    /// Previous visual root.
+    /// </param>
+    /// <param name="newRoot">
+    /// New visual root, or <see langword="null"/> when detached.
+    /// </param>
+    protected override void OnVisualRootChanged(Element? oldRoot, Element? newRoot)
+    {
+        base.OnVisualRootChanged(oldRoot, newRoot);
+        if (newRoot is not null)
+        {
+            if (!_localeSubscribed)
+            {
+                NaiveI18n.Changed += HandleLocaleChanged;
+                _localeSubscribed = true;
+            }
+
+            ApplyLocale();
+        }
+        else if (_localeSubscribed)
+        {
+            NaiveI18n.Changed -= HandleLocaleChanged;
+            _localeSubscribed = false;
+        }
+    }
+
+    /// <summary>
+    /// Unsubscribes from <see cref="NaiveI18n.Changed"/> on disposal.
+    /// </summary>
+    protected override void OnDispose()
+    {
+        if (_localeSubscribed)
+        {
+            NaiveI18n.Changed -= HandleLocaleChanged;
+            _localeSubscribed = false;
+        }
+
+        base.OnDispose();
+    }
+
+    /// <summary>
+    /// Refreshes transfer labels, placeholders, and item counts whenever the global locale changes.
+    /// </summary>
+    /// <param name="_">
+    /// Newly activated locale.
+    /// </param>
+    private void HandleLocaleChanged(NaiveLocale _) => ApplyLocale();
+
+    /// <summary>
+    /// Synchronizes localized button captions, search placeholders, empty text, and item counts.
+    /// </summary>
+    private void ApplyLocale()
+    {
+        _sourceSearchBox.Placeholder = SourceFilterPlaceholder;
+        _targetSearchBox.Placeholder = TargetFilterPlaceholder;
+        _targetClearBtn.SetText(ClearText);
+        string empty = EmptyText;
+        _sourceEmptyText.Text = empty;
+        _targetEmptyText.Text = empty;
+        UpdateHeaders();
+    }
+
+    /// <summary>
     /// Refreshes header surfaces and label typography colors when the active theme changes.
     /// </summary>
     /// <param name="oldTheme">
@@ -1583,7 +1679,7 @@ public class NaiveTransfer : UserControl
 
         bool hasEligibleSource = eligibleSourceCount > 0;
         _sourceSelectAllBtn.SetText(
-            hasEligibleSource && allSelected ? _unselectAllText : _selectAllText
+            hasEligibleSource && allSelected ? UnselectAllText : SelectAllText
         );
         _sourceSelectAllBtn.IsEnabled = enabled && hasEligibleSource;
 
@@ -1722,7 +1818,9 @@ public class NaiveTransfer : UserControl
     /// Formatted count string.
     /// </returns>
     private string FormatItemCount(int count) =>
-        _formatCount is not null ? _formatCount(count) : (count == 1 ? "1 item" : $"{count} items");
+        _formatCount is not null
+            ? _formatCount(count)
+            : NaiveI18n.Current.FormatTransferCount(count);
 
     /// <summary>
     /// Applies header heights, button sizes, and typography according to <see cref="TransferSize"/>.

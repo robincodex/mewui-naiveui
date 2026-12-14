@@ -212,19 +212,24 @@ public class NaiveDatePicker : UserControl
     private (DateTime Start, DateTime End)? _selectedRange;
 
     /// <summary>
-    /// Backing field for <see cref="Placeholder"/>.
+    /// Explicit custom single-mode placeholder override, or <see langword="null"/> to resolve from <see cref="NaiveI18n.Current"/>.
     /// </summary>
-    private string _placeholder = "Select date";
+    private string? _customPlaceholder;
 
     /// <summary>
-    /// Backing field for <see cref="StartPlaceholder"/>.
+    /// Explicit custom range start placeholder override, or <see langword="null"/> to resolve from <see cref="NaiveI18n.Current"/>.
     /// </summary>
-    private string _startPlaceholder = "Start date";
+    private string? _customStartPlaceholder;
 
     /// <summary>
-    /// Backing field for <see cref="EndPlaceholder"/>.
+    /// Explicit custom range end placeholder override, or <see langword="null"/> to resolve from <see cref="NaiveI18n.Current"/>.
     /// </summary>
-    private string _endPlaceholder = "End date";
+    private string? _customEndPlaceholder;
+
+    /// <summary>
+    /// Tracks whether this date picker is currently subscribed to <see cref="NaiveI18n.Changed"/>.
+    /// </summary>
+    private bool _localeSubscribed;
 
     /// <summary>
     /// Explicit custom range separator text override; when <c>null</c>, renders NaiveUI's right-arrow vector icon.
@@ -411,40 +416,43 @@ public class NaiveDatePicker : UserControl
     }
 
     /// <summary>
-    /// Gets or sets the placeholder text displayed in single modes when unset.
+    /// Gets or sets the placeholder text displayed in single modes when unset
+    /// (defaults to <see cref="NaiveLocale.DatePlaceholder"/> from <see cref="NaiveI18n.Current"/>).
     /// </summary>
     public string Placeholder
     {
-        get => _placeholder;
+        get => _customPlaceholder ?? NaiveI18n.Current.DatePlaceholder;
         set
         {
-            _placeholder = value ?? string.Empty;
+            _customPlaceholder = value ?? string.Empty;
             InvalidateVisual();
         }
     }
 
     /// <summary>
-    /// Gets or sets the start-date placeholder displayed in range modes when unset.
+    /// Gets or sets the start-date placeholder displayed in range modes when unset
+    /// (defaults to <see cref="NaiveLocale.StartDatePlaceholder"/> from <see cref="NaiveI18n.Current"/>).
     /// </summary>
     public string StartPlaceholder
     {
-        get => _startPlaceholder;
+        get => _customStartPlaceholder ?? NaiveI18n.Current.StartDatePlaceholder;
         set
         {
-            _startPlaceholder = value ?? string.Empty;
+            _customStartPlaceholder = value ?? string.Empty;
             InvalidateVisual();
         }
     }
 
     /// <summary>
-    /// Gets or sets the end-date placeholder displayed in range modes when unset.
+    /// Gets or sets the end-date placeholder displayed in range modes when unset
+    /// (defaults to <see cref="NaiveLocale.EndDatePlaceholder"/> from <see cref="NaiveI18n.Current"/>).
     /// </summary>
     public string EndPlaceholder
     {
-        get => _endPlaceholder;
+        get => _customEndPlaceholder ?? NaiveI18n.Current.EndDatePlaceholder;
         set
         {
-            _endPlaceholder = value ?? string.Empty;
+            _customEndPlaceholder = value ?? string.Empty;
             InvalidateVisual();
         }
     }
@@ -961,19 +969,58 @@ public class NaiveDatePicker : UserControl
     {
         base.OnVisualRootChanged(oldRoot, newRoot);
         _isAttached = newRoot is not null;
-        if (!_isAttached)
+        if (_isAttached)
         {
+            if (!_localeSubscribed)
+            {
+                NaiveI18n.Changed += HandleLocaleChanged;
+                _localeSubscribed = true;
+            }
+
+            ApplyLocale();
+        }
+        else
+        {
+            if (_localeSubscribed)
+            {
+                NaiveI18n.Changed -= HandleLocaleChanged;
+                _localeSubscribed = false;
+            }
+
             Close();
         }
     }
 
     /// <summary>
-    /// Cleans up active popup overlays and animations on disposal.
+    /// Cleans up active popup overlays, locale subscription, and animations on disposal.
     /// </summary>
     protected override void OnDispose()
     {
+        if (_localeSubscribed)
+        {
+            NaiveI18n.Changed -= HandleLocaleChanged;
+            _localeSubscribed = false;
+        }
+
         Close();
         base.OnDispose();
+    }
+
+    /// <summary>
+    /// Refreshes trigger placeholders and any inline panel when the global locale changes.
+    /// </summary>
+    /// <param name="_">
+    /// Newly activated locale.
+    /// </param>
+    private void HandleLocaleChanged(NaiveLocale _) => ApplyLocale();
+
+    /// <summary>
+    /// Repaints the date picker trigger and inline calendar panel for the active locale.
+    /// </summary>
+    private void ApplyLocale()
+    {
+        _inlineComposite?.RefreshLocale();
+        InvalidateVisual();
     }
 
     /// <summary>
@@ -1077,10 +1124,10 @@ public class NaiveDatePicker : UserControl
             double halfW = Math.Max(0.0, (textAreaWidth - sepW) * 0.5);
             string startText = _selectedRange.HasValue
                 ? FormatSingleDateTime(_selectedRange.Value.Start)
-                : _startPlaceholder;
+                : StartPlaceholder;
             string endText = _selectedRange.HasValue
                 ? FormatSingleDateTime(_selectedRange.Value.End)
-                : _endPlaceholder;
+                : EndPlaceholder;
             Color valueFg =
                 !enabled ? palette.TextDisabled
                 : _selectedRange.HasValue ? palette.Text2
@@ -1154,7 +1201,7 @@ public class NaiveDatePicker : UserControl
         }
         else
         {
-            string display = hasValue ? GetFormattedText() : _placeholder;
+            string display = hasValue ? GetFormattedText() : Placeholder;
             Color fg =
                 !enabled ? palette.TextDisabled
                 : hasValue ? palette.Text2
@@ -1658,11 +1705,12 @@ internal sealed class NaiveDatePickerCompositePanel : UserControl
 
         if (owner.IsRangeMode)
         {
-            _startDateInput = CreateDateInput("Start date", 110.0, isStart: true);
+            NaiveLocale locale = NaiveI18n.Current;
+            _startDateInput = CreateDateInput(owner.StartPlaceholder, 110.0, isStart: true);
             _startTimeInput = CreateTimeInput(
                 timeFormat,
                 use12Hours,
-                "Start time",
+                locale.StartTimePlaceholder,
                 118.0,
                 isStart: true
             );
@@ -1671,11 +1719,11 @@ internal sealed class NaiveDatePickerCompositePanel : UserControl
                 VerticalAlignment = VerticalAlignment.Center,
                 Margin = new Thickness(2, 0, 2, 0),
             };
-            _endDateInput = CreateDateInput("End date", 110.0, isStart: false);
+            _endDateInput = CreateDateInput(owner.EndPlaceholder, 110.0, isStart: false);
             _endTimeInput = CreateTimeInput(
                 timeFormat,
                 use12Hours,
-                "End time",
+                locale.EndTimePlaceholder,
                 118.0,
                 isStart: false
             );
@@ -1731,6 +1779,39 @@ internal sealed class NaiveDatePickerCompositePanel : UserControl
     {
         _calendarPanel.SyncFromOwner();
         SyncHeaderFromPanel();
+    }
+
+    /// <summary>
+    /// Refreshes localized header placeholders and repaints the inner calendar grid after a runtime locale change.
+    /// </summary>
+    internal void RefreshLocale()
+    {
+        if (_owner.IsRangeMode)
+        {
+            NaiveLocale locale = NaiveI18n.Current;
+            if (_startDateInput is not null)
+            {
+                _startDateInput.Placeholder = _owner.StartPlaceholder;
+            }
+
+            if (_startTimeInput is not null)
+            {
+                _startTimeInput.Placeholder = locale.StartTimePlaceholder;
+            }
+
+            if (_endDateInput is not null)
+            {
+                _endDateInput.Placeholder = _owner.EndPlaceholder;
+            }
+
+            if (_endTimeInput is not null)
+            {
+                _endTimeInput.Placeholder = locale.EndTimePlaceholder;
+            }
+        }
+
+        _calendarPanel.InvalidateVisual();
+        InvalidateVisual();
     }
 
     /// <summary>
@@ -2063,53 +2144,6 @@ internal sealed class NaiveDatePickerPanel : Control
         /// </summary>
         Quarters,
     }
-
-    /// <summary>
-    /// Weekday column labels starting from Sunday (default NaiveUI calendar layout).
-    /// </summary>
-    private static readonly string[] WeekdaysSundayFirst =
-    [
-        "Su",
-        "Mo",
-        "Tu",
-        "We",
-        "Th",
-        "Fr",
-        "Sa",
-    ];
-
-    /// <summary>
-    /// Weekday column labels starting from Monday (ISO-8601 week picker layout so every week sits on one unbroken row).
-    /// </summary>
-    private static readonly string[] WeekdaysMondayFirst =
-    [
-        "Mo",
-        "Tu",
-        "We",
-        "Th",
-        "Fr",
-        "Sa",
-        "Su",
-    ];
-
-    /// <summary>
-    /// Abbreviated English month labels for the 3×4 month grid.
-    /// </summary>
-    private static readonly string[] MonthNames =
-    [
-        "Jan",
-        "Feb",
-        "Mar",
-        "Apr",
-        "May",
-        "Jun",
-        "Jul",
-        "Aug",
-        "Sep",
-        "Oct",
-        "Nov",
-        "Dec",
-    ];
 
     /// <summary>
     /// Single day cell dimension in DIPs.
@@ -2765,7 +2799,7 @@ internal sealed class NaiveDatePickerPanel : Control
         );
 
         bool isWeekMode = _owner.PickerType == NaiveDatePickerType.Week;
-        string[] weekdayLabels = isWeekMode ? WeekdaysMondayFirst : WeekdaysSundayFirst;
+        NaiveLocale locale = NaiveI18n.Current;
 
         // Weekday column labels.
         for (int c = 0; c < 7; c++)
@@ -2781,7 +2815,7 @@ internal sealed class NaiveDatePickerPanel : Control
                 factory,
                 dpi,
                 in baseStyle,
-                weekdayLabels[c],
+                locale.GetWeekdayMin(c, isWeekMode),
                 wdRect,
                 palette.Text3,
                 fontSize: 12.0,
@@ -3084,7 +3118,7 @@ internal sealed class NaiveDatePickerPanel : Control
                 in baseStyle,
                 palette,
                 local,
-                MonthNames[idx],
+                NaiveI18n.Current.GetMonthShort(idx),
                 selected,
                 _hoveredTile == m,
                 disabled
@@ -3332,7 +3366,7 @@ internal sealed class NaiveDatePickerPanel : Control
                 in baseStyle,
                 palette,
                 local,
-                $"Q{q}",
+                NaiveI18n.Current.GetQuarterShort(q - 1),
                 selected,
                 _hoveredTile == q,
                 disabled
@@ -3383,12 +3417,14 @@ internal sealed class NaiveDatePickerPanel : Control
         const double btnH = 26.0;
 
         // Right-aligned action buttons (Confirm -> Now/Today -> Clear, placed right-to-left).
+        NaiveLocale locale = NaiveI18n.Current;
         double rightCursor = Bounds.Width - 10.0;
         NaiveDatePickerActions actions = _owner.Actions;
 
         if ((actions & NaiveDatePickerActions.Confirm) != 0)
         {
-            double w = 62.0;
+            string confirmLabel = locale.Confirm;
+            double w = MeasureFooterButtonWidth(factory, dpi, in baseStyle, confirmLabel, 54.0);
             rightCursor -= w;
             AddFooterButton(
                 context,
@@ -3397,7 +3433,7 @@ internal sealed class NaiveDatePickerPanel : Control
                 in baseStyle,
                 palette,
                 new Rect(rightCursor, btnY, w, btnH),
-                "Confirm",
+                confirmLabel,
                 isPrimary: true,
                 HandleConfirmClick
             );
@@ -3406,8 +3442,8 @@ internal sealed class NaiveDatePickerPanel : Control
 
         if ((actions & NaiveDatePickerActions.Now) != 0)
         {
-            string nowLabel = _owner.HasTimePart ? "Now" : "Today";
-            double w = 50.0;
+            string nowLabel = _owner.HasTimePart ? locale.Now : locale.Today;
+            double w = MeasureFooterButtonWidth(factory, dpi, in baseStyle, nowLabel, 46.0);
             rightCursor -= w;
             AddFooterButton(
                 context,
@@ -3425,7 +3461,8 @@ internal sealed class NaiveDatePickerPanel : Control
 
         if ((actions & NaiveDatePickerActions.Clear) != 0)
         {
-            double w = 48.0;
+            string clearLabel = locale.Clear;
+            double w = MeasureFooterButtonWidth(factory, dpi, in baseStyle, clearLabel, 46.0);
             rightCursor -= w;
             AddFooterButton(
                 context,
@@ -3434,7 +3471,7 @@ internal sealed class NaiveDatePickerPanel : Control
                 in baseStyle,
                 palette,
                 new Rect(rightCursor, btnY, w, btnH),
-                "Clear",
+                clearLabel,
                 isPrimary: false,
                 () =>
                 {
@@ -3492,6 +3529,39 @@ internal sealed class NaiveDatePickerPanel : Control
             );
             leftCursor += chipW + 6.0;
         }
+    }
+
+    /// <summary>
+    /// Computes the horizontal width for a calendar footer action button so localized labels never clip.
+    /// </summary>
+    /// <param name="factory">
+    /// Active graphics factory.
+    /// </param>
+    /// <param name="dpi">
+    /// Current monitor DPI.
+    /// </param>
+    /// <param name="baseStyle">
+    /// Baseline text style.
+    /// </param>
+    /// <param name="label">
+    /// Localized button label.
+    /// </param>
+    /// <param name="minWidth">
+    /// Minimum button width in DIPs.
+    /// </param>
+    /// <returns>
+    /// Computed button width in DIPs.
+    /// </returns>
+    private static double MeasureFooterButtonWidth(
+        IGraphicsFactory factory,
+        uint dpi,
+        in TextRunStyle baseStyle,
+        string label,
+        double minWidth
+    )
+    {
+        Size measured = NaiveTextDrawing.Measure(factory, dpi, in baseStyle, label, fontSize: 12.0);
+        return Math.Max(minWidth, Math.Ceiling(measured.Width) + 18.0);
     }
 
     /// <summary>

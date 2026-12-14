@@ -65,9 +65,14 @@ public class NaiveTimePicker : Control
     private TimeOnly? _selectedTime;
 
     /// <summary>
-    /// Backing field for <see cref="Placeholder"/>.
+    /// Explicit custom placeholder override, or <see langword="null"/> to resolve from <see cref="NaiveI18n.Current"/>.
     /// </summary>
-    private string _placeholder = "Select time";
+    private string? _customPlaceholder;
+
+    /// <summary>
+    /// Tracks whether this time picker is currently subscribed to <see cref="NaiveI18n.Changed"/>.
+    /// </summary>
+    private bool _localeSubscribed;
 
     /// <summary>
     /// Explicit user format override, or <c>null</c> to resolve automatically from <see cref="Use12Hours"/>.
@@ -165,14 +170,15 @@ public class NaiveTimePicker : Control
     }
 
     /// <summary>
-    /// Gets or sets the placeholder text displayed when <see cref="SelectedTime"/> is <c>null</c>.
+    /// Gets or sets the placeholder text displayed when <see cref="SelectedTime"/> is <c>null</c>
+    /// (defaults to <see cref="NaiveLocale.TimePlaceholder"/> from <see cref="NaiveI18n.Current"/>).
     /// </summary>
     public string Placeholder
     {
-        get => _placeholder;
+        get => _customPlaceholder ?? NaiveI18n.Current.TimePlaceholder;
         set
         {
-            _placeholder = value ?? string.Empty;
+            _customPlaceholder = value ?? string.Empty;
             InvalidateVisual();
         }
     }
@@ -657,20 +663,50 @@ public class NaiveTimePicker : Control
     {
         base.OnVisualRootChanged(oldRoot, newRoot);
         _isAttached = newRoot is not null;
-        if (!_isAttached)
+        if (_isAttached)
         {
+            if (!_localeSubscribed)
+            {
+                NaiveI18n.Changed += HandleLocaleChanged;
+                _localeSubscribed = true;
+            }
+
+            InvalidateVisual();
+        }
+        else
+        {
+            if (_localeSubscribed)
+            {
+                NaiveI18n.Changed -= HandleLocaleChanged;
+                _localeSubscribed = false;
+            }
+
             Close();
         }
     }
 
     /// <summary>
-    /// Cleans up active popup overlays and animation clocks on disposal.
+    /// Cleans up active popup overlays, locale subscription, and animation clocks on disposal.
     /// </summary>
     protected override void OnDispose()
     {
+        if (_localeSubscribed)
+        {
+            NaiveI18n.Changed -= HandleLocaleChanged;
+            _localeSubscribed = false;
+        }
+
         Close();
         base.OnDispose();
     }
+
+    /// <summary>
+    /// Repaints the time picker trigger whenever the global locale changes.
+    /// </summary>
+    /// <param name="_">
+    /// Newly activated locale.
+    /// </param>
+    private void HandleLocaleChanged(NaiveLocale _) => InvalidateVisual();
 
     /// <summary>
     /// Measures the time picker input bar to the height of <see cref="PickerSize"/>.
@@ -727,7 +763,7 @@ public class NaiveTimePicker : Control
         context.FillRoundedRectangle(rect, radius, radius, bg);
         context.DrawRoundedRectangle(rect, radius, radius, border, 1.0, strokeInset: true);
 
-        string display = _selectedTime.HasValue ? GetFormattedText() : _placeholder;
+        string display = _selectedTime.HasValue ? GetFormattedText() : Placeholder;
         Color fg =
             !enabled ? palette.TextDisabled
             : _selectedTime.HasValue ? palette.Text2
@@ -1144,7 +1180,7 @@ internal sealed class NaiveTimeSelectorPanel : UserControl
         {
             AddColumn(
                 columnsRow,
-                [(0, "AM"), (1, "PM")],
+                [(0, NaiveI18n.Current.Am), (1, NaiveI18n.Current.Pm)],
                 () => _hour24 >= 12 ? 1 : 0,
                 _ => false,
                 HandleMeridiemSelected
@@ -1281,9 +1317,10 @@ internal sealed class NaiveTimeSelectorPanel : UserControl
             Spacing = 6.0,
             VerticalAlignment = VerticalAlignment.Center,
         };
+        NaiveLocale locale = NaiveI18n.Current;
         if ((actions & NaiveTimePickerActions.Clear) != 0)
         {
-            NaiveButton clearBtn = new NaiveButton("Clear").Size(NaiveSize.Tiny).Quaternary();
+            NaiveButton clearBtn = new NaiveButton(locale.Clear).Size(NaiveSize.Tiny).Quaternary();
             clearBtn.Click += () =>
             {
                 _owner.ClearSelection(raiseCleared: true);
@@ -1294,7 +1331,7 @@ internal sealed class NaiveTimeSelectorPanel : UserControl
 
         if ((actions & NaiveTimePickerActions.Now) != 0)
         {
-            NaiveButton nowBtn = new NaiveButton("Now").Size(NaiveSize.Tiny).Quaternary();
+            NaiveButton nowBtn = new NaiveButton(locale.Now).Size(NaiveSize.Tiny).Quaternary();
             nowBtn.Click += () =>
             {
                 TimeOnly now = TimeOnly.FromDateTime(DateTime.Now);
@@ -1315,7 +1352,7 @@ internal sealed class NaiveTimeSelectorPanel : UserControl
 
         if ((actions & NaiveTimePickerActions.Confirm) != 0)
         {
-            NaiveButton okBtn = new NaiveButton("OK")
+            NaiveButton okBtn = new NaiveButton(locale.Ok)
                 .Type(NaiveButtonType.Primary)
                 .Size(NaiveSize.Tiny);
             okBtn.Click += () =>

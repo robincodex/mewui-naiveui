@@ -132,9 +132,14 @@ public class NaiveColorPicker : Control
     private NaiveColorPickerActions _actions = NaiveColorPickerActions.None;
 
     /// <summary>
-    /// Backing field for <see cref="Placeholder"/>.
+    /// Explicit custom placeholder override, or <see langword="null"/> to resolve from <see cref="NaiveI18n.Current"/>.
     /// </summary>
-    private string _placeholder = "Select color";
+    private string? _customPlaceholder;
+
+    /// <summary>
+    /// Tracks whether this color picker is currently subscribed to <see cref="NaiveI18n.Changed"/>.
+    /// </summary>
+    private bool _localeSubscribed;
 
     /// <summary>
     /// Backing field for <see cref="FormatLabel"/>.
@@ -359,17 +364,18 @@ public class NaiveColorPicker : Control
     }
 
     /// <summary>
-    /// Gets or sets the muted placeholder text shown when <see cref="Value"/> is <c>null</c>.
+    /// Gets or sets the muted placeholder text shown when <see cref="Value"/> is <c>null</c>
+    /// (defaults to <see cref="NaiveLocale.ColorPickerPlaceholder"/> from <see cref="NaiveI18n.Current"/>).
     /// </summary>
     public string Placeholder
     {
-        get => _placeholder;
+        get => _customPlaceholder ?? NaiveI18n.Current.ColorPickerPlaceholder;
         set
         {
             string normalized = value ?? string.Empty;
-            if (!string.Equals(_placeholder, normalized, StringComparison.Ordinal))
+            if (!string.Equals(_customPlaceholder, normalized, StringComparison.Ordinal))
             {
-                _placeholder = normalized;
+                _customPlaceholder = normalized;
                 InvalidateVisual();
             }
         }
@@ -1010,7 +1016,7 @@ public class NaiveColorPicker : Control
         // Centered contrasting formatted label (auto light/dark ink over blended fill luminance).
         string label = _formatLabel is not null
             ? _formatLabel(_value)
-            : (_value.HasValue ? FormatColor(_value.Value, _activeMode, _showAlpha) : _placeholder);
+            : (_value.HasValue ? FormatColor(_value.Value, _activeMode, _showAlpha) : Placeholder);
 
         Color textColor = ResolveTriggerTextColor(palette, enabled);
         double fontSize = _pickerSize switch
@@ -1129,20 +1135,50 @@ public class NaiveColorPicker : Control
     {
         base.OnVisualRootChanged(oldRoot, newRoot);
         _isAttached = newRoot is not null;
-        if (!_isAttached)
+        if (_isAttached)
         {
+            if (!_localeSubscribed)
+            {
+                NaiveI18n.Changed += HandleLocaleChanged;
+                _localeSubscribed = true;
+            }
+
+            InvalidateVisual();
+        }
+        else
+        {
+            if (_localeSubscribed)
+            {
+                NaiveI18n.Changed -= HandleLocaleChanged;
+                _localeSubscribed = false;
+            }
+
             Close();
         }
     }
 
     /// <summary>
-    /// Ensures any open popup overlay is removed on disposal.
+    /// Ensures any open popup overlay and locale subscription are cleaned up on disposal.
     /// </summary>
     protected override void OnDispose()
     {
+        if (_localeSubscribed)
+        {
+            NaiveI18n.Changed -= HandleLocaleChanged;
+            _localeSubscribed = false;
+        }
+
         Close();
         base.OnDispose();
     }
+
+    /// <summary>
+    /// Repaints the color picker trigger whenever the global locale changes.
+    /// </summary>
+    /// <param name="_">
+    /// Newly activated locale.
+    /// </param>
+    private void HandleLocaleChanged(NaiveLocale _) => InvalidateVisual();
 
     /// <summary>
     /// Resolves trigger height in DIPs from <see cref="PickerSize"/>.
@@ -1770,7 +1806,9 @@ public class NaiveColorPicker : Control
 
                 if (hasClear)
                 {
-                    NaiveButton clearBtn = new NaiveButton("Clear").Size(NaiveSize.Small);
+                    NaiveButton clearBtn = new NaiveButton(NaiveI18n.Current.Clear).Size(
+                        NaiveSize.Small
+                    );
                     clearBtn.Click += () =>
                     {
                         _owner.CommitFromPopup(null, isConfirm: false, isComplete: true);
@@ -1781,7 +1819,7 @@ public class NaiveColorPicker : Control
 
                 if (hasConfirm)
                 {
-                    NaiveButton confirmBtn = new NaiveButton("Confirm")
+                    NaiveButton confirmBtn = new NaiveButton(NaiveI18n.Current.Confirm)
                         .Size(NaiveSize.Small)
                         .Type(NaiveButtonType.Primary);
                     confirmBtn.Click += () =>

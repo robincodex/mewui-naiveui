@@ -275,20 +275,38 @@ public class NaiveInput : UserControl
     public event Action? InputBlurred;
 
     /// <summary>
+    /// Explicit custom placeholder override, or <see langword="null"/> to resolve from <see cref="NaiveI18n.Current"/>.
+    /// </summary>
+    private string? _customPlaceholder;
+
+    /// <summary>
+    /// Explicit custom pair-end placeholder override, or <see langword="null"/> to resolve from <see cref="NaiveI18n.Current"/>.
+    /// </summary>
+    private string? _customPairEndPlaceholder;
+
+    /// <summary>
+    /// Tracks whether this input is currently subscribed to <see cref="NaiveI18n.Changed"/>.
+    /// </summary>
+    private bool _localeSubscribed;
+
+    /// <summary>
     /// Initializes a new instance of the <see cref="NaiveInput"/> class.
     /// </summary>
     /// <param name="placeholder">
-    /// Optional initial placeholder prompt text.
+    /// Optional initial placeholder prompt text, or <see langword="null"/> to follow <see cref="NaiveI18n.Current"/>.
     /// </param>
-    public NaiveInput(string placeholder = "Please input")
+    public NaiveInput(string? placeholder = null)
     {
+        _customPlaceholder = placeholder;
+        string initialPlaceholder = Placeholder;
+        string initialPairEnd = PairEndPlaceholder;
         HorizontalAlignment = HorizontalAlignment.Stretch;
         VerticalAlignment = VerticalAlignment.Center;
 
-        _textBox = CreateBareTextBox(placeholder);
-        _pairEndBox = CreateBareTextBox("To");
-        _passwordBox = CreateBarePasswordBox(placeholder);
-        _textArea = CreateBareTextArea(placeholder);
+        _textBox = CreateBareTextBox(initialPlaceholder);
+        _pairEndBox = CreateBareTextBox(initialPairEnd);
+        _passwordBox = CreateBarePasswordBox(initialPlaceholder);
+        _textArea = CreateBareTextArea(initialPlaceholder);
 
         WireEditorEvents();
 
@@ -501,27 +519,37 @@ public class NaiveInput : UserControl
     }
 
     /// <summary>
-    /// Gets or sets placeholder text shown when empty.
+    /// Gets or sets placeholder text shown when empty (defaults to <see cref="NaiveLocale.InputPlaceholder"/> or
+    /// <see cref="NaiveLocale.InputPairStartPlaceholder"/> in pair mode from <see cref="NaiveI18n.Current"/>).
     /// </summary>
     public string Placeholder
     {
-        get => _textBox.Placeholder;
+        get =>
+            _customPlaceholder
+            ?? (
+                _isPair
+                    ? NaiveI18n.Current.InputPairStartPlaceholder
+                    : NaiveI18n.Current.InputPlaceholder
+            );
         set
         {
-            string ph = value ?? string.Empty;
-            _textBox.Placeholder = ph;
-            _passwordBox.Placeholder = ph;
-            _textArea.Placeholder = ph;
+            _customPlaceholder = value ?? string.Empty;
+            SyncPlaceholders();
         }
     }
 
     /// <summary>
-    /// Gets or sets the second input placeholder in <see cref="IsPair"/> mode.
+    /// Gets or sets the second input placeholder in <see cref="IsPair"/> mode
+    /// (defaults to <see cref="NaiveLocale.InputPairEndPlaceholder"/> from <see cref="NaiveI18n.Current"/>).
     /// </summary>
     public string PairEndPlaceholder
     {
-        get => _pairEndBox.Placeholder;
-        set => _pairEndBox.Placeholder = value ?? string.Empty;
+        get => _customPairEndPlaceholder ?? NaiveI18n.Current.InputPairEndPlaceholder;
+        set
+        {
+            _customPairEndPlaceholder = value ?? string.Empty;
+            _pairEndBox.Placeholder = _customPairEndPlaceholder;
+        }
     }
 
     /// <summary>
@@ -552,6 +580,7 @@ public class NaiveInput : UserControl
                 _inputType = NaiveInputType.Text;
             }
 
+            SyncPlaceholders();
             ApplySizeMetrics();
             RebuildActiveEditor();
             UpdateAdornments();
@@ -817,14 +846,23 @@ public class NaiveInput : UserControl
     /// </returns>
     public NaiveInput AsPair(
         string separator = "–",
-        string startPlaceholder = "From",
-        string endPlaceholder = "To"
+        string? startPlaceholder = null,
+        string? endPlaceholder = null
     )
     {
         PairSeparator = separator;
-        Placeholder = startPlaceholder;
-        PairEndPlaceholder = endPlaceholder;
+        if (startPlaceholder is not null)
+        {
+            Placeholder = startPlaceholder;
+        }
+
+        if (endPlaceholder is not null)
+        {
+            PairEndPlaceholder = endPlaceholder;
+        }
+
         IsPair = true;
+        SyncPlaceholders();
         return this;
     }
 
@@ -1308,6 +1346,69 @@ public class NaiveInput : UserControl
     {
         base.OnThemeChanged(oldTheme, newTheme);
         ApplyThemeVisuals(newTheme);
+    }
+
+    /// <summary>
+    /// Subscribes to <see cref="NaiveI18n.Changed"/> while attached so default placeholders update live.
+    /// </summary>
+    /// <param name="oldRoot">
+    /// Previous visual root.
+    /// </param>
+    /// <param name="newRoot">
+    /// New visual root, or <see langword="null"/> when detached.
+    /// </param>
+    protected override void OnVisualRootChanged(Element? oldRoot, Element? newRoot)
+    {
+        base.OnVisualRootChanged(oldRoot, newRoot);
+        if (newRoot is not null)
+        {
+            if (!_localeSubscribed)
+            {
+                NaiveI18n.Changed += HandleLocaleChanged;
+                _localeSubscribed = true;
+            }
+
+            SyncPlaceholders();
+        }
+        else if (_localeSubscribed)
+        {
+            NaiveI18n.Changed -= HandleLocaleChanged;
+            _localeSubscribed = false;
+        }
+    }
+
+    /// <summary>
+    /// Unsubscribes from <see cref="NaiveI18n.Changed"/> on disposal.
+    /// </summary>
+    protected override void OnDispose()
+    {
+        if (_localeSubscribed)
+        {
+            NaiveI18n.Changed -= HandleLocaleChanged;
+            _localeSubscribed = false;
+        }
+
+        base.OnDispose();
+    }
+
+    /// <summary>
+    /// Updates inner editor placeholders whenever the global locale changes.
+    /// </summary>
+    /// <param name="_">
+    /// Newly activated locale.
+    /// </param>
+    private void HandleLocaleChanged(NaiveLocale _) => SyncPlaceholders();
+
+    /// <summary>
+    /// Synchronizes resolved start and end placeholders onto all underlying editor instances.
+    /// </summary>
+    private void SyncPlaceholders()
+    {
+        string ph = Placeholder;
+        _textBox.Placeholder = ph;
+        _passwordBox.Placeholder = ph;
+        _textArea.Placeholder = ph;
+        _pairEndBox.Placeholder = PairEndPlaceholder;
     }
 
     /// <summary>

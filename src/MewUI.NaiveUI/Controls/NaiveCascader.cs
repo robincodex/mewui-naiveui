@@ -301,14 +301,43 @@ public class NaiveCascader : Control
     public IReadOnlyList<string> SelectedValues => ComputeEffectiveSelectedValues();
 
     /// <summary>
-    /// Gets or sets placeholder text shown when no selection is active.
+    /// Explicit custom placeholder override, or <see langword="null"/> to resolve from <see cref="NaiveI18n.Current"/>.
     /// </summary>
-    public string Placeholder { get; set; } = "Please select...";
+    private string? _customPlaceholder;
 
     /// <summary>
-    /// Gets or sets the placeholder text used in the popup filter search box when <see cref="IsFilterable"/> is enabled.
+    /// Explicit custom filter placeholder override, or <see langword="null"/> to resolve from <see cref="NaiveI18n.Current"/>.
     /// </summary>
-    public string FilterPlaceholder { get; set; } = "Search options...";
+    private string? _customFilterPlaceholder;
+
+    /// <summary>
+    /// Tracks whether this cascader is currently subscribed to <see cref="NaiveI18n.Changed"/>.
+    /// </summary>
+    private bool _localeSubscribed;
+
+    /// <summary>
+    /// Gets or sets placeholder text shown when no selection is active
+    /// (defaults to <see cref="NaiveLocale.CascaderPlaceholder"/> from <see cref="NaiveI18n.Current"/>).
+    /// </summary>
+    public string Placeholder
+    {
+        get => _customPlaceholder ?? NaiveI18n.Current.CascaderPlaceholder;
+        set
+        {
+            _customPlaceholder = value ?? string.Empty;
+            InvalidateVisual();
+        }
+    }
+
+    /// <summary>
+    /// Gets or sets the placeholder text used in the popup filter search box when <see cref="IsFilterable"/> is enabled
+    /// (defaults to <see cref="NaiveLocale.CascaderFilterPlaceholder"/> from <see cref="NaiveI18n.Current"/>).
+    /// </summary>
+    public string FilterPlaceholder
+    {
+        get => _customFilterPlaceholder ?? NaiveI18n.Current.CascaderFilterPlaceholder;
+        set => _customFilterPlaceholder = value ?? string.Empty;
+    }
 
     /// <summary>
     /// Gets or sets the separator inserted between path labels (defaults to <c>" / "</c>).
@@ -910,20 +939,50 @@ public class NaiveCascader : Control
     {
         base.OnVisualRootChanged(oldRoot, newRoot);
         _isAttached = newRoot is not null;
-        if (!_isAttached)
+        if (_isAttached)
         {
+            if (!_localeSubscribed)
+            {
+                NaiveI18n.Changed += HandleLocaleChanged;
+                _localeSubscribed = true;
+            }
+
+            InvalidateVisual();
+        }
+        else
+        {
+            if (_localeSubscribed)
+            {
+                NaiveI18n.Changed -= HandleLocaleChanged;
+                _localeSubscribed = false;
+            }
+
             Close();
         }
     }
 
     /// <summary>
-    /// Stops any active popup animations and removes overlays on disposal.
+    /// Stops any active popup animations, removes overlays, and detaches locale subscription on disposal.
     /// </summary>
     protected override void OnDispose()
     {
+        if (_localeSubscribed)
+        {
+            NaiveI18n.Changed -= HandleLocaleChanged;
+            _localeSubscribed = false;
+        }
+
         Close();
         base.OnDispose();
     }
+
+    /// <summary>
+    /// Repaints the cascader trigger whenever the global locale changes.
+    /// </summary>
+    /// <param name="_">
+    /// Newly activated locale.
+    /// </param>
+    private void HandleLocaleChanged(NaiveLocale _) => InvalidateVisual();
 
     /// <summary>
     /// Measures the cascader input trigger to the height of <see cref="CascaderSize"/>.
@@ -2103,7 +2162,7 @@ internal sealed class NaiveCascaderPanel : UserControl
             {
                 _bodyHost.Content = new TextBlock
                 {
-                    Text = "No matching options",
+                    Text = NaiveI18n.Current.NoMatchingOptions,
                     FontSize = 13.0,
                     Foreground = NaiveTheme.ResolvePalette(Theme).Text3,
                     HorizontalAlignment = HorizontalAlignment.Center,

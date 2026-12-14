@@ -188,6 +188,16 @@ public class NaiveInputNumber : UserControl
     public event Action? Cleared;
 
     /// <summary>
+    /// Explicit custom placeholder override, or <see langword="null"/> to resolve from <see cref="NaiveI18n.Current"/>.
+    /// </summary>
+    private string? _customPlaceholder;
+
+    /// <summary>
+    /// Tracks whether this numeric input is currently subscribed to <see cref="NaiveI18n.Changed"/>.
+    /// </summary>
+    private bool _localeSubscribed;
+
+    /// <summary>
     /// Initializes a new instance of the <see cref="NaiveInputNumber"/> class.
     /// </summary>
     /// <param name="initialValue">
@@ -202,7 +212,7 @@ public class NaiveInputNumber : UserControl
         _input = new TextBox
         {
             StyleName = NaiveStyleNames.InputBare,
-            Placeholder = "Please input",
+            Placeholder = Placeholder,
             Background = Color.Transparent,
             BorderBrush = Color.Transparent,
             BorderThickness = 0.0,
@@ -405,12 +415,17 @@ public class NaiveInputNumber : UserControl
     }
 
     /// <summary>
-    /// Gets or sets placeholder text shown when <see cref="Value"/> is <c>null</c>.
+    /// Gets or sets placeholder text shown when <see cref="Value"/> is <c>null</c>
+    /// (defaults to <see cref="NaiveLocale.InputPlaceholder"/> from <see cref="NaiveI18n.Current"/>).
     /// </summary>
     public string Placeholder
     {
-        get => _input.Placeholder;
-        set => _input.Placeholder = value ?? string.Empty;
+        get => _customPlaceholder ?? NaiveI18n.Current.InputPlaceholder;
+        set
+        {
+            _customPlaceholder = value ?? string.Empty;
+            _input.Placeholder = _customPlaceholder;
+        }
     }
 
     /// <summary>
@@ -970,6 +985,66 @@ public class NaiveInputNumber : UserControl
         {
             _groupCornerMask = mask;
             InvalidateVisual();
+        }
+    }
+
+    /// <summary>
+    /// Subscribes to <see cref="NaiveI18n.Changed"/> while attached so default placeholders refresh live.
+    /// </summary>
+    /// <param name="oldRoot">
+    /// Previous visual root.
+    /// </param>
+    /// <param name="newRoot">
+    /// New visual root, or <see langword="null"/> when detached.
+    /// </param>
+    protected override void OnVisualRootChanged(Element? oldRoot, Element? newRoot)
+    {
+        base.OnVisualRootChanged(oldRoot, newRoot);
+        if (newRoot is not null)
+        {
+            if (!_localeSubscribed)
+            {
+                NaiveI18n.Changed += HandleLocaleChanged;
+                _localeSubscribed = true;
+            }
+
+            if (_customPlaceholder is null)
+            {
+                _input.Placeholder = Placeholder;
+            }
+        }
+        else if (_localeSubscribed)
+        {
+            NaiveI18n.Changed -= HandleLocaleChanged;
+            _localeSubscribed = false;
+        }
+    }
+
+    /// <summary>
+    /// Unsubscribes from <see cref="NaiveI18n.Changed"/> on disposal.
+    /// </summary>
+    protected override void OnDispose()
+    {
+        if (_localeSubscribed)
+        {
+            NaiveI18n.Changed -= HandleLocaleChanged;
+            _localeSubscribed = false;
+        }
+
+        base.OnDispose();
+    }
+
+    /// <summary>
+    /// Updates the embedded input placeholder whenever the global locale changes.
+    /// </summary>
+    /// <param name="_">
+    /// Newly activated locale.
+    /// </param>
+    private void HandleLocaleChanged(NaiveLocale _)
+    {
+        if (_customPlaceholder is null)
+        {
+            _input.Placeholder = Placeholder;
         }
     }
 

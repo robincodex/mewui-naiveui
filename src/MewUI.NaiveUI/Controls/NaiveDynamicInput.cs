@@ -129,24 +129,29 @@ public class NaiveDynamicInput : UserControl
     private NaiveDynamicInputPreset _preset = NaiveDynamicInputPreset.Input;
 
     /// <summary>
-    /// Backing field for <see cref="Placeholder"/>.
+    /// Explicit custom single-row placeholder, or <see langword="null"/> to resolve from <see cref="NaiveI18n.Current"/>.
     /// </summary>
-    private string _placeholder = "Please enter value...";
+    private string? _customPlaceholder;
 
     /// <summary>
-    /// Backing field for <see cref="KeyPlaceholder"/>.
+    /// Explicit custom pair-key placeholder, or <see langword="null"/> to resolve from <see cref="NaiveI18n.Current"/>.
     /// </summary>
-    private string _keyPlaceholder = "Key";
+    private string? _customKeyPlaceholder;
 
     /// <summary>
-    /// Backing field for <see cref="ValuePlaceholder"/>.
+    /// Explicit custom pair-value placeholder, or <see langword="null"/> to resolve from <see cref="NaiveI18n.Current"/>.
     /// </summary>
-    private string _valuePlaceholder = "Value";
+    private string? _customValuePlaceholder;
 
     /// <summary>
-    /// Backing field for <see cref="CreateButtonText"/>.
+    /// Explicit custom empty-state button label, or <see langword="null"/> to resolve from <see cref="NaiveI18n.Current"/>.
     /// </summary>
-    private string _createButtonText = "Add";
+    private string? _customCreateButtonText;
+
+    /// <summary>
+    /// Tracks whether this dynamic input is currently subscribed to <see cref="NaiveI18n.Changed"/>.
+    /// </summary>
+    private bool _localeSubscribed;
 
     /// <summary>
     /// Backing field for <see cref="MinCount"/>.
@@ -245,27 +250,29 @@ public class NaiveDynamicInput : UserControl
     public int Count => _preset == NaiveDynamicInputPreset.Pair ? _pairs.Count : _values.Count;
 
     /// <summary>
-    /// Gets or sets placeholder text shown in empty row inputs in <c>Input</c> preset.
+    /// Gets or sets placeholder text shown in empty row inputs in <c>Input</c> preset
+    /// (defaults to <see cref="NaiveLocale.DynamicInputPlaceholder"/> from <see cref="NaiveI18n.Current"/>).
     /// </summary>
     public string Placeholder
     {
-        get => _placeholder;
+        get => _customPlaceholder ?? NaiveI18n.Current.DynamicInputPlaceholder;
         set
         {
-            _placeholder = value ?? string.Empty;
+            _customPlaceholder = value ?? string.Empty;
             RebuildRows();
         }
     }
 
     /// <summary>
-    /// Gets or sets placeholder text for the Key field in <c>Pair</c> preset (matches NaiveUI <c>key-placeholder</c>).
+    /// Gets or sets placeholder text for the Key field in <c>Pair</c> preset (matches NaiveUI <c>key-placeholder</c>,
+    /// defaulting to <see cref="NaiveLocale.DynamicInputKeyPlaceholder"/> from <see cref="NaiveI18n.Current"/>).
     /// </summary>
     public string KeyPlaceholder
     {
-        get => _keyPlaceholder;
+        get => _customKeyPlaceholder ?? NaiveI18n.Current.DynamicInputKeyPlaceholder;
         set
         {
-            _keyPlaceholder = value ?? string.Empty;
+            _customKeyPlaceholder = value ?? string.Empty;
             if (_preset == NaiveDynamicInputPreset.Pair)
             {
                 RebuildRows();
@@ -274,14 +281,15 @@ public class NaiveDynamicInput : UserControl
     }
 
     /// <summary>
-    /// Gets or sets placeholder text for the Value field in <c>Pair</c> preset (matches NaiveUI <c>value-placeholder</c>).
+    /// Gets or sets placeholder text for the Value field in <c>Pair</c> preset (matches NaiveUI <c>value-placeholder</c>,
+    /// defaulting to <see cref="NaiveLocale.DynamicInputValuePlaceholder"/> from <see cref="NaiveI18n.Current"/>).
     /// </summary>
     public string ValuePlaceholder
     {
-        get => _valuePlaceholder;
+        get => _customValuePlaceholder ?? NaiveI18n.Current.DynamicInputValuePlaceholder;
         set
         {
-            _valuePlaceholder = value ?? string.Empty;
+            _customValuePlaceholder = value ?? string.Empty;
             if (_preset == NaiveDynamicInputPreset.Pair)
             {
                 RebuildRows();
@@ -290,14 +298,15 @@ public class NaiveDynamicInput : UserControl
     }
 
     /// <summary>
-    /// Gets or sets the caption displayed on the empty-state dashed create button.
+    /// Gets or sets the caption displayed on the empty-state dashed create button
+    /// (defaults to <see cref="NaiveLocale.Add"/> from <see cref="NaiveI18n.Current"/>).
     /// </summary>
     public string CreateButtonText
     {
-        get => _createButtonText;
+        get => _customCreateButtonText ?? NaiveI18n.Current.Add;
         set
         {
-            _createButtonText = string.IsNullOrEmpty(value) ? "Add" : value;
+            _customCreateButtonText = string.IsNullOrEmpty(value) ? null : value;
             if (Count == 0)
             {
                 RebuildRows();
@@ -845,6 +854,57 @@ public class NaiveDynamicInput : UserControl
     public void MoveDown(int index) => MoveItem(index, 1);
 
     /// <summary>
+    /// Subscribes to <see cref="NaiveI18n.Changed"/> while attached so default placeholders and create button update live.
+    /// </summary>
+    /// <param name="oldRoot">
+    /// Previous visual root.
+    /// </param>
+    /// <param name="newRoot">
+    /// New visual root, or <see langword="null"/> when detached.
+    /// </param>
+    protected override void OnVisualRootChanged(Element? oldRoot, Element? newRoot)
+    {
+        base.OnVisualRootChanged(oldRoot, newRoot);
+        if (newRoot is not null)
+        {
+            if (!_localeSubscribed)
+            {
+                NaiveI18n.Changed += HandleLocaleChanged;
+                _localeSubscribed = true;
+            }
+
+            RebuildRows();
+        }
+        else if (_localeSubscribed)
+        {
+            NaiveI18n.Changed -= HandleLocaleChanged;
+            _localeSubscribed = false;
+        }
+    }
+
+    /// <summary>
+    /// Unsubscribes from <see cref="NaiveI18n.Changed"/> on disposal.
+    /// </summary>
+    protected override void OnDispose()
+    {
+        if (_localeSubscribed)
+        {
+            NaiveI18n.Changed -= HandleLocaleChanged;
+            _localeSubscribed = false;
+        }
+
+        base.OnDispose();
+    }
+
+    /// <summary>
+    /// Rebuilds rows whenever the active locale changes so un-customized labels refresh immediately.
+    /// </summary>
+    /// <param name="_">
+    /// Newly activated locale.
+    /// </param>
+    private void HandleLocaleChanged(NaiveLocale _) => RebuildRows();
+
+    /// <summary>
     /// Reconstructs all visual input rows and circular action buttons (or the empty-state dashed button).
     /// </summary>
     private void RebuildRows()
@@ -855,7 +915,7 @@ public class NaiveDynamicInput : UserControl
 
         if (total == 0)
         {
-            NaiveButton addEmptyBtn = new NaiveButton(_createButtonText)
+            NaiveButton addEmptyBtn = new NaiveButton(CreateButtonText)
                 .Dashed()
                 .Block()
                 .Size(_inputSize)
@@ -914,7 +974,7 @@ public class NaiveDynamicInput : UserControl
         TextBox input = new TextBox
         {
             Text = _values[index],
-            Placeholder = _placeholder,
+            Placeholder = Placeholder,
             IsEnabled = enabled,
             HorizontalAlignment = HorizontalAlignment.Stretch,
             VerticalAlignment = VerticalAlignment.Center,
@@ -951,7 +1011,7 @@ public class NaiveDynamicInput : UserControl
         TextBox keyBox = new TextBox
         {
             Text = current.Key,
-            Placeholder = _keyPlaceholder,
+            Placeholder = KeyPlaceholder,
             IsEnabled = enabled,
             HorizontalAlignment = HorizontalAlignment.Stretch,
             VerticalAlignment = VerticalAlignment.Center,
@@ -962,7 +1022,7 @@ public class NaiveDynamicInput : UserControl
         TextBox valueBox = new TextBox
         {
             Text = current.Value,
-            Placeholder = _valuePlaceholder,
+            Placeholder = ValuePlaceholder,
             IsEnabled = enabled,
             HorizontalAlignment = HorizontalAlignment.Stretch,
             VerticalAlignment = VerticalAlignment.Center,
@@ -1083,9 +1143,14 @@ public class NaiveDynamicInput<TItem> : UserControl
     private readonly List<TItem> _items = [];
 
     /// <summary>
-    /// Backing field for <see cref="CreateButtonText"/>.
+    /// Explicit custom empty-state button label, or <see langword="null"/> to resolve from <see cref="NaiveI18n.Current"/>.
     /// </summary>
-    private string _createButtonText = "Add";
+    private string? _customCreateButtonText;
+
+    /// <summary>
+    /// Tracks whether this dynamic input is currently subscribed to <see cref="NaiveI18n.Changed"/>.
+    /// </summary>
+    private bool _localeSubscribed;
 
     /// <summary>
     /// Backing field for <see cref="MinCount"/>.
@@ -1140,14 +1205,15 @@ public class NaiveDynamicInput<TItem> : UserControl
     public IReadOnlyList<TItem> Items => _items;
 
     /// <summary>
-    /// Gets or sets the caption displayed on the empty-state dashed create button.
+    /// Gets or sets the caption displayed on the empty-state dashed create button
+    /// (defaults to <see cref="NaiveLocale.Add"/> from <see cref="NaiveI18n.Current"/>).
     /// </summary>
     public string CreateButtonText
     {
-        get => _createButtonText;
+        get => _customCreateButtonText ?? NaiveI18n.Current.Add;
         set
         {
-            _createButtonText = string.IsNullOrEmpty(value) ? "Add" : value;
+            _customCreateButtonText = string.IsNullOrEmpty(value) ? null : value;
             if (_items.Count == 0)
             {
                 RebuildRows();
@@ -1509,6 +1575,66 @@ public class NaiveDynamicInput<TItem> : UserControl
     public void MoveDown(int index) => MoveItem(index, 1);
 
     /// <summary>
+    /// Subscribes to <see cref="NaiveI18n.Changed"/> while attached so the empty-state create button updates live.
+    /// </summary>
+    /// <param name="oldRoot">
+    /// Previous visual root.
+    /// </param>
+    /// <param name="newRoot">
+    /// New visual root, or <see langword="null"/> when detached.
+    /// </param>
+    protected override void OnVisualRootChanged(Element? oldRoot, Element? newRoot)
+    {
+        base.OnVisualRootChanged(oldRoot, newRoot);
+        if (newRoot is not null)
+        {
+            if (!_localeSubscribed)
+            {
+                NaiveI18n.Changed += HandleLocaleChanged;
+                _localeSubscribed = true;
+            }
+
+            if (_items.Count == 0)
+            {
+                RebuildRows();
+            }
+        }
+        else if (_localeSubscribed)
+        {
+            NaiveI18n.Changed -= HandleLocaleChanged;
+            _localeSubscribed = false;
+        }
+    }
+
+    /// <summary>
+    /// Unsubscribes from <see cref="NaiveI18n.Changed"/> on disposal.
+    /// </summary>
+    protected override void OnDispose()
+    {
+        if (_localeSubscribed)
+        {
+            NaiveI18n.Changed -= HandleLocaleChanged;
+            _localeSubscribed = false;
+        }
+
+        base.OnDispose();
+    }
+
+    /// <summary>
+    /// Rebuilds the empty-state create button whenever the active locale changes.
+    /// </summary>
+    /// <param name="_">
+    /// Newly activated locale.
+    /// </param>
+    private void HandleLocaleChanged(NaiveLocale _)
+    {
+        if (_items.Count == 0)
+        {
+            RebuildRows();
+        }
+    }
+
+    /// <summary>
     /// Reconstructs all custom rows and action buttons.
     /// </summary>
     private void RebuildRows()
@@ -1518,7 +1644,7 @@ public class NaiveDynamicInput<TItem> : UserControl
 
         if (_items.Count == 0)
         {
-            NaiveButton addEmptyBtn = new NaiveButton(_createButtonText)
+            NaiveButton addEmptyBtn = new NaiveButton(CreateButtonText)
                 .Dashed()
                 .Block()
                 .Size(_inputSize)

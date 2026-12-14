@@ -318,9 +318,14 @@ public class NaiveTreeSelect : UserControl
     private AnimationClock? _openClock;
 
     /// <summary>
-    /// Backing field for <see cref="Placeholder"/>.
+    /// Explicit custom placeholder override, or <see langword="null"/> to resolve from <see cref="NaiveI18n.Current"/>.
     /// </summary>
-    private string _placeholder = "Please Select";
+    private string? _customPlaceholder;
+
+    /// <summary>
+    /// Tracks whether this tree selector is currently subscribed to <see cref="NaiveI18n.Changed"/>.
+    /// </summary>
+    private bool _localeSubscribed;
 
     /// <summary>
     /// Backing field for <see cref="Value"/> in single-selection mode.
@@ -631,14 +636,15 @@ public class NaiveTreeSelect : UserControl
     public bool IsOpen => _activeOverlay is not null;
 
     /// <summary>
-    /// Gets or sets placeholder text displayed when no node is selected.
+    /// Gets or sets placeholder text displayed when no node is selected
+    /// (defaults to <see cref="NaiveLocale.SelectPlaceholder"/> from <see cref="NaiveI18n.Current"/>).
     /// </summary>
     public string Placeholder
     {
-        get => _placeholder;
+        get => _customPlaceholder ?? NaiveI18n.Current.SelectPlaceholder;
         set
         {
-            _placeholder = value ?? string.Empty;
+            _customPlaceholder = value ?? string.Empty;
             RebuildTriggerContent();
         }
     }
@@ -2243,19 +2249,59 @@ public class NaiveTreeSelect : UserControl
     {
         base.OnVisualRootChanged(oldRoot, newRoot);
         _isAttached = newRoot is not null;
-        if (!_isAttached)
+        if (_isAttached)
         {
+            if (!_localeSubscribed)
+            {
+                NaiveI18n.Changed += HandleLocaleChanged;
+                _localeSubscribed = true;
+            }
+
+            ApplyLocale();
+        }
+        else
+        {
+            if (_localeSubscribed)
+            {
+                NaiveI18n.Changed -= HandleLocaleChanged;
+                _localeSubscribed = false;
+            }
+
             Close();
         }
     }
 
     /// <summary>
-    /// Releases active dropdown overlays and animation clocks on disposal.
+    /// Releases active dropdown overlays, locale subscription, and animation clocks on disposal.
     /// </summary>
     protected override void OnDispose()
     {
+        if (_localeSubscribed)
+        {
+            NaiveI18n.Changed -= HandleLocaleChanged;
+            _localeSubscribed = false;
+        }
+
         Close();
         base.OnDispose();
+    }
+
+    /// <summary>
+    /// Refreshes trigger placeholder and open popup empty text when the global locale changes.
+    /// </summary>
+    /// <param name="_">
+    /// Newly activated locale.
+    /// </param>
+    private void HandleLocaleChanged(NaiveLocale _) => ApplyLocale();
+
+    /// <summary>
+    /// Synchronizes localized placeholder and popup labels on the trigger and any open dropdown.
+    /// </summary>
+    private void ApplyLocale()
+    {
+        RebuildTriggerContent();
+        RefreshOpenPopup(reposition: false);
+        InvalidateVisual();
     }
 
     /// <summary>
@@ -3369,7 +3415,7 @@ public class NaiveTreeSelect : UserControl
             Element emptyVisual = _emptyContent
                 ?? new TextBlock
                 {
-                    Text = "No Data",
+                    Text = NaiveI18n.Current.NoData,
                     FontSize = 13.0,
                     Foreground = NaiveTheme.ResolvePalette(Theme).Text3,
                     HorizontalAlignment = HorizontalAlignment.Center,
@@ -3465,7 +3511,7 @@ public class NaiveTreeSelect : UserControl
 
             if (_isFilterable && IsOpen)
             {
-                _filterInput.Placeholder = selectedText ?? _placeholder;
+                _filterInput.Placeholder = selectedText ?? Placeholder;
                 _filterInput.FontSize = fontSize;
                 _triggerContentHost.Content = _filterInput;
                 return;
@@ -3473,7 +3519,7 @@ public class NaiveTreeSelect : UserControl
 
             TextBlock textBlock = new()
             {
-                Text = selectedText ?? _placeholder,
+                Text = selectedText ?? Placeholder,
                 FontSize = fontSize,
                 VerticalAlignment = VerticalAlignment.Center,
                 TextWrapping = TextWrapping.NoWrap,
@@ -3493,7 +3539,7 @@ public class NaiveTreeSelect : UserControl
         {
             TextBlock placeholderBlock = new()
             {
-                Text = _placeholder,
+                Text = Placeholder,
                 FontSize = fontSize,
                 VerticalAlignment = VerticalAlignment.Center,
                 TextWrapping = TextWrapping.NoWrap,
@@ -3543,7 +3589,7 @@ public class NaiveTreeSelect : UserControl
 
         if (_isFilterable && IsOpen)
         {
-            _filterInput.Placeholder = selected.Count == 0 ? _placeholder : string.Empty;
+            _filterInput.Placeholder = selected.Count == 0 ? Placeholder : string.Empty;
             _filterInput.FontSize = fontSize;
             _filterInput.MinWidth = 48.0;
             _filterInput.Width = 72.0;
