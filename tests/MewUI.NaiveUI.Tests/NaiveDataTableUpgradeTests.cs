@@ -257,4 +257,76 @@ public sealed class NaiveDataTableUpgradeTests
 
         table.Dispose();
     }
+
+    /// <summary>
+    /// Verifies that setting <see cref="NaiveDataTable{TItem}.Loading"/> to <c>true</c> disables pagination buttons
+    /// and the page-size picker, and re-enables them when loading completes.
+    /// </summary>
+    [Fact]
+    public void NaiveDataTable_LoadingTrue_DisablesPaginationControls()
+    {
+        List<EmployeeRow> items = [];
+        for (int i = 1; i <= 15; i++)
+        {
+            items.Add(new EmployeeRow(i.ToString(), $"User {i}", "Eng", i * 5));
+        }
+
+        NaiveDataTable<EmployeeRow> table = new NaiveDataTable<EmployeeRow>()
+            .AddColumn(new NaiveTableColumn<EmployeeRow>("name", "Name", r => r.Name))
+            .SetPagination(pageSize: 5, showSizePicker: true)
+            .SetItems(items);
+
+        Assert.True(table.IsPaginationInteractive);
+
+        table.SetLoading(true, "Fetching...");
+        Assert.True(table.Loading);
+        Assert.False(table.IsPaginationInteractive);
+
+        // Refreshing items while still loading must keep pagination locked.
+        table.SetItems(items);
+        Assert.False(table.IsPaginationInteractive);
+
+        table.SetLoading(false);
+        Assert.False(table.Loading);
+        Assert.True(table.IsPaginationInteractive);
+    }
+
+    /// <summary>
+    /// Verifies 10,000-row big-data measurement clamping and <see cref="NaiveDataTable{TItem}.Remote"/> paging semantics.
+    /// </summary>
+    [Fact]
+    public void NaiveDataTable_BigDataAndRemotePaging_WorkCleanly()
+    {
+        List<EmployeeRow> big = new(10_000);
+        for (int i = 1; i <= 10_000; i++)
+        {
+            big.Add(new EmployeeRow(i.ToString(), $"Node {i}", "Eng", i % 100));
+        }
+
+        NaiveDataTable<EmployeeRow> bigTable = new NaiveDataTable<EmployeeRow>()
+            .SetSize(NaiveSize.Small)
+            .SetScroll(maxHeight: 280.0)
+            .AddColumn(new NaiveTableColumn<EmployeeRow>("name", "Node", r => r.Name))
+            .SetItems(big);
+
+        bigTable.Measure(new Size(640.0, 800.0));
+        Assert.Equal(10_000, bigTable.DisplayItems.Count);
+        Assert.True(bigTable.DesiredSize.Height <= 280.5);
+
+        // Remote mode preserves caller-supplied page slice even on Page > 1.
+        NaiveDataTable<EmployeeRow> remoteTable = new NaiveDataTable<EmployeeRow>()
+            .AddColumn(new NaiveTableColumn<EmployeeRow>("name", "Name", r => r.Name))
+            .SetPagination(pageSize: 5, showSizePicker: true);
+        remoteTable.Remote = true;
+        remoteTable.RemoteItemCount = 128;
+        remoteTable.Page = 4;
+        remoteTable.SetItems([
+            new EmployeeRow("16", "Remote 16", "Eng", 90),
+            new EmployeeRow("17", "Remote 17", "Eng", 85),
+        ]);
+
+        Assert.Equal(4, remoteTable.Page);
+        Assert.Equal(2, remoteTable.CurrentPageItems.Count);
+        Assert.Equal("Remote 16", remoteTable.CurrentPageItems[0].Name);
+    }
 }

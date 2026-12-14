@@ -762,6 +762,11 @@ public class NaiveDataTable<TItem> : UserControl
     private Element? _emptyContent;
 
     /// <summary>
+    /// Re-entrancy guard preventing programmatic pagination sync from triggering duplicate user events.
+    /// </summary>
+    private bool _syncingPagination;
+
+    /// <summary>
     /// Backing field for <see cref="EmptyText"/>.
     /// </summary>
     private string _emptyText = "No Data";
@@ -837,7 +842,12 @@ public class NaiveDataTable<TItem> : UserControl
             .SetPlacement(NaivePopoverPlacement.TopEnd);
         _pageSizePicker.ValueChanged += (val, _) =>
         {
-            if (int.TryParse(val, out int nextSize) && nextSize > 0)
+            if (
+                !_syncingPagination
+                && !Loading
+                && int.TryParse(val, out int nextSize)
+                && nextSize > 0
+            )
             {
                 SetPageSizeInternal(nextSize, notify: true);
             }
@@ -845,7 +855,13 @@ public class NaiveDataTable<TItem> : UserControl
         _pageSizePicker.IsVisible = false;
 
         _pagination = new NaivePagination(1, 1);
-        _pagination.PageChanged += nextPage => SetPageInternal(nextPage, notify: true);
+        _pagination.PageChanged += nextPage =>
+        {
+            if (!_syncingPagination && !Loading)
+            {
+                SetPageInternal(nextPage, notify: true);
+            }
+        };
 
         _paginationHost = new StackPanel
         {
@@ -1104,12 +1120,22 @@ public class NaiveDataTable<TItem> : UserControl
     }
 
     /// <summary>
-    /// Gets or sets a value indicating whether the loading spinner overlay is displayed.
+    /// Gets or sets a value indicating whether the loading spinner overlay is displayed and pagination/table interactions are locked.
     /// </summary>
     public bool Loading
     {
         get => _spinWrapper.Show;
-        set => _spinWrapper.Show = value;
+        set
+        {
+            _spinWrapper.Show = value;
+            if (value)
+            {
+                CloseFilterPopover();
+            }
+
+            SyncPaginationEnabledState();
+            _gridSurface.InvalidateVisual();
+        }
     }
 
     /// <summary>
@@ -2876,7 +2902,13 @@ public class NaiveDataTable<TItem> : UserControl
     }
 
     /// <summary>
-    /// Synchronizes visibility, total count text, and page count on <see cref="_paginationHost"/>.
+    /// Gets a value indicating whether the integrated pagination controls are currently interactive (disabled while <see cref="Loading"/> is <c>true</c>).
+    /// </summary>
+    internal bool IsPaginationInteractive =>
+        _pagination.IsEnabled && !_pageSizePicker.Disabled && _pageSizeButton.IsEnabled;
+
+    /// <summary>
+    /// Synchronizes visibility, enabled state, total count text, and page count on <see cref="_paginationHost"/>.
     /// </summary>
     private void SyncPaginationControls()
     {
@@ -2904,17 +2936,39 @@ public class NaiveDataTable<TItem> : UserControl
             return;
         }
 
-        _pagination.PageCount = totalPages;
-        _pagination.Page = _page;
-        _pageSizePicker.IsVisible = _showSizePicker;
-        _pageSizeButton.Text = $"{_pageSize} / page";
+        _syncingPagination = true;
+        try
+        {
+            _pagination.PageCount = totalPages;
+            _pagination.Page = _page;
+            _pageSizePicker.IsVisible = _showSizePicker;
+            _pageSizeButton.Text = $"{_pageSize} / page";
+            _pageSizePicker.SetValue(_pageSize.ToString());
+        }
+        finally
+        {
+            _syncingPagination = false;
+        }
+
+        SyncPaginationEnabledState();
 
         _paginationTotalText.IsVisible = _showTotalCount;
         if (_showTotalCount)
         {
-            _paginationTotalText.Text = $"Total {totalItems}";
+            _paginationTotalText.Text = $"Total {totalItems:N0}";
             _paginationTotalText.Foreground = NaiveTheme.ResolvePalette(Theme).Text3;
         }
+    }
+
+    /// <summary>
+    /// Locks pagination buttons and page-size selector whenever <see cref="Loading"/> is <c>true</c>.
+    /// </summary>
+    private void SyncPaginationEnabledState()
+    {
+        bool enabled = !Loading;
+        _pagination.IsEnabled = enabled;
+        _pageSizeButton.IsEnabled = enabled;
+        _pageSizePicker.Disabled = !enabled;
     }
 
     /// <summary>
@@ -3337,6 +3391,22 @@ internal sealed class NaiveDataTableGridSurface<TItem> : Panel
                 Add(empty);
             }
 
+            return;
+        }
+
+        // O(1) fast path for large pure-text datasets without RenderCell or RenderExpand.
+        bool hasAnyRenderCell = false;
+        for (int c = 0; c < cols.Count; c++)
+        {
+            if (cols[c].RenderCell is not null)
+            {
+                hasAnyRenderCell = true;
+                break;
+            }
+        }
+
+        if (!hasAnyRenderCell && !_owner.HasExpandColumn)
+        {
             return;
         }
 
@@ -3868,7 +3938,7 @@ internal sealed class NaiveDataTableGridSurface<TItem> : Panel
     protected override void OnMouseDown(MouseEventArgs e)
     {
         base.OnMouseDown(e);
-        if (!_owner.IsEffectivelyEnabled || e.Button != MouseButton.Left)
+        if (!_owner.IsEffectivelyEnabled || _owner.Loading || e.Button != MouseButton.Left)
         {
             return;
         }
@@ -4020,6 +4090,10 @@ internal sealed class NaiveDataTableGridSurface<TItem> : Panel
     protected override void OnMouseWheel(MouseWheelEventArgs e)
     {
         base.OnMouseWheel(e);
+        if (_owner.Loading)
+        {
+            return;
+        }
         double maxY = GetMaxScrollY();
         double maxX = GetMaxScrollX(Bounds.Width);
 

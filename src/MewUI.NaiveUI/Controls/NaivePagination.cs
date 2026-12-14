@@ -263,11 +263,12 @@ public class NaivePagination : Control
 
                 if (active)
                 {
+                    Color activeBorder = IsEffectivelyEnabled ? palette.Primary : palette.Border;
                     context.DrawRoundedRectangle(
                         rect,
                         3.0,
                         3.0,
-                        palette.Primary,
+                        activeBorder,
                         1.0,
                         strokeInset: true
                     );
