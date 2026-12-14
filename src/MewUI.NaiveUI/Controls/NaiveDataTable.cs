@@ -1,3 +1,4 @@
+using System.Globalization;
 using Aprillz.MewUI;
 using Aprillz.MewUI.Controls;
 using Aprillz.MewUI.Rendering;
@@ -591,6 +592,41 @@ public class NaiveDataTable<TItem> : UserControl
     private readonly HashSet<string> _expandedKeySet = new(StringComparer.Ordinal);
 
     /// <summary>
+    /// Collision-free synthetic row keys assigned per distinct non-null item when <see cref="RowKeySelector"/> is unset.
+    /// </summary>
+    private Dictionary<object, string> _defaultRowKeys = [];
+
+    /// <summary>
+    /// Monotonic counter generating unique synthetic row keys when <see cref="RowKeySelector"/> is unset.
+    /// </summary>
+    private long _nextDefaultRowKeyId;
+
+    /// <summary>
+    /// Cached set of selectable row keys on the current page used by <see cref="GetHeaderCheckState"/> and <see cref="ToggleAllChecked"/>.
+    /// </summary>
+    private readonly HashSet<string> _cachedPageSelectableKeys = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// Ordered list of distinct selectable row keys on the current page matching <see cref="_cachedPageSelectableKeys"/>.
+    /// </summary>
+    private readonly List<string> _cachedPageSelectableKeyList = [];
+
+    /// <summary>
+    /// Whether the cached header checkbox selection statistics match the current page and selection state.
+    /// </summary>
+    private bool _headerCheckCacheValid;
+
+    /// <summary>
+    /// Cached number of selectable rows on the current page.
+    /// </summary>
+    private int _cachedPageSelectableCount;
+
+    /// <summary>
+    /// Cached number of checked selectable rows on the current page.
+    /// </summary>
+    private int _cachedPageCheckedCount;
+
+    /// <summary>
     /// Configured page-size choices for <see cref="_pageSizePicker"/>.
     /// </summary>
     private readonly List<int> _pageSizes = [10, 20, 50];
@@ -1042,6 +1078,7 @@ public class NaiveDataTable<TItem> : UserControl
                     _checkedKeySet.Add(keep);
                 }
 
+                _headerCheckCacheValid = false;
                 _gridSurface.InvalidateLayoutAndVisual();
                 InvalidateMeasure();
             }
@@ -1099,7 +1136,14 @@ public class NaiveDataTable<TItem> : UserControl
         get => _maxHeightOverride;
         set
         {
-            _maxHeightOverride = value is > 0.0 ? value : null;
+            double? next = value is > 0.0 ? value : null;
+            bool virtualizationToggled = _maxHeightOverride.HasValue != next.HasValue;
+            _maxHeightOverride = next;
+            if (virtualizationToggled)
+            {
+                _gridSurface.RebuildMountedElements();
+            }
+
             _gridSurface.InvalidateLayoutAndVisual();
             InvalidateMeasure();
         }
@@ -1318,6 +1362,7 @@ public class NaiveDataTable<TItem> : UserControl
         set
         {
             _rowCheckDisabled = value;
+            _headerCheckCacheValid = false;
             _gridSurface.InvalidateVisual();
         }
     }
@@ -1499,6 +1544,9 @@ public class NaiveDataTable<TItem> : UserControl
     /// </returns>
     public NaiveDataTable<TItem> SetColumns(IEnumerable<NaiveTableColumn<TItem>> columns)
     {
+        // Materialize incoming columns before clearing internal state so self-writeback or enumeration failures stay safe.
+        List<NaiveTableColumn<TItem>> nextColumns = columns is not null ? [.. columns] : [];
+
         _columns.Clear();
         _leafColumns.Clear();
         _sortOrders.Clear();
@@ -1507,13 +1555,7 @@ public class NaiveDataTable<TItem> : UserControl
         _sortAscending = true;
         CloseFilterPopover();
 
-        if (columns is not null)
-        {
-            foreach (NaiveTableColumn<TItem> col in columns)
-            {
-                _columns.Add(col);
-            }
-        }
+        _columns.AddRange(nextColumns);
 
         RebuildLeafColumns();
         for (int i = 0; i < _leafColumns.Count; i++)
@@ -1542,8 +1584,16 @@ public class NaiveDataTable<TItem> : UserControl
     public NaiveDataTable<TItem> SetItems(IEnumerable<TItem> items)
     {
         ArgumentNullException.ThrowIfNull(items);
+        // Materialize incoming items first so deferred queries referencing table views or mid-enumeration exceptions preserve state.
+        List<TItem> nextItems = [.. items];
+
+        if (_defaultRowKeys.Count > 0)
+        {
+            PruneDefaultRowKeys(nextItems);
+        }
+
         _sourceItems.Clear();
-        _sourceItems.AddRange(items);
+        _sourceItems.AddRange(nextItems);
         _selectedIndex = -1;
         RebuildDisplayItems();
         return this;
@@ -1674,15 +1724,16 @@ public class NaiveDataTable<TItem> : UserControl
     /// </returns>
     public NaiveDataTable<TItem> SetCheckedRowKeys(IEnumerable<string> keys)
     {
-        _checkedKeys.Clear();
-        _checkedKeySet.Clear();
+        // Materialize and deduplicate incoming keys before mutating backing state so self-writeback (e.g. CheckedRowKeys) preserves data.
+        List<string> nextKeys = [];
+        HashSet<string> nextSet = new(StringComparer.Ordinal);
         if (keys is not null)
         {
             foreach (string key in keys)
             {
-                if (_checkedKeySet.Add(key))
+                if (nextSet.Add(key))
                 {
-                    _checkedKeys.Add(key);
+                    nextKeys.Add(key);
                     if (_selectionMode == NaiveDataTableSelectionMode.Single)
                     {
                         break;
@@ -1691,8 +1742,28 @@ public class NaiveDataTable<TItem> : UserControl
             }
         }
 
+        _checkedKeys.Clear();
+        _checkedKeySet.Clear();
+        for (int i = 0; i < nextKeys.Count; i++)
+        {
+            string key = nextKeys[i];
+            _checkedKeys.Add(key);
+            _checkedKeySet.Add(key);
+        }
+
+        _headerCheckCacheValid = false;
         _gridSurface.InvalidateVisual();
         return this;
+    }
+
+    /// <summary>
+    /// Invalidates cached row-check selection statistics so callers whose <see cref="RowCheckDisabled"/>
+    /// predicate depends on external mutable state can refresh the header checkbox immediately.
+    /// </summary>
+    public void RefreshSelectionState()
+    {
+        _headerCheckCacheValid = false;
+        _gridSurface.InvalidateVisual();
     }
 
     /// <summary>
@@ -1769,14 +1840,17 @@ public class NaiveDataTable<TItem> : UserControl
         _paginateSinglePage = paginateSinglePage;
         if (pageSizes is not null)
         {
-            _pageSizes.Clear();
+            List<int> nextSizes = [];
             foreach (int size in pageSizes)
             {
-                if (size > 0 && !_pageSizes.Contains(size))
+                if (size > 0 && !nextSizes.Contains(size))
                 {
-                    _pageSizes.Add(size);
+                    nextSizes.Add(size);
                 }
             }
+
+            _pageSizes.Clear();
+            _pageSizes.AddRange(nextSizes);
 
             if (_pageSizes.Count == 0)
             {
@@ -2115,50 +2189,44 @@ public class NaiveDataTable<TItem> : UserControl
             return;
         }
 
-        List<string> selectableKeys = [];
-        for (int i = 0; i < _pageRows.Count; i++)
-        {
-            FlattenedRow row = _pageRows[i];
-            if (_rowCheckDisabled is null || !_rowCheckDisabled(row.Item))
-            {
-                selectableKeys.Add(row.Key);
-            }
-        }
-
-        if (selectableKeys.Count == 0)
+        EnsureHeaderCheckCache();
+        if (_cachedPageSelectableCount == 0)
         {
             return;
         }
 
-        bool allChecked = true;
-        for (int i = 0; i < selectableKeys.Count; i++)
-        {
-            if (!_checkedKeySet.Contains(selectableKeys[i]))
-            {
-                allChecked = false;
-                break;
-            }
-        }
-
+        bool allChecked = _cachedPageCheckedCount == _cachedPageSelectableCount;
         if (allChecked)
         {
-            for (int i = 0; i < selectableKeys.Count; i++)
+            bool removedAny = false;
+            for (int i = 0; i < _cachedPageSelectableKeyList.Count; i++)
             {
-                if (_checkedKeySet.Remove(selectableKeys[i]))
+                if (_checkedKeySet.Remove(_cachedPageSelectableKeyList[i]))
                 {
-                    _checkedKeys.Remove(selectableKeys[i]);
+                    removedAny = true;
                 }
             }
+
+            if (removedAny)
+            {
+                // Compact the ordered list in a single O(N) pass instead of O(N^2) per-key removals.
+                _checkedKeys.RemoveAll(key => !_checkedKeySet.Contains(key));
+            }
+
+            _cachedPageCheckedCount = 0;
         }
         else
         {
-            for (int i = 0; i < selectableKeys.Count; i++)
+            for (int i = 0; i < _cachedPageSelectableKeyList.Count; i++)
             {
-                if (_checkedKeySet.Add(selectableKeys[i]))
+                string key = _cachedPageSelectableKeyList[i];
+                if (_checkedKeySet.Add(key))
                 {
-                    _checkedKeys.Add(selectableKeys[i]);
+                    _checkedKeys.Add(key);
                 }
             }
+
+            _cachedPageCheckedCount = _cachedPageSelectableCount;
         }
 
         _gridSurface.InvalidateVisual();
@@ -2198,13 +2266,19 @@ public class NaiveDataTable<TItem> : UserControl
     /// </returns>
     public NaiveDataTable<TItem> SetExpandedRowKeys(IEnumerable<string> keys)
     {
-        _expandedKeySet.Clear();
+        HashSet<string> nextExpanded = new(StringComparer.Ordinal);
         if (keys is not null)
         {
             foreach (string key in keys)
             {
-                _expandedKeySet.Add(key);
+                nextExpanded.Add(key);
             }
+        }
+
+        _expandedKeySet.Clear();
+        foreach (string key in nextExpanded)
+        {
+            _expandedKeySet.Add(key);
         }
 
         RebuildDisplayItems();
@@ -2291,6 +2365,11 @@ public class NaiveDataTable<TItem> : UserControl
         _rowCheckDisabled is not null && _rowCheckDisabled(item);
 
     /// <summary>
+    /// Gets a value indicating whether at least one row key is currently expanded.
+    /// </summary>
+    internal bool HasAnyExpandedRows => _expandedKeySet.Count > 0;
+
+    /// <summary>
     /// Computes tri-state header checkbox state for the active page (<c>true</c> = all, <c>false</c> = none, <c>null</c> = indeterminate).
     /// </summary>
     /// <returns>
@@ -2298,7 +2377,27 @@ public class NaiveDataTable<TItem> : UserControl
     /// </returns>
     internal bool? GetHeaderCheckState()
     {
-        int selectable = 0;
+        EnsureHeaderCheckCache();
+        if (_cachedPageSelectableCount == 0 || _cachedPageCheckedCount == 0)
+        {
+            return false;
+        }
+
+        return _cachedPageCheckedCount == _cachedPageSelectableCount ? true : null;
+    }
+
+    /// <summary>
+    /// Recomputes cached selectable and checked row counts for the current page when invalidated.
+    /// </summary>
+    private void EnsureHeaderCheckCache()
+    {
+        if (_headerCheckCacheValid)
+        {
+            return;
+        }
+
+        _cachedPageSelectableKeys.Clear();
+        _cachedPageSelectableKeyList.Clear();
         int checkedCount = 0;
 
         for (int i = 0; i < _pageRows.Count; i++)
@@ -2309,19 +2408,19 @@ public class NaiveDataTable<TItem> : UserControl
                 continue;
             }
 
-            selectable++;
-            if (_checkedKeySet.Contains(row.Key))
+            if (_cachedPageSelectableKeys.Add(row.Key))
             {
-                checkedCount++;
+                _cachedPageSelectableKeyList.Add(row.Key);
+                if (_checkedKeySet.Contains(row.Key))
+                {
+                    checkedCount++;
+                }
             }
         }
 
-        if (selectable == 0 || checkedCount == 0)
-        {
-            return false;
-        }
-
-        return checkedCount == selectable ? true : null;
+        _cachedPageSelectableCount = _cachedPageSelectableKeyList.Count;
+        _cachedPageCheckedCount = checkedCount;
+        _headerCheckCacheValid = true;
     }
 
     /// <summary>
@@ -2354,6 +2453,8 @@ public class NaiveDataTable<TItem> : UserControl
                 _checkedKeys.Add(rowKey);
                 _checkedKeySet.Add(rowKey);
             }
+
+            _headerCheckCacheValid = false;
         }
         else if (_selectionMode == NaiveDataTableSelectionMode.Multiple)
         {
@@ -2361,11 +2462,22 @@ public class NaiveDataTable<TItem> : UserControl
             {
                 _checkedKeySet.Remove(rowKey);
                 _checkedKeys.Remove(rowKey);
+                if (_headerCheckCacheValid && _cachedPageSelectableKeys.Contains(rowKey))
+                {
+                    _cachedPageCheckedCount = Math.Max(0, _cachedPageCheckedCount - 1);
+                }
             }
             else
             {
                 _checkedKeySet.Add(rowKey);
                 _checkedKeys.Add(rowKey);
+                if (_headerCheckCacheValid && _cachedPageSelectableKeys.Contains(rowKey))
+                {
+                    _cachedPageCheckedCount = Math.Min(
+                        _cachedPageSelectableCount,
+                        _cachedPageCheckedCount + 1
+                    );
+                }
             }
         }
 
@@ -2688,7 +2800,10 @@ public class NaiveDataTable<TItem> : UserControl
 
         // Flatten root items (and expanded tree descendants if ChildrenSelector is set).
         int runningIndex = 0;
-        FlattenTreeRows(working, depth: 0, ref runningIndex);
+        Dictionary<string, int>? seenDefaultKeyCounts = _rowKeySelector is null
+            ? new Dictionary<string, int>(StringComparer.Ordinal)
+            : null;
+        FlattenTreeRows(working, depth: 0, ref runningIndex, seenDefaultKeyCounts);
 
         RebuildPageSliceAndChrome();
     }
@@ -2705,11 +2820,32 @@ public class NaiveDataTable<TItem> : UserControl
     /// <param name="runningIndex">
     /// Running flat row counter.
     /// </param>
-    private void FlattenTreeRows(IEnumerable<TItem> items, int depth, ref int runningIndex)
+    /// <param name="seenDefaultKeyCounts">
+    /// Optional per-pass occurrence counter disambiguating duplicate equal items when <see cref="RowKeySelector"/> is unset.
+    /// </param>
+    private void FlattenTreeRows(
+        IEnumerable<TItem> items,
+        int depth,
+        ref int runningIndex,
+        Dictionary<string, int>? seenDefaultKeyCounts
+    )
     {
         foreach (TItem item in items)
         {
             string key = ResolveRowKey(item, runningIndex);
+            if (seenDefaultKeyCounts is not null)
+            {
+                if (seenDefaultKeyCounts.TryGetValue(key, out int count))
+                {
+                    seenDefaultKeyCounts[key] = count + 1;
+                    key = $"{key}#{count.ToString(CultureInfo.InvariantCulture)}";
+                }
+                else
+                {
+                    seenDefaultKeyCounts[key] = 1;
+                }
+            }
+
             List<TItem>? treeChildren = null;
             if (_childrenSelector is not null)
             {
@@ -2750,7 +2886,7 @@ public class NaiveDataTable<TItem> : UserControl
                     ApplySorters(treeChildren);
                 }
 
-                FlattenTreeRows(treeChildren, depth + 1, ref runningIndex);
+                FlattenTreeRows(treeChildren, depth + 1, ref runningIndex, seenDefaultKeyCounts);
             }
         }
     }
@@ -2895,6 +3031,7 @@ public class NaiveDataTable<TItem> : UserControl
             _selectedIndex = -1;
         }
 
+        _headerCheckCacheValid = false;
         SyncPaginationControls();
         _gridSurface.RebuildMountedElements();
         _gridSurface.InvalidateLayoutAndVisual();
@@ -3087,10 +3224,62 @@ public class NaiveDataTable<TItem> : UserControl
 
         if (item is not null)
         {
-            return item.GetHashCode().ToString();
+            if (!_defaultRowKeys.TryGetValue(item, out string? existingKey))
+            {
+                existingKey =
+                    $"__row_{_nextDefaultRowKeyId++.ToString(CultureInfo.InvariantCulture)}";
+                _defaultRowKeys[item] = existingKey;
+            }
+
+            return existingKey;
         }
 
-        return fallbackIndex.ToString();
+        return $"__null_{fallbackIndex.ToString(CultureInfo.InvariantCulture)}";
+    }
+
+    /// <summary>
+    /// Retains synthetic default row keys for items still present in <paramref name="nextItems"/> and drops removed entries.
+    /// </summary>
+    /// <param name="nextItems">
+    /// Replacement root data items.
+    /// </param>
+    private void PruneDefaultRowKeys(List<TItem> nextItems)
+    {
+        Dictionary<object, string> retained = [];
+        RetainDefaultKeysRecursive(nextItems, retained);
+        _defaultRowKeys = retained;
+    }
+
+    /// <summary>
+    /// Recursively copies surviving synthetic default keys from <see cref="_defaultRowKeys"/> into <paramref name="retained"/>.
+    /// </summary>
+    /// <param name="items">
+    /// Sibling items to inspect.
+    /// </param>
+    /// <param name="retained">
+    /// Target dictionary receiving surviving keys.
+    /// </param>
+    private void RetainDefaultKeysRecursive(
+        IEnumerable<TItem> items,
+        Dictionary<object, string> retained
+    )
+    {
+        foreach (TItem item in items)
+        {
+            if (item is not null && _defaultRowKeys.TryGetValue(item, out string? existingKey))
+            {
+                retained[item] = existingKey;
+            }
+
+            if (_childrenSelector is not null)
+            {
+                IEnumerable<TItem>? children = _childrenSelector(item);
+                if (children is not null)
+                {
+                    RetainDefaultKeysRecursive(children, retained);
+                }
+            }
+        }
     }
 
     /// <summary>
@@ -3224,14 +3413,49 @@ internal sealed class NaiveDataTableGridSurface<TItem> : Panel
     private bool _syncingScrollBars;
 
     /// <summary>
-    /// Mounted custom cell elements for the current page.
+    /// Minimum page row count above which <see cref="NaiveTableColumn{TItem}.RenderCell"/> mounting virtualizes to the visible viewport when <see cref="NaiveDataTable{TItem}.MaxHeightOverride"/> is set.
+    /// </summary>
+    private const int VirtualizedCustomCellThreshold = 64;
+
+    /// <summary>
+    /// Extra overscan rows mounted above and below the visible viewport during custom cell virtualization.
+    /// </summary>
+    private const int VirtualizedCustomCellOverscan = 4;
+
+    /// <summary>
+    /// Mounted custom cell elements for the active window or full page.
     /// </summary>
     private readonly List<MountedCell> _mountedCells = [];
+
+    /// <summary>
+    /// O(1) lookup index mapping <c>(RowIndex, ColumnIndex)</c> to mounted custom cell elements.
+    /// </summary>
+    private readonly Dictionary<(int RowIndex, int ColumnIndex), Element> _mountedCellMap = [];
 
     /// <summary>
     /// Mounted expanded detail elements for the current page.
     /// </summary>
     private readonly List<MountedExpand> _mountedExpands = [];
+
+    /// <summary>
+    /// O(1) lookup index mapping page row index to its mounted expanded detail element.
+    /// </summary>
+    private readonly Dictionary<int, Element> _mountedExpandByRow = [];
+
+    /// <summary>
+    /// Whether any configured leaf column defines a custom <see cref="NaiveTableColumn{TItem}.RenderCell"/> factory.
+    /// </summary>
+    private bool _hasAnyRenderCell;
+
+    /// <summary>
+    /// Inclusive starting row index of the currently mounted custom-cell window (<c>-1</c> when none).
+    /// </summary>
+    private int _mountedCellStartRow = -1;
+
+    /// <summary>
+    /// Inclusive ending row index of the currently mounted custom-cell window (<c>-1</c> when none).
+    /// </summary>
+    private int _mountedCellEndRow = -1;
 
     /// <summary>
     /// Per-row vertical offsets relative to body origin (accounting for variable expanded detail heights).
@@ -3454,8 +3678,13 @@ internal sealed class NaiveDataTableGridSurface<TItem> : Panel
         DetachEmptyContent();
         Clear();
         _mountedCells.Clear();
+        _mountedCellMap.Clear();
         _mountedExpands.Clear();
+        _mountedExpandByRow.Clear();
         _mountedEmpty = null;
+        _mountedCellStartRow = -1;
+        _mountedCellEndRow = -1;
+        _hasAnyRenderCell = false;
 
         IReadOnlyList<NaiveDataTable<TItem>.FlattenedRow> rows = _owner.PageRows;
         IReadOnlyList<NaiveTableColumn<TItem>> cols = _owner.LeafColumns;
@@ -3486,7 +3715,7 @@ internal sealed class NaiveDataTableGridSurface<TItem> : Panel
             return;
         }
 
-        // O(1) fast path for large pure-text datasets without RenderCell or RenderExpand.
+        // O(1) fast path for large pure-text datasets without RenderCell or actively expanded detail rows.
         bool hasAnyRenderCell = false;
         for (int c = 0; c < cols.Count; c++)
         {
@@ -3497,37 +3726,173 @@ internal sealed class NaiveDataTableGridSurface<TItem> : Panel
             }
         }
 
-        if (!hasAnyRenderCell && !_owner.HasExpandColumn)
+        _hasAnyRenderCell = hasAnyRenderCell;
+        bool hasExpandedDetails =
+            _owner.HasExpandColumn && _owner.HasAnyExpandedRows && _owner.RenderExpand is not null;
+
+        if (!hasAnyRenderCell && !hasExpandedDetails)
         {
             Add(_vScrollBar);
             Add(_hScrollBar);
             return;
         }
 
-        for (int r = 0; r < rows.Count; r++)
+        if (hasAnyRenderCell)
+        {
+            (int startRow, int endRow) = ComputeCustomCellMountRange(rows.Count);
+            MountCustomCellRange(rows, cols, startRow, endRow);
+        }
+
+        if (hasExpandedDetails)
+        {
+            for (int r = 0; r < rows.Count; r++)
+            {
+                NaiveDataTable<TItem>.FlattenedRow row = rows[r];
+                if (row.CanExpandDetail && row.IsExpanded)
+                {
+                    Element detail = _owner.RenderExpand!(row.Item);
+                    _mountedExpands.Add(new MountedExpand(r, detail));
+                    _mountedExpandByRow[r] = detail;
+                    Add(detail);
+                }
+            }
+        }
+
+        Add(_vScrollBar);
+        Add(_hScrollBar);
+    }
+
+    /// <summary>
+    /// Computes the inclusive page row window whose custom <see cref="NaiveTableColumn{TItem}.RenderCell"/> children should be mounted.
+    /// </summary>
+    /// <param name="rowCount">
+    /// Total rows on the current page.
+    /// </param>
+    /// <returns>
+    /// Inclusive <c>(StartRow, EndRow)</c> bounds.
+    /// </returns>
+    private (int StartRow, int EndRow) ComputeCustomCellMountRange(int rowCount)
+    {
+        if (rowCount <= 0)
+        {
+            return (0, -1);
+        }
+
+        if (!_owner.MaxHeightOverride.HasValue || rowCount <= VirtualizedCustomCellThreshold)
+        {
+            return (0, rowCount - 1);
+        }
+
+        double rowH = Math.Max(1.0, _owner.GetRowHeight());
+        double viewportH =
+            _bodyViewportHeight > 0.5 ? _bodyViewportHeight : _owner.MaxHeightOverride.Value;
+
+        int firstVisible =
+            _rowTops.Count == rowCount
+                ? FindFirstVisibleRow(_scrollY)
+                : Math.Clamp((int)Math.Floor(_scrollY / rowH), 0, rowCount - 1);
+        int visibleSpan = Math.Max(1, (int)Math.Ceiling(viewportH / rowH) + 1);
+        int start = Math.Max(0, firstVisible - VirtualizedCustomCellOverscan);
+        int end = Math.Min(
+            rowCount - 1,
+            firstVisible + visibleSpan + VirtualizedCustomCellOverscan
+        );
+        return (start, end);
+    }
+
+    /// <summary>
+    /// Mounts custom cell elements for the inclusive row range <paramref name="startRow"/>..<paramref name="endRow"/>.
+    /// </summary>
+    /// <param name="rows">
+    /// Current page rows.
+    /// </param>
+    /// <param name="cols">
+    /// Current leaf columns.
+    /// </param>
+    /// <param name="startRow">
+    /// Inclusive starting page row index.
+    /// </param>
+    /// <param name="endRow">
+    /// Inclusive ending page row index.
+    /// </param>
+    private void MountCustomCellRange(
+        IReadOnlyList<NaiveDataTable<TItem>.FlattenedRow> rows,
+        IReadOnlyList<NaiveTableColumn<TItem>> cols,
+        int startRow,
+        int endRow
+    )
+    {
+        _mountedCellStartRow = startRow;
+        _mountedCellEndRow = endRow;
+
+        for (int r = startRow; r <= endRow; r++)
         {
             NaiveDataTable<TItem>.FlattenedRow row = rows[r];
-
             for (int c = 0; c < cols.Count; c++)
             {
                 if (cols[c].RenderCell is not null)
                 {
                     Element cellEl = cols[c].RenderCell!(row.Item, r);
                     _mountedCells.Add(new MountedCell(r, c, cellEl));
+                    _mountedCellMap[(r, c)] = cellEl;
                     Add(cellEl);
                 }
             }
+        }
+    }
 
-            if (row.CanExpandDetail && row.IsExpanded && _owner.RenderExpand is not null)
-            {
-                Element detail = _owner.RenderExpand(row.Item);
-                _mountedExpands.Add(new MountedExpand(r, detail));
-                Add(detail);
-            }
+    /// <summary>
+    /// Updates the virtualized window of mounted custom cells when vertical scrolling moves outside the active overscan buffer.
+    /// </summary>
+    /// <returns>
+    /// <c>true</c> if mounted custom cells were updated and require re-measure; otherwise <c>false</c>.
+    /// </returns>
+    private bool SyncVirtualizedCustomCellsForScroll()
+    {
+        if (!_hasAnyRenderCell || !_owner.MaxHeightOverride.HasValue)
+        {
+            return false;
         }
 
-        Add(_vScrollBar);
-        Add(_hScrollBar);
+        IReadOnlyList<NaiveDataTable<TItem>.FlattenedRow> rows = _owner.PageRows;
+        if (rows.Count <= VirtualizedCustomCellThreshold)
+        {
+            return false;
+        }
+
+        double rowH = Math.Max(1.0, _owner.GetRowHeight());
+        double viewportH =
+            _bodyViewportHeight > 0.5 ? _bodyViewportHeight : _owner.MaxHeightOverride.Value;
+        int firstVisible =
+            _rowTops.Count == rows.Count
+                ? FindFirstVisibleRow(_scrollY)
+                : Math.Clamp((int)Math.Floor(_scrollY / rowH), 0, rows.Count - 1);
+        int lastVisible = Math.Min(
+            rows.Count - 1,
+            firstVisible + Math.Max(1, (int)Math.Ceiling(viewportH / rowH) + 1)
+        );
+
+        if (
+            _mountedCellStartRow >= 0
+            && firstVisible >= _mountedCellStartRow
+            && lastVisible <= _mountedCellEndRow
+        )
+        {
+            return false;
+        }
+
+        // Remove only previously mounted custom cells while keeping expanded details and scrollbars intact.
+        for (int i = 0; i < _mountedCells.Count; i++)
+        {
+            Remove(_mountedCells[i].Element);
+        }
+
+        _mountedCells.Clear();
+        _mountedCellMap.Clear();
+
+        (int nextStart, int nextEnd) = ComputeCustomCellMountRange(rows.Count);
+        MountCustomCellRange(rows, _owner.LeafColumns, nextStart, nextEnd);
+        return true;
     }
 
     /// <summary>
@@ -3978,15 +4343,51 @@ internal sealed class NaiveDataTableGridSurface<TItem> : Panel
             return emptyUi.HitTest(point) ?? this;
         }
 
-        // Check mounted custom cells and expanded panels inside the clipped body viewport.
+        // Check mounted custom cells honoring pinned column layering so scrolled-under center cells never hijack pinned-column clicks.
+        IReadOnlyList<NaiveTableColumn<TItem>> cols = _owner.LeafColumns;
+        double leftPinnedW = GetLeftPinnedWidth();
+        double rightPinnedW = GetRightPinnedWidth();
+        double centerLeft = Bounds.X + leftPinnedW;
+        double centerRight = Bounds.X + contentW - rightPinnedW;
+        bool inCenterRegion = point.X >= centerLeft && point.X <= centerRight;
+
+        // Pass 1: Left/right pinned custom cells (painted above scrollable center columns).
         for (int i = _mountedCells.Count - 1; i >= 0; i--)
         {
-            if (_mountedCells[i].Element is UIElement cellUi && cellUi.Bounds.Contains(point))
+            MountedCell cell = _mountedCells[i];
+            if (
+                cell.ColumnIndex < cols.Count
+                && cols[cell.ColumnIndex].Fixed != NaiveDataTableFixedSide.None
+                && cell.Element is UIElement cellUi
+                && cellUi.Bounds.Contains(point)
+            )
             {
                 UIElement? hit = cellUi.HitTest(point);
                 if (hit is not null)
                 {
                     return hit;
+                }
+            }
+        }
+
+        // Pass 2: Scrollable center custom cells only when the pointer lies inside the unoccluded center clip region.
+        if (inCenterRegion)
+        {
+            for (int i = _mountedCells.Count - 1; i >= 0; i--)
+            {
+                MountedCell cell = _mountedCells[i];
+                if (
+                    cell.ColumnIndex < cols.Count
+                    && cols[cell.ColumnIndex].Fixed == NaiveDataTableFixedSide.None
+                    && cell.Element is UIElement cellUi
+                    && cellUi.Bounds.Contains(point)
+                )
+                {
+                    UIElement? hit = cellUi.HitTest(point);
+                    if (hit is not null)
+                    {
+                        return hit;
+                    }
                 }
             }
         }
@@ -4329,7 +4730,13 @@ internal sealed class NaiveDataTableGridSurface<TItem> : Panel
             _scrollX = clampedX;
             _scrollY = clampedY;
             SyncScrollBars(contentW);
-            if (_mountedCells.Count > 0 || _mountedExpands.Count > 0)
+            bool remounted = SyncVirtualizedCustomCellsForScroll();
+            if (remounted)
+            {
+                InvalidateMeasure();
+                InvalidateArrange();
+            }
+            else if (_mountedCells.Count > 0 || _mountedExpands.Count > 0)
             {
                 InvalidateArrange();
             }
@@ -6439,24 +6846,11 @@ internal sealed class NaiveDataTableGridSurface<TItem> : Panel
     /// <returns>
     /// Mounted element, or <c>null</c>.
     /// </returns>
-    private Element? FindMountedCell(int rowIndex, int columnIndex)
-    {
-        for (int i = 0; i < _mountedCells.Count; i++)
-        {
-            if (
-                _mountedCells[i].RowIndex == rowIndex
-                && _mountedCells[i].ColumnIndex == columnIndex
-            )
-            {
-                return _mountedCells[i].Element;
-            }
-        }
-
-        return null;
-    }
+    private Element? FindMountedCell(int rowIndex, int columnIndex) =>
+        _mountedCellMap.TryGetValue((rowIndex, columnIndex), out Element? element) ? element : null;
 
     /// <summary>
-    /// Locates the mounted expanded detail element for <paramref name="rowIndex"/>.
+    /// Locates the mounted expanded detail element for <paramref name="rowIndex"/> in O(1) time.
     /// </summary>
     /// <param name="rowIndex">
     /// Page row index.
@@ -6464,16 +6858,6 @@ internal sealed class NaiveDataTableGridSurface<TItem> : Panel
     /// <returns>
     /// Mounted detail element, or <c>null</c>.
     /// </returns>
-    private Element? FindMountedExpand(int rowIndex)
-    {
-        for (int i = 0; i < _mountedExpands.Count; i++)
-        {
-            if (_mountedExpands[i].RowIndex == rowIndex)
-            {
-                return _mountedExpands[i].Element;
-            }
-        }
-
-        return null;
-    }
+    private Element? FindMountedExpand(int rowIndex) =>
+        _mountedExpandByRow.TryGetValue(rowIndex, out Element? element) ? element : null;
 }

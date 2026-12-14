@@ -445,4 +445,196 @@ public sealed class NaiveDataTableUpgradeTests
         Assert.False(table.TryClickScrollBarTrack(vertical: true, localPosition: trackH * 0.1));
         Assert.Equal(lockedY, table.ScrollOffsetY);
     }
+
+    /// <summary>
+    /// Verifies that default row keys never collide on identical hash codes (e.g. <c>0L</c> and <c>4294967297L</c>),
+    /// and that selection survives toggling individual rows and sorting.
+    /// </summary>
+    [Fact]
+    public void NaiveDataTable_DefaultRowKey_DistinguishesHashCollisionsAndPreservesSelectionAcrossSort()
+    {
+        NaiveDataTable<long> table = new NaiveDataTable<long>()
+            .SetSelectionMode(NaiveDataTableSelectionMode.Multiple)
+            .AddColumn(
+                new NaiveTableColumn<long>("val", "Value", x => x.ToString()).SetSorter(x => x)
+            )
+            .SetItems([0L, 4294967297L]);
+
+        table.ToggleAllChecked();
+        Assert.Equal(2, table.CheckedRowKeys.Count);
+        Assert.Equal(true, table.GetHeaderCheckState());
+
+        // Unchecking the second row keeps the first row checked.
+        table.ToggleRowChecked(4294967297L);
+        Assert.Single(table.CheckedRowKeys);
+        Assert.Null(table.GetHeaderCheckState());
+        string remainingKey = table.CheckedRowKeys[0];
+
+        // Sorting descending must preserve selection identity for 0L.
+        table.SetSortOrder("val", NaiveDataTableSortOrder.Descend);
+        Assert.Equal([4294967297L, 0L], table.DisplayItems);
+        Assert.Equal([remainingKey], table.CheckedRowKeys);
+        Assert.Null(table.GetHeaderCheckState());
+    }
+
+    /// <summary>
+    /// Verifies that self-writeback via live collection properties (<see cref="NaiveDataTable{TItem}.CheckedRowKeys"/>
+    /// and <see cref="NaiveDataTable{TItem}.Columns"/>) and mid-enumeration exceptions preserve existing state.
+    /// </summary>
+    [Fact]
+    public void NaiveDataTable_SelfWritebackAndFailedEnumeration_PreserveState()
+    {
+        NaiveDataTable<int> table = new NaiveDataTable<int>()
+            .SetSelectionMode(NaiveDataTableSelectionMode.Multiple)
+            .SetRowKey(x => x.ToString())
+            .AddColumn(new NaiveTableColumn<int>("id", "ID", x => x.ToString()))
+            .SetItems([1, 2, 3]);
+
+        table.SetCheckedRowKeys(["1", "2"]);
+        table.SetCheckedRowKeys(table.CheckedRowKeys);
+        Assert.Equal(["1", "2"], table.CheckedRowKeys);
+
+        table.SetCheckedRowKeys(table.CheckedRowKeys.Where(k => k != "2"));
+        Assert.Equal(["1"], table.CheckedRowKeys);
+
+        table.SetColumns(table.Columns);
+        Assert.Single(table.Columns);
+
+        static IEnumerable<string> ThrowingKeys()
+        {
+            yield return "3";
+            throw new InvalidOperationException("Simulated enumeration error");
+        }
+
+        Assert.Throws<InvalidOperationException>(() => table.SetCheckedRowKeys(ThrowingKeys()));
+        Assert.Equal(["1"], table.CheckedRowKeys);
+    }
+
+    /// <summary>
+    /// Verifies that <see cref="NaiveDataTable{TItem}.ToggleAllChecked"/> preserves other-page and disabled keys
+    /// in original order while emitting a single change notification.
+    /// </summary>
+    [Fact]
+    public void NaiveDataTable_ToggleAllChecked_PreservesDisabledAndOtherPageKeys()
+    {
+        NaiveDataTable<int> table = new NaiveDataTable<int>()
+            .SetSelectionMode(NaiveDataTableSelectionMode.Multiple)
+            .SetRowKey(x => x.ToString())
+            .SetRowCheckDisabled(x => x == 2)
+            .SetPagination(pageSize: 3)
+            .AddColumn(new NaiveTableColumn<int>("id", "ID", x => x.ToString()))
+            .SetItems([1, 2, 3, 4, 5]);
+
+        // Pre-check disabled row "2" and second-page row "5" in specific order.
+        table.SetCheckedRowKeys(["5", "2"]);
+
+        int eventCount = 0;
+        table.CheckedRowKeysChanged += _ => eventCount++;
+
+        // Select all enabled rows on page 1 ("1", "3").
+        table.ToggleAllChecked();
+        Assert.Equal(["5", "2", "1", "3"], table.CheckedRowKeys);
+        Assert.Equal(1, eventCount);
+
+        // Unselect all enabled rows on page 1; "5" and "2" must remain in original order.
+        table.ToggleAllChecked();
+        Assert.Equal(["5", "2"], table.CheckedRowKeys);
+        Assert.Equal(2, eventCount);
+    }
+
+    /// <summary>
+    /// Verifies that <see cref="NaiveDataTable{TItem}.GetHeaderCheckState"/> caches predicate results across repeated
+    /// queries and refreshes cleanly via <see cref="NaiveDataTable{TItem}.RefreshSelectionState"/>.
+    /// </summary>
+    [Fact]
+    public void NaiveDataTable_GetHeaderCheckState_CachesPredicateEvaluations()
+    {
+        bool disableTwo = false;
+        int predicateCalls = 0;
+
+        NaiveDataTable<int> table = new NaiveDataTable<int>()
+            .SetSelectionMode(NaiveDataTableSelectionMode.Multiple)
+            .SetRowKey(x => x.ToString())
+            .SetRowCheckDisabled(x =>
+            {
+                predicateCalls++;
+                return disableTwo && x == 2;
+            })
+            .AddColumn(new NaiveTableColumn<int>("id", "ID", x => x.ToString()))
+            .SetItems([1, 2]);
+
+        Assert.Equal(false, table.GetHeaderCheckState());
+        int afterFirst = predicateCalls;
+        Assert.Equal(2, afterFirst);
+
+        // Repeated reads (simulating scroll/hover repaints) must not re-scan the page.
+        for (int i = 0; i < 20; i++)
+        {
+            Assert.Equal(false, table.GetHeaderCheckState());
+        }
+
+        Assert.Equal(afterFirst, predicateCalls);
+
+        // Incremental toggle updates state without rescanning predicate.
+        table.ToggleRowChecked(1);
+        Assert.Null(table.GetHeaderCheckState());
+        Assert.Equal(afterFirst + 1, predicateCalls);
+
+        // External predicate state mutation refreshes cleanly when requested.
+        disableTwo = true;
+        table.RefreshSelectionState();
+        Assert.Equal(true, table.GetHeaderCheckState());
+        Assert.Equal(afterFirst + 3, predicateCalls);
+    }
+
+    /// <summary>
+    /// Verifies that custom <see cref="NaiveTableColumn{TItem}.RenderCell"/> mounting virtualizes to the visible viewport
+    /// on large scrollable tables and that scrolled-under center cells never hijack clicks on left-pinned columns.
+    /// </summary>
+    [Fact]
+    public void NaiveDataTable_CustomCellVirtualizationAndPinnedColumnHitTesting()
+    {
+        int createdCells = 0;
+        NaiveDataTable<int> bigCustom = new NaiveDataTable<int>()
+            .SetRowKey(x => x.ToString())
+            .SetScroll(maxHeight: 240.0)
+            .AddColumn(new NaiveTableColumn<int>("cell", "Cell", (_, _) =>
+                {
+                    createdCells++;
+                    return new NaiveDivider();
+                }))
+            .SetItems(Enumerable.Range(0, 2000));
+
+        // Only visible rows + small overscan buffer should be mounted instead of all 2,000 rows.
+        Assert.True(createdCells < 64, $"Expected virtualized mounting (<64), got {createdCells}.");
+
+        // Verify pinned-column hit-testing does not hit a center RenderCell scrolled underneath.
+        NaiveButton centerBtn = new("HiddenBtn");
+        NaiveDataTable<int> pinnedTable = new NaiveDataTable<int>()
+            .SetRowKey(x => x.ToString())
+            .SetScroll(maxHeight: 200.0, scrollX: 700.0)
+            .AddColumn(
+                new NaiveTableColumn<int>("id", "ID", x => x.ToString(), width: 120.0)
+                {
+                    Fixed = NaiveDataTableFixedSide.Left,
+                }
+            )
+            .AddColumn(new NaiveTableColumn<int>("act", "Act", (_, _) => centerBtn, width: 180.0))
+            .AddColumn(new NaiveTableColumn<int>("extra", "Extra", x => x.ToString(), width: 400.0))
+            .SetItems([1]);
+
+        pinnedTable.Measure(new Size(320.0, 200.0));
+        pinnedTable.Arrange(new Rect(0.0, 0.0, 320.0, 200.0));
+
+        // Scroll right so the center button slides underneath the left-pinned "ID" column.
+        double hTrackW = pinnedTable.HorizontalScrollBar.Bounds.Width;
+        Assert.True(
+            pinnedTable.TryClickScrollBarTrack(vertical: false, localPosition: hTrackW * 0.5)
+        );
+        pinnedTable.Arrange(new Rect(0.0, 0.0, 320.0, 200.0));
+
+        // Clicking inside the left-pinned column (x=60) must NOT return centerBtn.
+        UIElement? hit = pinnedTable.HitTest(new Point(60.0, 58.0));
+        Assert.False(ReferenceEquals(hit, centerBtn));
+    }
 }
