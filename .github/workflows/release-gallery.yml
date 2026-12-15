@@ -1,0 +1,156 @@
+name: Release Gallery
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'src/MewUI.NaiveUI/**'
+      - 'samples/MewUI.NaiveUI.Gallery/**'
+      - 'Directory.Build.props'
+      - 'Directory.Packages.props'
+  workflow_dispatch:
+
+concurrency:
+  group: release-gallery
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build Gallery (${{ matrix.rid }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - rid: win-x64
+            archive_ext: zip
+            extra_args: -p:MewUIBackend=Direct2D
+          - rid: linux-x64
+            archive_ext: tar.gz
+            extra_args: ''
+          - rid: osx-arm64
+            archive_ext: tar.gz
+            extra_args: ''
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Publish Gallery (Release, self-contained single-file)
+        run: |
+          dotnet publish samples/MewUI.NaiveUI.Gallery/MewUI.NaiveUI.Gallery.csproj \
+            -c Release \
+            -r ${{ matrix.rid }} \
+            --self-contained true \
+            -p:PublishSingleFile=true \
+            -p:PublishTrimmed=true \
+            -p:IncludeNativeLibrariesForSelfExtract=true \
+            -p:DebugType=None \
+            -p:DebugSymbols=false \
+            -p:AllowedReferenceRelatedFileExtensions=none \
+            ${{ matrix.extra_args }} \
+            -o ./publish/${{ matrix.rid }}
+
+      - name: Package release archive
+        shell: bash
+        run: |
+          mkdir -p ./dist
+          if [ "${{ matrix.archive_ext }}" = "zip" ]; then
+            (cd "./publish/${{ matrix.rid }}" && zip -q -r "../../dist/MewUI.NaiveUI.Gallery-${{ matrix.rid }}.zip" .)
+          else
+            chmod +x "./publish/${{ matrix.rid }}/MewUI.NaiveUI.Gallery"
+            tar -C "./publish/${{ matrix.rid }}" -czf "./dist/MewUI.NaiveUI.Gallery-${{ matrix.rid }}.tar.gz" .
+          fi
+          ls -lh ./dist
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: gallery-${{ matrix.rid }}
+          path: ./dist/*
+          if-no-files-found: error
+
+  release:
+    name: Publish GitHub Release
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download Gallery archives
+        uses: actions/download-artifact@v4
+        with:
+          pattern: gallery-*
+          merge-multiple: true
+          path: ./release-assets
+
+      - name: Generate SHA-256 checksums
+        shell: bash
+        run: |
+          (cd ./release-assets && sha256sum * > SHA256SUMS.txt)
+          cat ./release-assets/SHA256SUMS.txt
+
+      - name: Create or update GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: gallery-latest
+        run: |
+          VERSION=$(python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          root = ET.parse("src/MewUI.NaiveUI/MewUI.NaiveUI.csproj").getroot()
+          for elem in root.iter():
+              if elem.tag.split("}")[-1] == "Version" and elem.text:
+                  print(elem.text.strip())
+                  break
+          PY
+          )
+          SHORT_SHA="${GITHUB_SHA::7}"
+          COMMIT_MSG="$(git log -1 --pretty=%s)"
+
+          cat > release-notes.md <<EOF
+          Automated Release build of **MewUI.NaiveUI Gallery** (library version \`${VERSION}\`).
+
+          - **Commit**: \`${SHORT_SHA}\` — ${COMMIT_MSG}
+          - **Runtime**: Self-contained, trimmed single-file (.NET 10, no runtime installation required)
+
+          ### Downloads
+
+          | Platform | Archive |
+          | --- | --- |
+          | Windows (x64, Direct2D) | \`MewUI.NaiveUI.Gallery-win-x64.zip\` |
+          | Linux (x64, X11) | \`MewUI.NaiveUI.Gallery-linux-x64.tar.gz\` |
+          | macOS (Apple Silicon) | \`MewUI.NaiveUI.Gallery-osx-arm64.tar.gz\` |
+          | Checksums | \`SHA256SUMS.txt\` |
+          EOF
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -f "${TAG}" "${GITHUB_SHA}"
+          git push -f origin "refs/tags/${TAG}"
+
+          TITLE="MewUI.NaiveUI Gallery (v${VERSION})"
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            gh release edit "${TAG}" \
+              --title "${TITLE}" \
+              --notes-file release-notes.md
+            gh release upload "${TAG}" ./release-assets/* --clobber
+          else
+            gh release create "${TAG}" ./release-assets/* \
+              --title "${TITLE}" \
+              --notes-file release-notes.md \
+              --latest
+          fi
