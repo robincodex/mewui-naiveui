@@ -1,5 +1,7 @@
 # MewUI.NaiveUI
 
+[![NuGet Version](https://img.shields.io/nuget/v/MewUI.NaiveUI.svg)](https://www.nuget.org/packages/MewUI.NaiveUI)
+
 [English](README.md) | **简体中文**
 
 基于 [**Aprillz.MewUI**](https://github.com/aprillz/MewUI) 的 **NaiveUI** 设计系统主题包与扩展组件库——支持浅色/深色实时切换、主题色覆写、6 种内置语言国际化与 NativeAOT。
@@ -46,6 +48,12 @@ dotnet run --project samples/MewUI.NaiveUI.Gallery
 - **NativeAOT 与跨平台兼容**：同时面向 `net8.0` 与 `net10.0`，核心库仅依赖 `Aprillz.MewUI.Core`，开启 `IsAotCompatible` 与 `IsTrimmable`，24 个内置图标全部使用纯矢量 `PathGeometry` 绘制。
 
 ## 快速开始
+
+安装 NuGet 包：
+
+```powershell
+dotnet add package MewUI.NaiveUI
+```
 
 ```csharp
 using Aprillz.MewUI;

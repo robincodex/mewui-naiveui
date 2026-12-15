@@ -1,5 +1,7 @@
 # MewUI.NaiveUI
 
+[![NuGet Version](https://img.shields.io/nuget/v/MewUI.NaiveUI.svg)](https://www.nuget.org/packages/MewUI.NaiveUI)
+
 **English** | [简体中文](README.zh-CN.md)
 
 A **NaiveUI** design system theme pack and extended component library for [**Aprillz.MewUI**](https://github.com/aprillz/MewUI) — supporting Light & Dark modes, runtime theme overrides, 6 built-in locales, and NativeAOT.
@@ -46,6 +48,12 @@ dotnet run --project samples/MewUI.NaiveUI.Gallery
 - **NativeAOT & Cross-Platform Ready**: Multi-targets `net8.0` and `net10.0`, depends only on `Aprillz.MewUI.Core`, enables `IsAotCompatible` and `IsTrimmable`, and draws all 24 built-in icons with pure vector `PathGeometry`.
 
 ## Quick Start
+
+Install the NuGet package:
+
+```powershell
+dotnet add package MewUI.NaiveUI
+```
 
 ```csharp
 using Aprillz.MewUI;
