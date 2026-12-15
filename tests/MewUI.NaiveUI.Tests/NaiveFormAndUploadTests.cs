@@ -133,7 +133,11 @@ public sealed class NaiveFormAndUploadTests
     public void NaiveUpload_AddsAndRemovesFilesWithinMaxLimit()
     {
         NaiveUpload upload = new NaiveUpload { MaxFiles = 2 }.Dragger();
-        upload.AddFilePaths(["C:\\docs\\a.pdf", "C:\\docs\\b.pdf", "C:\\docs\\c.pdf"]);
+        upload.AddFilePaths([
+            Path.Combine("docs", "a.pdf"),
+            Path.Combine("docs", "b.pdf"),
+            Path.Combine("docs", "c.pdf"),
+        ]);
 
         Assert.Equal(2, upload.Files.Count);
         Assert.Equal("a.pdf", upload.Files[0].FileName);
