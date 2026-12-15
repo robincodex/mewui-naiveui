@@ -12,7 +12,10 @@
 
 ## Gallery 效果预览
 
-想亲自体验全部 64 个交互式组件演示页？直接运行 Gallery 示例程序即可：
+想亲自体验全部 64 个交互式组件演示页？
+
+- **直接下载运行（无需安装 .NET 运行时）**：前往 [**GitHub Releases（`gallery-latest`）**](../../releases/tag/gallery-latest) 下载最新的自包含单文件版本（支持 **Windows x64**、**Linux x64**、**macOS Apple Silicon**），解压即可运行。
+- **或从源码运行**：
 
 ```powershell
 dotnet run --project samples/MewUI.NaiveUI.Gallery

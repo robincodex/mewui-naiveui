@@ -12,7 +12,10 @@ I personally really love [naive-ui](https://github.com/tusen-ai/naive-ui). When 
 
 ## Gallery Preview
 
-Want to try all 64 interactive component pages yourself? Run the Gallery app:
+Want to try all 64 interactive component pages yourself?
+
+- **Prebuilt binaries (no .NET runtime required)**: Download the latest self-contained single-file Gallery for **Windows (x64)**, **Linux (x64)**, or **macOS (Apple Silicon)** from [**GitHub Releases (`gallery-latest`)**](../../releases/tag/gallery-latest).
+- **Or run from source**:
 
 ```powershell
 dotnet run --project samples/MewUI.NaiveUI.Gallery
