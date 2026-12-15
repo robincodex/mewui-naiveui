@@ -117,6 +117,42 @@ jobs:
       - name: Run unit tests
         run: dotnet test tests/MewUI.NaiveUI.Tests/MewUI.NaiveUI.Tests.csproj -c Release --no-restore
 
+      - name: Rewrite relative README links and images to GitHub URLs for NuGet
+        shell: bash
+        env:
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_SHA: ${{ github.sha }}
+        run: |
+          python3 - <<'PY'
+          import os
+          import re
+
+          repo = os.environ["GITHUB_REPOSITORY"]
+          sha = os.environ["GITHUB_SHA"]
+          raw_base = f"https://raw.githubusercontent.com/{repo}/{sha}/"
+          blob_base = f"https://github.com/{repo}/blob/{sha}/"
+          repo_base = f"https://github.com/{repo}/"
+
+          with open("README.md", "r", encoding="utf-8") as f:
+              text = f.read()
+
+          def rewrite_url(match: re.Match) -> str:
+              prefix, label, url = match.group(1), match.group(2), match.group(3).strip()
+              if url.startswith(("http://", "https://", "mailto:", "#")):
+                  return match.group(0)
+              if url.startswith("../../"):
+                  new_url = repo_base + url[len("../../"):].lstrip("/")
+              elif prefix == "!":
+                  new_url = raw_base + url.removeprefix("./").lstrip("/")
+              else:
+                  new_url = blob_base + url.removeprefix("./").lstrip("/")
+              return f"{prefix}[{label}]({new_url})"
+
+          rewritten = re.sub(r"(!?)\[([^\]]*)\]\(([^)\s]+)\)", rewrite_url, text)
+          with open("README.md", "w", encoding="utf-8", newline="\n") as f:
+              f.write(rewritten)
+          PY
+
       - name: Pack NuGet package
         run: dotnet pack src/MewUI.NaiveUI/MewUI.NaiveUI.csproj -c Release -o ./artifacts/nupkg
 

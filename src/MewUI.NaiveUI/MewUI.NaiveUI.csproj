@@ -11,6 +11,9 @@
     <Authors>MewUI.NaiveUI Contributors</Authors>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageProjectUrl>https://github.com/robincodex/mewui-naiveui</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/robincodex/mewui-naiveui.git</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
     <PackageTags>mewui;naiveui;ui;theme;controls;dotnet;aot;cross-platform</PackageTags>
     <Description>NaiveUI design system theme pack and extended controls for Aprillz.MewUI.</Description>
   </PropertyGroup>
