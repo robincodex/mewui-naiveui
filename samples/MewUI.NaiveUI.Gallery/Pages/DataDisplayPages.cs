@@ -1,6 +1,7 @@
 using Aprillz.MewUI;
 using Aprillz.MewUI.Controls;
 using MewUI.NaiveUI.Controls;
+using static MewUI.NaiveUI.Gallery.Localization.GalleryI18n;
 
 namespace MewUI.NaiveUI.Gallery.Pages;
 
@@ -103,8 +104,10 @@ internal static class DataDisplayPages
     internal static Element BuildBadge()
     {
         StackPanel page = GalleryHelpers.CreatePage(
-            "Badge (NaiveBadge)",
-            "Numeric counters, max overflow pills, string badges, VSync processing pulse ripples, ShowZero toggle, custom colors, and coordinate offsets."
+            T("Badge (NaiveBadge)"),
+            T(
+                "Numeric counters, max overflow pills, string badges, VSync processing pulse ripples, ShowZero toggle, custom colors, and coordinate offsets."
+            )
         );
 
         // 1. Interactive counter + ShowZero + Dot + Max Overflow
@@ -122,8 +125,8 @@ internal static class DataDisplayPages
         plusBtn.Click += () => liveBadge.Value += 1;
         NaiveSwitch showZeroSwitch = new(true)
         {
-            CheckedText = "ShowZero",
-            UncheckedText = "Hide 0",
+            CheckedText = T("ShowZero"),
+            UncheckedText = T("Hide 0"),
         };
         showZeroSwitch.CheckedChanged += show => zeroBadge.ShowZero = show;
 
@@ -141,14 +144,14 @@ internal static class DataDisplayPages
                 new NaiveAvatar("MW").Round().Colors(Color.FromHex("#2080F0"))
             ).SetMax(99)
         );
-        attachedRow.Add(new NaiveBadge(1, new NaiveButton("Inbox").Secondary()).Dot());
+        attachedRow.Add(new NaiveBadge(1, new NaiveButton(T("Inbox")).Secondary()).Dot());
         attachedRow.Add(
-            new NaiveBadge("New", new NaiveButton("Release Notes").Secondary()).SetStatus(
+            new NaiveBadge(T("New"), new NaiveButton(T("Release Notes")).Secondary()).SetStatus(
                 NaiveStatus.Success
             )
         );
         attachedRow.Add(
-            new NaiveBadge("Hot", new NaiveAvatar("UI").Colors(Color.FromHex("#F0A020")))
+            new NaiveBadge(T("Hot"), new NaiveAvatar("UI").Colors(Color.FromHex("#F0A020")))
                 .SetColor(Color.FromHex("#722ED1"))
                 .SetOffset(-4.0, 4.0)
         );
@@ -157,7 +160,7 @@ internal static class DataDisplayPages
         attachedStack.Add(controls);
         attachedStack.Add(attachedRow);
         page.Add(
-            new NaiveCard("Attached Counters, ShowZero, Text Labels, Overflow & Offset").Body(
+            new NaiveCard(T("Attached Counters, ShowZero, Text Labels, Overflow & Offset")).Body(
                 attachedStack
             )
         );
@@ -176,7 +179,7 @@ internal static class DataDisplayPages
                 .SetProcessing(true)
         );
         processingRow.Add(
-            new NaiveBadge(3, new NaiveButton("Alerts").Secondary())
+            new NaiveBadge(3, new NaiveButton(T("Alerts")).Secondary())
                 .SetStatus(NaiveStatus.Warning)
                 .SetProcessing(true)
         );
@@ -187,9 +190,11 @@ internal static class DataDisplayPages
         processingRow.Add(new NaiveBadge(24).SetStatus(NaiveStatus.Info));
         processingRow.Add(new NaiveBadge(42).SetStatus(NaiveStatus.Warning));
         processingRow.Add(new NaiveBadge(999).SetMax(99).SetStatus(NaiveStatus.Error));
-        processingRow.Add(new NaiveBadge("VIP").SetColor(Color.FromHex("#FAAD14")));
+        processingRow.Add(new NaiveBadge(T("VIP")).SetColor(Color.FromHex("#FAAD14")));
         page.Add(
-            new NaiveCard("VSync Processing Pulse Ripple & Standalone Badges").Body(processingRow)
+            new NaiveCard(T("VSync Processing Pulse Ripple & Standalone Badges")).Body(
+                processingRow
+            )
         );
 
         return page;
@@ -204,24 +209,26 @@ internal static class DataDisplayPages
     internal static Element BuildMarquee()
     {
         StackPanel page = GalleryHelpers.CreatePage(
-            "Marquee (NaiveMarquee)",
-            "Continuous VSync horizontal ticker supporting AutoFill seamless tiling, Left/Right direction, speed control, hover pause, and arbitrary MewUI components."
+            T("Marquee (NaiveMarquee)"),
+            T(
+                "Continuous VSync horizontal ticker supporting AutoFill seamless tiling, Left/Right direction, speed control, hover pause, and arbitrary MewUI components."
+            )
         );
 
         // 1. Basic AutoFill text marquee with Pause/Resume & Direction controls
         NaiveMarquee basicMarquee = new NaiveMarquee(
-            "MewUI.NaiveUI brings NaiveUI design tokens to native .NET desktop apps",
-            "Hardware-accelerated VSync rendering on Direct2D / OpenGL",
-            "Multi-targeting net8.0 & net10.0 with NativeAOT & Trimming"
+            T("MewUI.NaiveUI brings NaiveUI design tokens to native .NET desktop apps"),
+            T("Hardware-accelerated VSync rendering on Direct2D / OpenGL"),
+            T("Multi-targeting net8.0 & net10.0 with NativeAOT & Trimming")
         ).SetSpeed(56.0);
 
-        NaiveButton togglePauseBtn = new NaiveButton("Pause").Size(NaiveSize.Small);
+        NaiveButton togglePauseBtn = new NaiveButton(T("Pause")).Size(NaiveSize.Small);
         togglePauseBtn.Click += () =>
         {
             basicMarquee.IsPaused = !basicMarquee.IsPaused;
-            togglePauseBtn.Text = basicMarquee.IsPaused ? "Resume" : "Pause";
+            togglePauseBtn.Text = basicMarquee.IsPaused ? T("Resume") : T("Pause");
         };
-        NaiveButton reverseBtn = new NaiveButton("Reverse Direction")
+        NaiveButton reverseBtn = new NaiveButton(T("Reverse Direction"))
             .Type(NaiveButtonType.Primary)
             .Secondary()
             .Size(NaiveSize.Small);
@@ -230,9 +237,9 @@ internal static class DataDisplayPages
                 basicMarquee.Direction == NaiveMarqueeDirection.Left
                     ? NaiveMarqueeDirection.Right
                     : NaiveMarqueeDirection.Left;
-        NaiveButton slowBtn = new NaiveButton("Slow (28)").Size(NaiveSize.Small).Quaternary();
+        NaiveButton slowBtn = new NaiveButton(T("Slow (28)")).Size(NaiveSize.Small).Quaternary();
         slowBtn.Click += () => basicMarquee.Speed = 28.0;
-        NaiveButton fastBtn = new NaiveButton("Fast (110)").Size(NaiveSize.Small).Quaternary();
+        NaiveButton fastBtn = new NaiveButton(T("Fast (110)")).Size(NaiveSize.Small).Quaternary();
         fastBtn.Click += () => basicMarquee.Speed = 110.0;
 
         WrapPanel controls = GalleryHelpers.CreateWrapRow();
@@ -244,28 +251,28 @@ internal static class DataDisplayPages
         StackPanel basicStack = GalleryHelpers.CreateVerticalStack(12.0);
         basicStack.Add(controls);
         basicStack.Add(basicMarquee);
-        page.Add(new NaiveCard("Basic AutoFill Marquee (Hover to Pause)").Body(basicStack));
+        page.Add(new NaiveCard(T("Basic AutoFill Marquee (Hover to Pause)")).Body(basicStack));
 
         // 2. Rich component ticker (Tags & Badges)
         NaiveMarquee richMarquee = new NaiveMarquee()
             .SetSpeed(44.0)
             .SetItemGap(20.0)
-            .Add(new NaiveTag("Alert + Animation", NaiveStatus.Success).Round())
-            .Add(new NaiveTag("Badge + Pulse", NaiveStatus.Info).Round())
-            .Add(new NaiveTag("Popconfirm + Slots", NaiveStatus.Warning).Round())
-            .Add(new NaiveTag("Progress Dashboard", NaiveStatus.Primary).Round())
-            .Add(new NaiveTag("Skeleton Shimmer", NaiveStatus.Default).Round())
-            .Add(new NaiveTag("Split Panes", NaiveStatus.Error).Round());
-        page.Add(new NaiveCard("Rich Component Marquee").Body(richMarquee));
+            .Add(new NaiveTag(T("Alert + Animation"), NaiveStatus.Success).Round())
+            .Add(new NaiveTag(T("Badge + Pulse"), NaiveStatus.Info).Round())
+            .Add(new NaiveTag(T("Popconfirm + Slots"), NaiveStatus.Warning).Round())
+            .Add(new NaiveTag(T("Progress Dashboard"), NaiveStatus.Primary).Round())
+            .Add(new NaiveTag(T("Skeleton Shimmer"), NaiveStatus.Default).Round())
+            .Add(new NaiveTag(T("Split Panes"), NaiveStatus.Error).Round());
+        page.Add(new NaiveCard(T("Rich Component Marquee")).Body(richMarquee));
 
         // 3. Single-pass (AutoFill = false) Right-to-Left & Left-to-Right
         NaiveMarquee singlePass = new NaiveMarquee(
-            "Single-pass ticker (AutoFill = false) scrolling rightwards across the container"
+            T("Single-pass ticker (AutoFill = false) scrolling rightwards across the container")
         )
             .SetAutoFill(false)
             .SetDirection(NaiveMarqueeDirection.Right)
             .SetSpeed(72.0);
-        page.Add(new NaiveCard("Single-Pass & Rightward Direction").Body(singlePass));
+        page.Add(new NaiveCard(T("Single-Pass & Rightward Direction")).Body(singlePass));
 
         return page;
     }
@@ -282,8 +289,10 @@ internal static class DataDisplayPages
     internal static Element BuildCollapse(Window owner)
     {
         StackPanel page = GalleryHelpers.CreatePage(
-            "Collapse (NaiveCollapse)",
-            "Mirrors n-collapse with smooth VSync expand/collapse animation, full-row clickable headers, accordion mode, arrow placement, trigger areas, nested panels, and custom slots."
+            T("Collapse (NaiveCollapse)"),
+            T(
+                "Mirrors n-collapse with smooth VSync expand/collapse animation, full-row clickable headers, accordion mode, arrow placement, trigger areas, nested panels, and custom slots."
+            )
         );
 
         // 1. Basic multi-expand with full-row click + programmatic ExpandAll / CollapseAll
@@ -291,31 +300,37 @@ internal static class DataDisplayPages
         NaiveCollapse basicCollapse = new NaiveCollapse()
             .AddItem(
                 "bronze",
-                "Bronze — Light & Dark Tokens",
+                T("Bronze — Light & Dark Tokens"),
                 new NaiveText(
-                    "Every Naive* control resolves palette colors dynamically when switching themes, and clicking anywhere across the full header row smoothly animates the panel."
+                    T(
+                        "Every Naive* control resolves palette colors dynamically when switching themes, and clicking anywhere across the full header row smoothly animates the panel."
+                    )
                 ),
                 isExpanded: true
             )
             .AddItem(
                 "silver",
-                "Silver — Zero Reflection NativeAOT",
+                T("Silver — Zero Reflection NativeAOT"),
                 new NaiveText(
-                    "Built with IsAotCompatible and IsTrimmable enabled across net8.0 and net10.0 with zero runtime reflection."
+                    T(
+                        "Built with IsAotCompatible and IsTrimmable enabled across net8.0 and net10.0 with zero runtime reflection."
+                    )
                 )
             )
             .AddItem(
                 "gold",
-                "Gold — VSync 60/120 FPS Motion",
+                T("Gold — VSync 60/120 FPS Motion"),
                 new NaiveText(
-                    "Height reveal, opacity fade, and 90-degree chevron rotation run in lockstep on MewUI's VSync AnimationClock using cubic-bezier(0.4, 0, 0.2, 1)."
+                    T(
+                        "Height reveal, opacity fade, and 90-degree chevron rotation run in lockstep on MewUI's VSync AnimationClock using cubic-bezier(0.4, 0, 0.2, 1)."
+                    )
                 )
             );
 
         WrapPanel basicControls = GalleryHelpers.CreateWrapRow();
         basicControls.Add(
             GalleryHelpers.CreateActionButton(
-                "Expand All",
+                T("Expand All"),
                 NaiveButtonType.Primary,
                 secondary: true,
                 () => basicCollapse.ExpandAll()
@@ -323,7 +338,7 @@ internal static class DataDisplayPages
         );
         basicControls.Add(
             GalleryHelpers.CreateActionButton(
-                "Collapse All",
+                T("Collapse All"),
                 NaiveButtonType.Default,
                 secondary: false,
                 () => basicCollapse.CollapseAll()
@@ -331,15 +346,18 @@ internal static class DataDisplayPages
         );
         basicBody.Add(basicControls);
         basicBody.Add(basicCollapse);
-        page.Add(new NaiveCard("Basic (Full-Row Click & Smooth Animation)").Body(basicBody));
+        page.Add(new NaiveCard(T("Basic (Full-Row Click & Smooth Animation)")).Body(basicBody));
 
         // 2. Accordion mode with header extra & interactive action button
-        NaiveButton editExtraBtn = new NaiveButton("Action")
+        NaiveButton editExtraBtn = new NaiveButton(T("Action"))
             .Size(NaiveSize.Tiny)
             .Secondary()
             .Type(NaiveButtonType.Primary);
         editExtraBtn.Click += () =>
-            NaiveMessage.Info(owner, "Clicked interactive #header-extra button without toggling!");
+            NaiveMessage.Info(
+                owner,
+                T("Clicked interactive #header-extra button without toggling!")
+            );
 
         StackPanel mixedExtra = new()
         {
@@ -347,37 +365,43 @@ internal static class DataDisplayPages
             Spacing = 6.0,
             VerticalAlignment = VerticalAlignment.Center,
         };
-        mixedExtra.Add(new NaiveTag("AOT", NaiveStatus.Success).SetSize(NaiveSize.Small));
+        mixedExtra.Add(new NaiveTag(T("AOT"), NaiveStatus.Success).SetSize(NaiveSize.Small));
         mixedExtra.Add(editExtraBtn);
 
         NaiveCollapse accordion = new NaiveCollapse()
             .Accordion()
             .AddItem(
                 "acc1",
-                "NativeAOT & Trimming Ready",
+                T("NativeAOT & Trimming Ready"),
                 new NaiveText(
-                    "Opening another panel automatically collapses this one simultaneously with smooth synchronized motion."
+                    T(
+                        "Opening another panel automatically collapses this one simultaneously with smooth synchronized motion."
+                    )
                 ),
                 isExpanded: true,
                 headerExtra: mixedExtra
             )
             .AddItem(
                 "acc2",
-                "Cross-Platform Core Package",
+                T("Cross-Platform Core Package"),
                 new NaiveText(
-                    "The library depends exclusively on Aprillz.MewUI.Core so Windows, macOS, and Linux hosts choose their preferred backend."
+                    T(
+                        "The library depends exclusively on Aprillz.MewUI.Core so Windows, macOS, and Linux hosts choose their preferred backend."
+                    )
                 ),
-                headerExtra: new NaiveText("Core Only").SetDepth(NaiveTypographyDepth.Depth3)
+                headerExtra: new NaiveText(T("Core Only")).SetDepth(NaiveTypographyDepth.Depth3)
             )
             .AddItem(
                 "acc3",
-                "Dynamic ThemeOverrides",
+                T("Dynamic ThemeOverrides"),
                 new NaiveText(
-                    "Override primary, semantic colors, corner radius, and font family at startup or live at runtime."
+                    T(
+                        "Override primary, semantic colors, corner radius, and font family at startup or live at runtime."
+                    )
                 ),
-                headerExtra: new NaiveTag("Live", NaiveStatus.Info).SetSize(NaiveSize.Small)
+                headerExtra: new NaiveTag(T("Live"), NaiveStatus.Info).SetSize(NaiveSize.Small)
             );
-        page.Add(new NaiveCard("Accordion Mode & Header Extra").Body(accordion));
+        page.Add(new NaiveCard(T("Accordion Mode & Header Extra")).Body(accordion));
 
         // 3. Arrow placement (Left vs Right)
         StackPanel placementBody = GalleryHelpers.CreateVerticalStack(10.0);
@@ -385,26 +409,28 @@ internal static class DataDisplayPages
             .SetArrowPlacement(NaiveCollapseArrowPlacement.Right)
             .AddItem(
                 "p1",
-                "Right-Placed Chevron",
+                T("Right-Placed Chevron"),
                 new NaiveText(
-                    "Setting ArrowPlacement to Right places the rotating chevron directly to the right of the header title, matching NaiveUI arrow-placement=\"right\"."
+                    T(
+                        "Setting ArrowPlacement to Right places the rotating chevron directly to the right of the header title, matching NaiveUI arrow-placement=\"right\"."
+                    )
                 ),
                 isExpanded: true,
-                headerExtra: new NaiveText("Extra Info").SetDepth(NaiveTypographyDepth.Depth3)
+                headerExtra: new NaiveText(T("Extra Info")).SetDepth(NaiveTypographyDepth.Depth3)
             )
             .AddItem(
                 "p2",
-                "Second Right-Arrow Item",
+                T("Second Right-Arrow Item"),
                 new NaiveText(
-                    "Clicking anywhere across the full row still expands or collapses smoothly."
+                    T("Clicking anywhere across the full row still expands or collapses smoothly.")
                 ),
-                headerExtra: new NaiveTag("Right", NaiveStatus.Default).SetSize(NaiveSize.Small)
+                headerExtra: new NaiveTag(T("Right"), NaiveStatus.Default).SetSize(NaiveSize.Small)
             );
 
         WrapPanel placementToggleRow = GalleryHelpers.CreateWrapRow();
         placementToggleRow.Add(
             GalleryHelpers.CreateActionButton(
-                "Arrow: Left",
+                T("Arrow: Left"),
                 NaiveButtonType.Default,
                 secondary: false,
                 () => placementCollapse.ArrowPlacement = NaiveCollapseArrowPlacement.Left
@@ -412,7 +438,7 @@ internal static class DataDisplayPages
         );
         placementToggleRow.Add(
             GalleryHelpers.CreateActionButton(
-                "Arrow: Right",
+                T("Arrow: Right"),
                 NaiveButtonType.Primary,
                 secondary: true,
                 () => placementCollapse.ArrowPlacement = NaiveCollapseArrowPlacement.Right
@@ -420,23 +446,23 @@ internal static class DataDisplayPages
         );
         placementBody.Add(placementToggleRow);
         placementBody.Add(placementCollapse);
-        page.Add(new NaiveCard("Arrow Placement (Left / Right)").Body(placementBody));
+        page.Add(new NaiveCard(T("Arrow Placement (Left / Right)")).Body(placementBody));
 
         // 4. Trigger Areas (Main / Arrow / Extra)
         StackPanel triggerBody = GalleryHelpers.CreateVerticalStack(10.0);
         CheckBox mainAreaCheck = new()
         {
-            Content = new TextBlock { Text = "Main" },
+            Content = new TextBlock { Text = T("Main") },
             IsChecked = true,
         };
         CheckBox arrowAreaCheck = new()
         {
-            Content = new TextBlock { Text = "Arrow" },
+            Content = new TextBlock { Text = T("Arrow") },
             IsChecked = true,
         };
         CheckBox extraAreaCheck = new()
         {
-            Content = new TextBlock { Text = "Extra" },
+            Content = new TextBlock { Text = T("Extra") },
             IsChecked = false,
         };
 
@@ -444,22 +470,24 @@ internal static class DataDisplayPages
             .SetTriggerAreas(NaiveCollapseTriggerAreas.Main | NaiveCollapseTriggerAreas.Arrow)
             .AddItem(
                 "ta1",
-                "Configurable Trigger Areas",
+                T("Configurable Trigger Areas"),
                 new NaiveText(
-                    "Toggle the checkboxes above to restrict which regions (Main row, Arrow icon, or Extra slot) respond to clicks and show the hand cursor."
+                    T(
+                        "Toggle the checkboxes above to restrict which regions (Main row, Arrow icon, or Extra slot) respond to clicks and show the hand cursor."
+                    )
                 ),
                 isExpanded: true,
-                headerExtra: new NaiveTag("Extra Area", NaiveStatus.Warning).SetSize(
+                headerExtra: new NaiveTag(T("Extra Area"), NaiveStatus.Warning).SetSize(
                     NaiveSize.Small
                 )
             )
             .AddItem(
                 "ta2",
-                "Try Arrow-Only Mode",
+                T("Try Arrow-Only Mode"),
                 new NaiveText(
-                    "Uncheck Main and Extra to require clicking directly on the chevron icon."
+                    T("Uncheck Main and Extra to require clicking directly on the chevron icon.")
                 ),
-                headerExtra: new NaiveText("Click Extra").SetDepth(NaiveTypographyDepth.Depth3)
+                headerExtra: new NaiveText(T("Click Extra")).SetDepth(NaiveTypographyDepth.Depth3)
             );
 
         void SyncTriggerAreas()
@@ -493,46 +521,48 @@ internal static class DataDisplayPages
         triggerCheckRow.Add(extraAreaCheck);
         triggerBody.Add(triggerCheckRow);
         triggerBody.Add(triggerCollapse);
-        page.Add(new NaiveCard("Trigger Areas (Main / Arrow / Extra)").Body(triggerBody));
+        page.Add(new NaiveCard(T("Trigger Areas (Main / Arrow / Extra)")).Body(triggerBody));
 
         // 5. Nested Collapse
         NaiveCollapse innerCollapse = new NaiveCollapse()
             .AddItem(
                 "inner-1",
-                "Nested Panel A — Smooth Parent Resize",
+                T("Nested Panel A — Smooth Parent Resize"),
                 new NaiveText(
-                    "When this nested panel opens or closes, the outer panel automatically adapts its height smoothly."
+                    T(
+                        "When this nested panel opens or closes, the outer panel automatically adapts its height smoothly."
+                    )
                 ),
                 isExpanded: true
             )
             .AddItem(
                 "inner-2",
-                "Nested Panel B — Independent State",
-                new NaiveText("Inner items maintain their own accordion/multi-expand rules.")
+                T("Nested Panel B — Independent State"),
+                new NaiveText(T("Inner items maintain their own accordion/multi-expand rules."))
             );
         innerCollapse.Margin = new Thickness(16.0, 0.0, 0.0, 0.0);
 
         NaiveCollapse nestedOuter = new NaiveCollapse()
             .AddItem(
                 "outer-1",
-                "Outer Group (Contains Nested Collapse)",
+                T("Outer Group (Contains Nested Collapse)"),
                 innerCollapse,
                 isExpanded: true
             )
             .AddItem(
                 "outer-2",
-                "Sibling Outer Section",
+                T("Sibling Outer Section"),
                 new NaiveText(
-                    "Collapsing the outer group smoothly hides the nested tree beneath it."
+                    T("Collapsing the outer group smoothly hides the nested tree beneath it.")
                 )
             );
-        page.Add(new NaiveCard("Nested Collapse").Body(nestedOuter));
+        page.Add(new NaiveCard(T("Nested Collapse")).Body(nestedOuter));
 
         // 6. Custom #header, dynamic #arrow="{ collapsed }", Disabled item & Event telemetry
         StackPanel customBody = GalleryHelpers.CreateVerticalStack(10.0);
-        NaiveText eventStatus = new NaiveText("Click any header below to inspect events.").SetDepth(
-            NaiveTypographyDepth.Depth3
-        );
+        NaiveText eventStatus = new NaiveText(
+            T("Click any header below to inspect events.")
+        ).SetDepth(NaiveTypographyDepth.Depth3);
 
         StackPanel customHeader = new()
         {
@@ -541,17 +571,19 @@ internal static class DataDisplayPages
             VerticalAlignment = VerticalAlignment.Center,
         };
         customHeader.Add(new NaiveIcon(NaiveIconKind.Star, 15.0));
-        customHeader.Add(new NaiveText("Custom #header Slot").Strong());
-        customHeader.Add(new NaiveTag("Custom", NaiveStatus.Primary).SetSize(NaiveSize.Small));
+        customHeader.Add(new NaiveText(T("Custom #header Slot")).Strong());
+        customHeader.Add(new NaiveTag(T("Custom"), NaiveStatus.Primary).SetSize(NaiveSize.Small));
 
         NaiveCollapse customCollapse = new NaiveCollapse()
             .SetDisplayDirective(NaiveCollapseDisplayDirective.If)
             .AddItem(
                 new NaiveCollapseItem(
                     "custom-1",
-                    "Custom Header & Arrow",
+                    T("Custom Header & Arrow"),
                     new NaiveText(
-                        "Uses a custom #header element, a dynamic ArrowBuilder (Plus when collapsed, Minus when expanded), and DisplayDirective.If."
+                        T(
+                            "Uses a custom #header element, a dynamic ArrowBuilder (Plus when collapsed, Minus when expanded), and DisplayDirective.If."
+                        )
                     ),
                     isExpanded: true
                 )
@@ -564,32 +596,40 @@ internal static class DataDisplayPages
             .AddItem(
                 new NaiveCollapseItem(
                     "custom-2",
-                    "Disabled Panel (Cannot Toggle)",
-                    new NaiveText("This content stays collapsed because IsDisabled is true.")
+                    T("Disabled Panel (Cannot Toggle)"),
+                    new NaiveText(T("This content stays collapsed because IsDisabled is true."))
                 ).SetDisabled(true)
             )
             .AddItem(
                 new NaiveCollapseItem(
                     "custom-3",
-                    "Header Without Arrow (ShowArrow = false)",
-                    new NaiveText("Useful for minimal list-style disclosure rows.")
+                    T("Header Without Arrow (ShowArrow = false)"),
+                    new NaiveText(T("Useful for minimal list-style disclosure rows."))
                 ).SetShowArrow(false)
             );
 
         customCollapse.ItemHeaderClicked += args =>
         {
-            eventStatus.Text =
-                $"Last header click: key=\"{args.Key}\", expanded={args.Expanded} | Open: [{string.Join(", ", customCollapse.ExpandedKeys)}]";
+            eventStatus.Text = F(
+                "Last header click: key=\"{0}\", expanded={1} | Open: [{2}]",
+                args.Key,
+                args.Expanded,
+                string.Join(", ", customCollapse.ExpandedKeys)
+            );
             NaiveMessage.Info(
                 owner,
-                $"Collapse \"{args.Key}\" -> {(args.Expanded ? "Expanded" : "Collapsed")}"
+                F(
+                    "Collapse \"{0}\" -> {1}",
+                    args.Key,
+                    args.Expanded ? T("Expanded") : T("Collapsed")
+                )
             );
         };
 
         customBody.Add(eventStatus);
         customBody.Add(customCollapse);
         page.Add(
-            new NaiveCard("Custom Slots (#header / #arrow), Disabled & Events").Body(customBody)
+            new NaiveCard(T("Custom Slots (#header / #arrow), Disabled & Events")).Body(customBody)
         );
 
         return page;
@@ -607,8 +647,10 @@ internal static class DataDisplayPages
     internal static Element BuildCountdown(Window owner)
     {
         StackPanel page = GalleryHelpers.CreatePage(
-            "Countdown (NaiveCountdown)",
-            "Mirrors n-countdown with monotonic Stopwatch timing, 0..3 decimal precision via VSync AnimationClock, pause/resume, reset, and custom renderers."
+            T("Countdown (NaiveCountdown)"),
+            T(
+                "Mirrors n-countdown with monotonic Stopwatch timing, 0..3 decimal precision via VSync AnimationClock, pause/resume, reset, and custom renderers."
+            )
         );
 
         NaiveCountdown mainCountdown = new NaiveCountdown(
@@ -620,7 +662,7 @@ internal static class DataDisplayPages
             TextFontSize = 24.0,
             TextFontWeight = FontWeight.SemiBold,
         };
-        mainCountdown.Finished += () => NaiveMessage.Success(owner, "Countdown finished!");
+        mainCountdown.Finished += () => NaiveMessage.Success(owner, T("Countdown finished!"));
 
         NaiveCountdown precisionCountdown = new NaiveCountdown(
             TimeSpan.FromSeconds(15),
@@ -644,11 +686,11 @@ internal static class DataDisplayPages
                 Spacing = 6.0,
                 VerticalAlignment = VerticalAlignment.Center,
             };
-            seg.Add(new NaiveTag($"{t.Hours:00}h", NaiveStatus.Primary).Strong());
+            seg.Add(new NaiveTag(F("{0:00}h", t.Hours), NaiveStatus.Primary).Strong());
             seg.Add(new NaiveText(":"));
-            seg.Add(new NaiveTag($"{t.Minutes:00}m", NaiveStatus.Info).Strong());
+            seg.Add(new NaiveTag(F("{0:00}m", t.Minutes), NaiveStatus.Info).Strong());
             seg.Add(new NaiveText(":"));
-            seg.Add(new NaiveTag($"{t.Seconds:00}s", NaiveStatus.Success).Strong());
+            seg.Add(new NaiveTag(F("{0:00}s", t.Seconds), NaiveStatus.Success).Strong());
             return seg;
         });
 
@@ -660,7 +702,7 @@ internal static class DataDisplayPages
             customCountdown.Active = on;
         };
 
-        NaiveButton resetBtn = new NaiveButton("Reset All").Size(NaiveSize.Small).Secondary();
+        NaiveButton resetBtn = new NaiveButton(T("Reset All")).Size(NaiveSize.Small).Secondary();
         resetBtn.Click += () =>
         {
             mainCountdown.Reset();
@@ -674,21 +716,21 @@ internal static class DataDisplayPages
             Spacing = 12.0,
             VerticalAlignment = VerticalAlignment.Center,
         };
-        controlsRow.Add(new NaiveText("Active:"));
+        controlsRow.Add(new NaiveText(T("Active:")));
         controlsRow.Add(activeToggle);
         controlsRow.Add(resetBtn);
 
         StackPanel basicBody = GalleryHelpers.CreateVerticalStack(14.0);
         basicBody.Add(controlsRow);
         basicBody.Add(mainCountdown);
-        page.Add(new NaiveCard("Basic Countdown & Active / Reset Controls").Body(basicBody));
+        page.Add(new NaiveCard(T("Basic Countdown & Active / Reset Controls")).Body(basicBody));
 
         page.Add(
-            new NaiveCard("Sub-Second Precision (Precision = 2, VSync AnimationClock)").Body(
+            new NaiveCard(T("Sub-Second Precision (Precision = 2, VSync AnimationClock)")).Body(
                 precisionCountdown
             )
         );
-        page.Add(new NaiveCard("Custom Element Renderer (SetRender)").Body(customCountdown));
+        page.Add(new NaiveCard(T("Custom Element Renderer (SetRender)")).Body(customCountdown));
 
         return page;
     }
@@ -705,8 +747,10 @@ internal static class DataDisplayPages
     internal static Element BuildDataTable(Window owner)
     {
         StackPanel page = GalleryHelpers.CreatePage(
-            "DataTable (NaiveDataTable<TItem>)",
-            "Mirrors n-data-table with checkbox/radio selection, multi-column priority sorting, filter popovers, custom RenderCell tags & actions, expandable detail rows, tree data, grouped headers, resizable/fixed columns, summary rows, loading overlay, and integrated NaivePagination."
+            T("DataTable (NaiveDataTable<TItem>)"),
+            T(
+                "Mirrors n-data-table with checkbox/radio selection, multi-column priority sorting, filter popovers, custom RenderCell tags & actions, expandable detail rows, tree data, grouped headers, resizable/fixed columns, summary rows, loading overlay, and integrated NaivePagination."
+            )
         );
 
         SongRow[] catalog =
@@ -726,7 +770,7 @@ internal static class DataDisplayPages
         ];
 
         // 1. Full-featured DataTable (Selection + Expand + Multi-Sort + Filter + RenderCell + Summary + Pagination + Loading)
-        NaiveText selectionStatus = new NaiveText("Checked rows: 0").SetDepth(
+        NaiveText selectionStatus = new NaiveText(T("Checked rows: 0")).SetDepth(
             NaiveTypographyDepth.Depth3
         );
 
@@ -737,10 +781,12 @@ internal static class DataDisplayPages
             .SetExpandable(r =>
             {
                 StackPanel detail = new() { Orientation = Orientation.Vertical, Spacing = 4.0 };
-                detail.Add(new NaiveText($"Track #{r.No}: {r.Title} ({r.Length})").Strong());
+                detail.Add(
+                    new NaiveText(F("Track #{0}: {1} ({2})", r.No, r.Title, r.Length)).Strong()
+                );
                 detail.Add(
                     new NaiveText(
-                        $"Album: {r.Album} · Genre: {r.Genre} · Score: {r.Rating}/100"
+                        F("Album: {0} · Genre: {1} · Score: {2}/100", r.Album, T(r.Genre), r.Rating)
                     ).SetDepth(NaiveTypographyDepth.Depth3)
                 );
                 return detail;
@@ -749,16 +795,16 @@ internal static class DataDisplayPages
             .AddColumn(
                 new NaiveTableColumn<SongRow>(
                     "no",
-                    "No",
+                    T("No."),
                     r => r.No.ToString(),
-                    width: 60.0,
+                    width: 68.0,
                     sortKeySelector: r => r.No
-                ).SetSummary(_ => "Summary")
+                ).SetSummary(_ => T("Summary"))
             )
             .AddColumn(
                 new NaiveTableColumn<SongRow>(
                     "title",
-                    "Title",
+                    T("Title"),
                     r => r.Title,
                     sortKeySelector: r => r.Title
                 ).SetResizable(true)
@@ -766,7 +812,7 @@ internal static class DataDisplayPages
             .AddColumn(
                 new NaiveTableColumn<SongRow>(
                     "genre",
-                    "Genre",
+                    T("Genre"),
                     (r, _) =>
                     {
                         NaiveStatus st = r.Genre switch
@@ -775,14 +821,14 @@ internal static class DataDisplayPages
                             "Folk Rock" => NaiveStatus.Success,
                             _ => NaiveStatus.Warning,
                         };
-                        return new NaiveTag(r.Genre, st).SetSize(NaiveSize.Small).Round();
+                        return new NaiveTag(T(r.Genre), st).SetSize(NaiveSize.Small).Round();
                     },
                     width: 118.0
                 ).SetFilters(
                     [
-                        new NaiveDataTableFilterOption("Britpop", "Britpop"),
-                        new NaiveDataTableFilterOption("Folk Rock", "Folk Rock"),
-                        new NaiveDataTableFilterOption("Rock", "Rock"),
+                        new NaiveDataTableFilterOption(T("Britpop"), "Britpop"),
+                        new NaiveDataTableFilterOption(T("Folk Rock"), "Folk Rock"),
+                        new NaiveDataTableFilterOption(T("Rock"), "Rock"),
                     ],
                     (val, row) => row.Genre == val
                 )
@@ -790,7 +836,7 @@ internal static class DataDisplayPages
             .AddColumn(
                 new NaiveTableColumn<SongRow>(
                     "album",
-                    "Album",
+                    T("Album"),
                     r => r.Album,
                     sortKeySelector: r => r.Album
                 ).SetSorter(r => r.Album, priority: 2)
@@ -798,27 +844,28 @@ internal static class DataDisplayPages
             .AddColumn(
                 new NaiveTableColumn<SongRow>(
                     "rating",
-                    "Rating",
+                    T("Rating"),
                     r => $"{r.Rating} / 100",
                     width: 108.0,
                     alignment: TextAlignment.Right
                 )
                     .SetSorter(r => r.Rating, priority: 1)
                     .SetSummary(rows =>
-                        rows.Count == 0 ? "-" : $"Avg {rows.Average(x => x.Rating):0.0}"
+                        rows.Count == 0 ? "-" : F("Avg {0:0.0}", rows.Average(x => x.Rating))
                     )
             )
             .AddColumn(
                 new NaiveTableColumn<SongRow>(
                     "action",
-                    "Action",
+                    T("Action"),
                     (r, _) =>
                     {
-                        NaiveButton playBtn = new NaiveButton("Play")
+                        NaiveButton playBtn = new NaiveButton(T("Play"))
                             .Type(NaiveButtonType.Primary)
                             .Size(NaiveSize.Tiny)
                             .Secondary();
-                        playBtn.Click += () => NaiveMessage.Success(owner, $"Playing {r.Title}");
+                        playBtn.Click += () =>
+                            NaiveMessage.Success(owner, F("Playing {0}", r.Title));
                         return playBtn;
                     },
                     width: 82.0,
@@ -830,21 +877,22 @@ internal static class DataDisplayPages
         mainTable.CheckedRowKeysChanged += keys =>
             selectionStatus.Text =
                 keys.Count == 0
-                    ? "Checked rows: 0"
-                    : $"Checked rows ({keys.Count}): #{string.Join(", #", keys)}";
+                    ? T("Checked rows: 0")
+                    : F("Checked rows ({0}): #{1}", keys.Count, string.Join(", #", keys));
 
         WrapPanel toolbar = GalleryHelpers.CreateWrapRow(8.0);
-        NaiveButton stripeToggle = new NaiveButton("Striped").Size(NaiveSize.Small).Secondary();
+        NaiveButton stripeToggle = new NaiveButton(T("Striped")).Size(NaiveSize.Small).Secondary();
         stripeToggle.Click += () => mainTable.IsStriped = !mainTable.IsStriped;
-        NaiveButton vBorderToggle = new NaiveButton("SingleLine (Grid)").Size(NaiveSize.Small);
+        NaiveButton vBorderToggle = new NaiveButton(T("SingleLine (Grid)")).Size(NaiveSize.Small);
         vBorderToggle.Click += () => mainTable.SingleLine = !mainTable.SingleLine;
-        NaiveButton singleColToggle = new NaiveButton("SingleColumn").Size(NaiveSize.Small);
+        NaiveButton singleColToggle = new NaiveButton(T("SingleColumn")).Size(NaiveSize.Small);
         singleColToggle.Click += () => mainTable.SingleColumn = !mainTable.SingleColumn;
-        NaiveButton loadingToggle = new NaiveButton("Toggle Loading")
+        NaiveButton loadingToggle = new NaiveButton(T("Toggle Loading"))
             .Size(NaiveSize.Small)
             .Dashed();
-        loadingToggle.Click += () => mainTable.SetLoading(!mainTable.Loading, "Syncing tracks...");
-        NaiveButton clearFilterBtn = new NaiveButton("Clear Filters & Sorters").Size(
+        loadingToggle.Click += () =>
+            mainTable.SetLoading(!mainTable.Loading, T("Syncing tracks..."));
+        NaiveButton clearFilterBtn = new NaiveButton(T("Clear Filters & Sorters")).Size(
             NaiveSize.Small
         );
         clearFilterBtn.Click += () =>
@@ -861,7 +909,9 @@ internal static class DataDisplayPages
         StackPanel mainBody = GalleryHelpers.CreateVerticalStack(10.0);
         mainBody.Add(
             new NaiveText(
-                "Row #3 checkbox is disabled · Filter by Genre · Multi-sort Album + Rating · Expand rows with chevron · Resize Title column edge."
+                T(
+                    "Row #3 checkbox is disabled · Filter by Genre · Multi-sort Album + Rating · Expand rows with chevron · Resize Title column edge."
+                )
             ).SetDepth(NaiveTypographyDepth.Depth3)
         );
         mainBody.Add(toolbar);
@@ -869,7 +919,7 @@ internal static class DataDisplayPages
         mainBody.Add(selectionStatus);
         page.Add(
             new NaiveCard(
-                "Selection, Expand, Filter, Multi-Sort, RenderCell, Summary & Pagination"
+                T("Selection, Expand, Filter, Multi-Sort, RenderCell, Summary & Pagination")
             ).Body(mainBody)
         );
 
@@ -881,15 +931,15 @@ internal static class DataDisplayPages
             .AddColumn(
                 new NaiveTableColumn<SongRow>(
                     "no",
-                    "No",
+                    T("No."),
                     r => r.No.ToString(),
-                    width: 64.0
+                    width: 68.0
                 ).SetFixed(NaiveDataTableFixedSide.Left)
             )
             .AddColumn(
                 new NaiveTableColumn<SongRow>(
                     "title",
-                    "Title",
+                    T("Title"),
                     r => r.Title,
                     width: 200.0
                 ).SetFixed(NaiveDataTableFixedSide.Left)
@@ -897,13 +947,23 @@ internal static class DataDisplayPages
             .AddColumn(
                 new NaiveTableColumn<SongRow>(
                     "release-meta",
-                    "Release Metadata",
+                    T("Release Metadata"),
                     [
-                        new NaiveTableColumn<SongRow>("album", "Album", r => r.Album, width: 190.0),
-                        new NaiveTableColumn<SongRow>("genre", "Genre", r => r.Genre, width: 140.0),
+                        new NaiveTableColumn<SongRow>(
+                            "album",
+                            T("Album"),
+                            r => r.Album,
+                            width: 190.0
+                        ),
+                        new NaiveTableColumn<SongRow>(
+                            "genre",
+                            T("Genre"),
+                            r => T(r.Genre),
+                            width: 140.0
+                        ),
                         new NaiveTableColumn<SongRow>(
                             "length",
-                            "Length",
+                            T("Length"),
                             r => r.Length,
                             width: 110.0,
                             alignment: TextAlignment.Right
@@ -914,16 +974,16 @@ internal static class DataDisplayPages
             .AddColumn(
                 new NaiveTableColumn<SongRow>(
                     "notes",
-                    "Catalog Notes",
-                    r => $"Remastered Studio Edition · {r.Album}",
+                    T("Catalog Notes"),
+                    r => F("Remastered Studio Edition · {0}", r.Album),
                     width: 240.0
                 )
             )
             .AddColumn(
                 new NaiveTableColumn<SongRow>(
                     "rating",
-                    "Rating",
-                    r => $"{r.Rating} pts",
+                    T("Rating"),
+                    r => F("{0} pts", r.Rating),
                     width: 100.0,
                     alignment: TextAlignment.Right
                 ).SetFixed(NaiveDataTableFixedSide.Right)
@@ -932,7 +992,7 @@ internal static class DataDisplayPages
 
         page.Add(
             new NaiveCard(
-                "Grouped Headers, Fixed Left/Right Columns & Sticky Scroll (MaxHeight + ScrollX)"
+                T("Grouped Headers, Fixed Left/Right Columns & Sticky Scroll (MaxHeight + ScrollX)")
             ).Body(fixedTable)
         );
 
@@ -941,26 +1001,26 @@ internal static class DataDisplayPages
         [
             new(
                 100,
-                "Morning Glory (Album)",
+                T("Morning Glory (Album)"),
                 "Oasis",
                 "50:06",
                 97,
                 "Britpop",
                 [
-                    new(101, "Wonderwall", "Track 03", "4:18", 96, "Britpop"),
-                    new(102, "Don't Look Back in Anger", "Track 04", "4:48", 98, "Britpop"),
+                    new(101, "Wonderwall", T("Track 03"), "4:18", 96, "Britpop"),
+                    new(102, "Don't Look Back in Anger", T("Track 04"), "4:48", 98, "Britpop"),
                 ]
             ),
             new(
                 200,
-                "Abbey Road (Album)",
+                T("Abbey Road (Album)"),
                 "The Beatles",
                 "47:23",
                 98,
                 "Rock",
                 [
-                    new(201, "Come Together", "Side A · 01", "4:19", 97, "Rock"),
-                    new(202, "Here Comes The Sun", "Side B · 01", "3:05", 99, "Folk Rock"),
+                    new(201, "Come Together", T("Side A · 01"), "4:19", 97, "Rock"),
+                    new(202, "Here Comes The Sun", T("Side B · 01"), "3:05", 99, "Folk Rock"),
                 ]
             ),
         ];
@@ -969,14 +1029,14 @@ internal static class DataDisplayPages
             .SetRowKey(r => r.No.ToString())
             .SetTreeData(r => r.Children, indent: 18.0)
             .SetSize(NaiveSize.Small)
-            .AddColumn(new NaiveTableColumn<SongRow>("title", "Title", r => r.Title))
+            .AddColumn(new NaiveTableColumn<SongRow>("title", T("Title"), r => r.Title))
             .AddColumn(
-                new NaiveTableColumn<SongRow>("album", "Details", r => r.Album, width: 160.0)
+                new NaiveTableColumn<SongRow>("album", T("Details"), r => r.Album, width: 160.0)
             )
             .AddColumn(
                 new NaiveTableColumn<SongRow>(
                     "length",
-                    "Length",
+                    T("Length"),
                     r => r.Length,
                     width: 90.0,
                     alignment: TextAlignment.Right
@@ -986,9 +1046,11 @@ internal static class DataDisplayPages
             .SetExpandedRowKeys(["100"]);
 
         WrapPanel treeActions = GalleryHelpers.CreateWrapRow(8.0);
-        NaiveButton expandAllBtn = new NaiveButton("Expand All").Size(NaiveSize.Small).Secondary();
+        NaiveButton expandAllBtn = new NaiveButton(T("Expand All"))
+            .Size(NaiveSize.Small)
+            .Secondary();
         expandAllBtn.Click += () => treeTable.ExpandAll();
-        NaiveButton collapseAllBtn = new NaiveButton("Collapse All").Size(NaiveSize.Small);
+        NaiveButton collapseAllBtn = new NaiveButton(T("Collapse All")).Size(NaiveSize.Small);
         collapseAllBtn.Click += () => treeTable.CollapseAll();
         treeActions.Add(expandAllBtn);
         treeActions.Add(collapseAllBtn);
@@ -996,7 +1058,7 @@ internal static class DataDisplayPages
         StackPanel treeBody = GalleryHelpers.CreateVerticalStack(10.0);
         treeBody.Add(treeActions);
         treeBody.Add(treeTable);
-        page.Add(new NaiveCard("Tree Data (ChildrenSelector) & Small Size").Body(treeBody));
+        page.Add(new NaiveCard(T("Tree Data (ChildrenSelector) & Small Size")).Body(treeBody));
 
         // 4. Big Data Showcase (10,000 Rows with O(log N) Viewport Culling)
         string[] regions = ["us-east-1", "eu-west-1", "ap-northeast-1", "us-west-2"];
@@ -1016,7 +1078,9 @@ internal static class DataDisplayPages
         }
 
         NaiveText bigDataStats = new NaiveText(
-            "Loaded 10,000 rows · Viewport-culled rendering draws only ~7 visible rows per scroll frame."
+            T(
+                "Loaded 10,000 rows · Viewport-culled rendering draws only ~7 visible rows per scroll frame."
+            )
         ).SetDepth(NaiveTypographyDepth.Depth3);
 
         NaiveDataTable<TelemetryRow> bigDataTable = new NaiveDataTable<TelemetryRow>()
@@ -1026,24 +1090,24 @@ internal static class DataDisplayPages
             .AddColumn(
                 new NaiveTableColumn<TelemetryRow>(
                     "id",
-                    "ID",
+                    T("ID"),
                     r => r.Id.ToString(),
                     width: 82.0,
                     sortKeySelector: r => r.Id
-                ).SetSummary(_ => "Total")
+                ).SetSummary(_ => T("Total"))
             )
             .AddColumn(
                 new NaiveTableColumn<TelemetryRow>(
                     "node",
-                    "Cluster Node",
+                    T("Cluster Node"),
                     r => r.Node,
                     sortKeySelector: r => r.Node
-                ).SetSummary(rows => $"{rows.Count:N0} rows")
+                ).SetSummary(rows => F("{0:N0} rows", rows.Count))
             )
             .AddColumn(
                 new NaiveTableColumn<TelemetryRow>(
                     "region",
-                    "Region",
+                    T("Region"),
                     r => r.Region,
                     width: 136.0
                 ).SetFilters(
@@ -1059,19 +1123,19 @@ internal static class DataDisplayPages
             .AddColumn(
                 new NaiveTableColumn<TelemetryRow>(
                     "cpu",
-                    "CPU %",
+                    T("CPU %"),
                     r => $"{r.CpuPercent:0.0}%",
                     width: 108.0,
                     sortKeySelector: r => r.CpuPercent,
                     alignment: TextAlignment.Right
                 ).SetSummary(rows =>
-                    rows.Count == 0 ? "-" : $"Avg {rows.Average(x => x.CpuPercent):0.0}%"
+                    rows.Count == 0 ? "-" : F("Avg {0:0.0}%", rows.Average(x => x.CpuPercent))
                 )
             )
             .AddColumn(
                 new NaiveTableColumn<TelemetryRow>(
                     "mem",
-                    "Memory",
+                    T("Memory"),
                     r => $"{r.MemoryMb:N0} MB",
                     width: 112.0,
                     sortKeySelector: r => r.MemoryMb,
@@ -1081,7 +1145,7 @@ internal static class DataDisplayPages
             .AddColumn(
                 new NaiveTableColumn<TelemetryRow>(
                     "latency",
-                    "P95 Latency",
+                    T("P95 Latency"),
                     r => $"{r.LatencyMs:0.0} ms",
                     width: 112.0,
                     sortKeySelector: r => r.LatencyMs,
@@ -1094,7 +1158,7 @@ internal static class DataDisplayPages
         foreach (int preset in new[] { 1_000, 10_000, 50_000 })
         {
             int count = preset;
-            NaiveButton loadBtn = new NaiveButton($"Load {count:N0} Rows")
+            NaiveButton loadBtn = new NaiveButton(F("Load {0:N0} Rows", count))
                 .Size(NaiveSize.Small)
                 .Secondary();
             loadBtn.Click += () =>
@@ -1102,8 +1166,11 @@ internal static class DataDisplayPages
                 System.Diagnostics.Stopwatch sw = System.Diagnostics.Stopwatch.StartNew();
                 bigDataTable.SetItems(GenerateBigData(count, regions));
                 sw.Stop();
-                bigDataStats.Text =
-                    $"Loaded {count:N0} rows in {sw.ElapsedMilliseconds} ms · Scroll wheel or drag scrollbar smoothly.";
+                bigDataStats.Text = F(
+                    "Loaded {0:N0} rows in {1} ms · Scroll wheel or drag scrollbar smoothly.",
+                    count,
+                    sw.ElapsedMilliseconds
+                );
             };
             bigDataToolbar.Add(loadBtn);
         }
@@ -1113,7 +1180,7 @@ internal static class DataDisplayPages
         bigDataBody.Add(bigDataTable);
         bigDataBody.Add(bigDataStats);
         page.Add(
-            new NaiveCard("Big Data (10,000+ Rows · Viewport-Culled Virtual Scroll)").Body(
+            new NaiveCard(T("Big Data (10,000+ Rows · Viewport-Culled Virtual Scroll)")).Body(
                 bigDataBody
             )
         );
@@ -1144,7 +1211,7 @@ internal static class DataDisplayPages
         }
 
         NaiveText remoteLog = new NaiveText(
-            "Ready — click any page, sort, or filter to simulate a 600ms remote fetch."
+            T("Ready — click any page, sort, or filter to simulate a 600ms remote fetch.")
         ).SetDepth(NaiveTypographyDepth.Depth3);
 
         NaiveDataTable<RemoteOrderRow> remoteTable = new NaiveDataTable<RemoteOrderRow>()
@@ -1157,7 +1224,7 @@ internal static class DataDisplayPages
             .AddColumn(
                 new NaiveTableColumn<RemoteOrderRow>(
                     "orderId",
-                    "Order ID",
+                    T("Order ID"),
                     r => r.OrderId,
                     width: 142.0,
                     sortKeySelector: r => r.OrderId
@@ -1166,7 +1233,7 @@ internal static class DataDisplayPages
             .AddColumn(
                 new NaiveTableColumn<RemoteOrderRow>(
                     "customer",
-                    "Customer",
+                    T("Customer"),
                     r => r.Customer,
                     sortKeySelector: r => r.Customer
                 )
@@ -1174,7 +1241,7 @@ internal static class DataDisplayPages
             .AddColumn(
                 new NaiveTableColumn<RemoteOrderRow>(
                     "status",
-                    "Status",
+                    T("Status"),
                     (r, _) =>
                     {
                         NaiveStatus st = r.Status switch
@@ -1184,15 +1251,15 @@ internal static class DataDisplayPages
                             "Pending" => NaiveStatus.Warning,
                             _ => NaiveStatus.Error,
                         };
-                        return new NaiveTag(r.Status, st).SetSize(NaiveSize.Small).Round();
+                        return new NaiveTag(T(r.Status), st).SetSize(NaiveSize.Small).Round();
                     },
                     width: 112.0
                 ).SetFilters(
                     [
-                        new NaiveDataTableFilterOption("Paid", "Paid"),
-                        new NaiveDataTableFilterOption("Pending", "Pending"),
-                        new NaiveDataTableFilterOption("Shipped", "Shipped"),
-                        new NaiveDataTableFilterOption("Refunded", "Refunded"),
+                        new NaiveDataTableFilterOption(T("Paid"), "Paid"),
+                        new NaiveDataTableFilterOption(T("Pending"), "Pending"),
+                        new NaiveDataTableFilterOption(T("Shipped"), "Shipped"),
+                        new NaiveDataTableFilterOption(T("Refunded"), "Refunded"),
                     ],
                     (v, r) => r.Status == v
                 )
@@ -1200,7 +1267,7 @@ internal static class DataDisplayPages
             .AddColumn(
                 new NaiveTableColumn<RemoteOrderRow>(
                     "amount",
-                    "Amount",
+                    T("Amount"),
                     r => $"${r.Amount:N2}",
                     width: 118.0,
                     sortKeySelector: r => r.Amount,
@@ -1210,7 +1277,7 @@ internal static class DataDisplayPages
             .AddColumn(
                 new NaiveTableColumn<RemoteOrderRow>(
                     "updated",
-                    "Updated At",
+                    T("Updated At"),
                     r => r.UpdatedAt,
                     width: 156.0
                 )
@@ -1276,8 +1343,16 @@ internal static class DataDisplayPages
                 remoteTable.Page = safePage;
                 remoteTable.SetItems(slice);
                 remoteTable.SetLoading(false);
-                remoteLog.Text =
-                    $"GET /api/orders?page={safePage}&size={reqSize}&sort={sortDesc}&status={filterDesc} -> {slice.Count} rows ({filtered.Count} total, {delayMs}ms)";
+                remoteLog.Text = F(
+                    "GET /api/orders?page={0}&size={1}&sort={2}&status={3} -> {4} rows ({5} total, {6}ms)",
+                    safePage,
+                    reqSize,
+                    sortDesc,
+                    filterDesc,
+                    slice.Count,
+                    filtered.Count,
+                    delayMs
+                );
             }
 
             if (delayMs <= 0 || !Application.IsRunning)
@@ -1287,9 +1362,14 @@ internal static class DataDisplayPages
             }
 
             // Lock pagination & table interaction while simulated remote request is in flight.
-            remoteTable.SetLoading(true, $"Fetching page {reqPage}...");
-            remoteLog.Text =
-                $"Loading GET /api/orders?page={reqPage}&size={reqSize}&sort={sortDesc}&status={filterDesc} (pagination locked)...";
+            remoteTable.SetLoading(true, F("Fetching page {0}...", reqPage));
+            remoteLog.Text = F(
+                "Loading GET /api/orders?page={0}&size={1}&sort={2}&status={3} (pagination locked)...",
+                reqPage,
+                reqSize,
+                sortDesc,
+                filterDesc
+            );
 
             DispatcherTimer timer = new(TimeSpan.FromMilliseconds(delayMs));
             timer.Tick += () =>
@@ -1316,12 +1396,12 @@ internal static class DataDisplayPages
         QueryRemoteServer(0);
 
         WrapPanel remoteToolbar = GalleryHelpers.CreateWrapRow(8.0);
-        NaiveButton refreshBtn = new NaiveButton("Simulate Remote Fetch (600ms)")
+        NaiveButton refreshBtn = new NaiveButton(T("Simulate Remote Fetch (600ms)"))
             .Type(NaiveButtonType.Primary)
             .Size(NaiveSize.Small)
             .Secondary();
         refreshBtn.Click += () => QueryRemoteServer(600);
-        NaiveButton slowBtn = new NaiveButton("Simulate Slow Fetch (1500ms)")
+        NaiveButton slowBtn = new NaiveButton(T("Simulate Slow Fetch (1500ms)"))
             .Size(NaiveSize.Small)
             .Dashed();
         slowBtn.Click += () => QueryRemoteServer(1500);
@@ -1331,14 +1411,16 @@ internal static class DataDisplayPages
         StackPanel remoteBody = GalleryHelpers.CreateVerticalStack(10.0);
         remoteBody.Add(
             new NaiveText(
-                "Remote = true delegates paging, sorting, and filtering to the server. Pagination and page-size controls automatically disable while Loading = true."
+                T(
+                    "Remote = true delegates paging, sorting, and filtering to the server. Pagination and page-size controls automatically disable while Loading = true."
+                )
             ).SetDepth(NaiveTypographyDepth.Depth3)
         );
         remoteBody.Add(remoteToolbar);
         remoteBody.Add(remoteTable);
         remoteBody.Add(remoteLog);
         page.Add(
-            new NaiveCard("Simulated Remote Async Fetch (Pagination Locked While Loading)").Body(
+            new NaiveCard(T("Simulated Remote Async Fetch (Pagination Locked While Loading)")).Body(
                 remoteBody
             )
         );
@@ -1358,8 +1440,10 @@ internal static class DataDisplayPages
     internal static Element BuildEmpty(Window owner)
     {
         StackPanel page = GalleryHelpers.CreatePage(
-            "Empty (NaiveEmpty)",
-            "Mirrors n-empty with four size tiers, pure-vector minimalist empty-tray icon, and #icon / #description / #extra slots."
+            T("Empty (NaiveEmpty)"),
+            T(
+                "Mirrors n-empty with four size tiers, pure-vector minimalist empty-tray icon, and #icon / #description / #extra slots."
+            )
         );
 
         WrapPanel sizesRow = new()
@@ -1368,23 +1452,23 @@ internal static class DataDisplayPages
             Spacing = 36.0,
             Padding = new Thickness(8, 12, 8, 12),
         };
-        sizesRow.Add(new NaiveEmpty("Small Empty").SetSize(NaiveEmptySize.Small));
-        sizesRow.Add(new NaiveEmpty("Medium Empty").SetSize(NaiveEmptySize.Medium));
-        sizesRow.Add(new NaiveEmpty("Large Empty").SetSize(NaiveEmptySize.Large));
-        sizesRow.Add(new NaiveEmpty("Huge Empty").SetSize(NaiveEmptySize.Huge));
-        page.Add(new NaiveCard("Size Tiers (Small / Medium / Large / Huge)").Body(sizesRow));
+        sizesRow.Add(new NaiveEmpty(T("Small Empty")).SetSize(NaiveEmptySize.Small));
+        sizesRow.Add(new NaiveEmpty(T("Medium Empty")).SetSize(NaiveEmptySize.Medium));
+        sizesRow.Add(new NaiveEmpty(T("Large Empty")).SetSize(NaiveEmptySize.Large));
+        sizesRow.Add(new NaiveEmpty(T("Huge Empty")).SetSize(NaiveEmptySize.Huge));
+        page.Add(new NaiveCard(T("Size Tiers (Small / Medium / Large / Huge)")).Body(sizesRow));
 
-        NaiveButton findBtn = new NaiveButton("Explore Something New")
+        NaiveButton findBtn = new NaiveButton(T("Explore Something New"))
             .Size(NaiveSize.Small)
             .Type(NaiveButtonType.Primary)
             .Secondary();
-        findBtn.Click += () => NaiveMessage.Info(owner, "Triggered NaiveEmpty extra action!");
+        findBtn.Click += () => NaiveMessage.Info(owner, T("Triggered NaiveEmpty extra action!"));
 
-        NaiveEmpty customEmpty = new NaiveEmpty("No matching search results found")
+        NaiveEmpty customEmpty = new NaiveEmpty(T("No matching search results found"))
             .SetSize(NaiveEmptySize.Large)
             .SetIcon(NaiveIconKind.Search)
             .SetExtra(findBtn);
-        page.Add(new NaiveCard("Custom Icon & #extra Action Slot").Body(customEmpty));
+        page.Add(new NaiveCard(T("Custom Icon & #extra Action Slot")).Body(customEmpty));
 
         return page;
     }
@@ -1398,27 +1482,41 @@ internal static class DataDisplayPages
     internal static Element BuildQrCode()
     {
         StackPanel page = GalleryHelpers.CreatePage(
-            "QR Code (NaiveQrCode)",
-            "Pure-C#, zero-dependency ISO/IEC 18004 QR encoder (Versions 1–40, UTF-8 byte mode, L/M/Q/H Reed-Solomon EC) with custom colors and center logos."
+            T("QR Code (NaiveQrCode)"),
+            T(
+                "Pure-C#, zero-dependency ISO/IEC 18004 QR encoder (Versions 1–40, UTF-8 byte mode, L/M/Q/H Reed-Solomon EC) with custom colors and center logos."
+            )
         );
 
         // 1. Live editable payload & EC level switcher.
         NaiveQrCode liveQr = new("https://www.naiveui.com/", size: 136.0);
-        NaiveInput qrInput = new NaiveInput("Enter text or URL to encode...")
+        NaiveInput qrInput = new NaiveInput(T("Enter text or URL to encode..."))
             .SetValue("https://www.naiveui.com/")
             .Clearable();
         qrInput.Width = 340.0;
         qrInput.ValueChanged += text => liveQr.Value = text;
 
         NaiveText qrMeta = new NaiveText(
-            $"Version {liveQr.Version} ({liveQr.ModuleCount}×{liveQr.ModuleCount} modules) — EC: M"
+            F(
+                "Version {0} ({1}×{2} modules) — EC: {3}",
+                liveQr.Version,
+                liveQr.ModuleCount,
+                liveQr.ModuleCount,
+                liveQr.ErrorCorrectionLevel
+            )
         ).SetDepth(NaiveTypographyDepth.Depth3);
 
         void UpdateQrMeta() =>
             qrMeta.Text =
                 liveQr.Version > 0
-                    ? $"Version {liveQr.Version} ({liveQr.ModuleCount}×{liveQr.ModuleCount} modules) — EC: {liveQr.ErrorCorrectionLevel}"
-                    : "Empty payload";
+                    ? F(
+                        "Version {0} ({1}×{2} modules) — EC: {3}",
+                        liveQr.Version,
+                        liveQr.ModuleCount,
+                        liveQr.ModuleCount,
+                        liveQr.ErrorCorrectionLevel
+                    )
+                    : T("Empty payload");
 
         qrInput.ValueChanged += _ => UpdateQrMeta();
 
@@ -1446,7 +1544,7 @@ internal static class DataDisplayPages
             Spacing = 8.0,
             VerticalAlignment = VerticalAlignment.Center,
         };
-        ecRow.Add(new NaiveText("Error Correction:"));
+        ecRow.Add(new NaiveText(T("Error Correction:")));
         ecRow.Add(ecGroup);
         controls.Add(ecRow);
         controls.Add(qrMeta);
@@ -1459,7 +1557,7 @@ internal static class DataDisplayPages
         };
         liveRow.Add(liveQr);
         liveRow.Add(controls);
-        page.Add(new NaiveCard("Live Editable QR Code & Error Correction Levels").Body(liveRow));
+        page.Add(new NaiveCard(T("Live Editable QR Code & Error Correction Levels")).Body(liveRow));
 
         // 2. Custom Colors, Center Vector Icon, Center Monogram & UTF-8 CJK.
         NaiveQrCode greenQr = new NaiveQrCode(
@@ -1498,7 +1596,9 @@ internal static class DataDisplayPages
         variantsRow.Add(greenQr);
         variantsRow.Add(monogramQr);
         variantsRow.Add(utf8Qr);
-        page.Add(new NaiveCard("Custom Colors, Center Icon, Monogram & UTF-8").Body(variantsRow));
+        page.Add(
+            new NaiveCard(T("Custom Colors, Center Icon, Monogram & UTF-8")).Body(variantsRow)
+        );
 
         return page;
     }
@@ -1512,22 +1612,24 @@ internal static class DataDisplayPages
     internal static Element BuildStatistic()
     {
         StackPanel page = GalleryHelpers.CreatePage(
-            "Statistic (NaiveStatistic)",
-            "Highlights key numeric metrics with prefix/suffix decorators and semantic accent colors."
+            T("Statistic (NaiveStatistic)"),
+            T(
+                "Highlights key numeric metrics with prefix/suffix decorators and semantic accent colors."
+            )
         );
 
         WrapPanel statsRow = GalleryHelpers.CreateWrapRow(36.0);
-        statsRow.Add(new NaiveStatistic("Total Components", "45+").SetSuffix("controls"));
+        statsRow.Add(new NaiveStatistic(T("Total Components"), "45+").SetSuffix(T("controls")));
         statsRow.Add(
-            new NaiveStatistic("Active Subscribers", "1,234,567")
+            new NaiveStatistic(T("Active Subscribers"), "1,234,567")
                 .SetPrefix("+")
                 .SetStatus(NaiveStatus.Success)
         );
         statsRow.Add(
-            new NaiveStatistic("Avg Startup", "18.4").SetSuffix("ms").SetStatus(NaiveStatus.Info)
+            new NaiveStatistic(T("Avg Startup"), "18.4").SetSuffix("ms").SetStatus(NaiveStatus.Info)
         );
-        statsRow.Add(new NaiveStatistic("Build Warnings", "0").SetStatus(NaiveStatus.Success));
-        page.Add(new NaiveCard("Dashboard KPI Row").Body(statsRow));
+        statsRow.Add(new NaiveStatistic(T("Build Warnings"), "0").SetStatus(NaiveStatus.Success));
+        page.Add(new NaiveCard(T("Dashboard KPI Row")).Body(statsRow));
 
         return page;
     }
@@ -1541,36 +1643,38 @@ internal static class DataDisplayPages
     internal static Element BuildTimeline()
     {
         StackPanel page = GalleryHelpers.CreatePage(
-            "Timeline (NaiveTimeline)",
-            "Displays chronological milestones with semantic status nodes and timestamps."
+            T("Timeline (NaiveTimeline)"),
+            T("Displays chronological milestones with semantic status nodes and timestamps.")
         );
 
         NaiveTimeline timeline = new NaiveTimeline()
             .AddItem(
-                "Sketch Token Extraction",
-                "Parsed 700 symbols and 86 vector icons into design/naive-tokens.json",
+                T("Sketch Token Extraction"),
+                T("Parsed 700 symbols and 86 vector icons into design/naive-tokens.json"),
                 "08:30",
                 NaiveStatus.Info
             )
             .AddItem(
-                "Core Theme & StyleSheet",
-                "Implemented Light/Dark palettes, ThemeOverrides, and MewUI built-in skins",
+                T("Core Theme & StyleSheet"),
+                T("Implemented Light/Dark palettes, ThemeOverrides, and MewUI built-in skins"),
                 "08:50",
                 NaiveStatus.Success
             )
             .AddItem(
-                "Retained Surface Dark Switch",
-                "Eliminated stale margins across retained frame surfaces during runtime theme toggles",
+                T("Retained Surface Dark Switch"),
+                T(
+                    "Eliminated stale margins across retained frame surfaces during runtime theme toggles"
+                ),
                 "09:05",
                 NaiveStatus.Warning
             )
             .AddItem(
-                "Extended Components Suite",
-                "Added Slider, TreeSelect, Empty, Countdown, and zero-dependency QR Code",
+                T("Extended Components Suite"),
+                T("Added Slider, TreeSelect, Empty, Countdown, and zero-dependency QR Code"),
                 "09:30",
                 NaiveStatus.Success
             );
-        page.Add(new NaiveCard("Vertical Semantic Timeline").Body(timeline));
+        page.Add(new NaiveCard(T("Vertical Semantic Timeline")).Body(timeline));
 
         return page;
     }
@@ -1587,11 +1691,13 @@ internal static class DataDisplayPages
     internal static Element BuildTree(Window owner)
     {
         StackPanel page = GalleryHelpers.CreatePage(
-            "Tree (NaiveTree)",
-            "Hierarchical tree view supporting expand/collapse chevrons, cascading checkboxes, and disabled nodes."
+            T("Tree (NaiveTree)"),
+            T(
+                "Hierarchical tree view supporting expand/collapse chevrons, cascading checkboxes, and disabled nodes."
+            )
         );
 
-        NaiveText treeStatus = new NaiveText("Checked nodes: 0").SetDepth(
+        NaiveText treeStatus = new NaiveText(T("Checked nodes: 0")).SetDepth(
             NaiveTypographyDepth.Depth3
         );
         NaiveTree tree = new NaiveTree()
@@ -1632,13 +1738,13 @@ internal static class DataDisplayPages
                 ),
             ])
             .ExpandAll();
-        tree.CheckedKeysChanged += keys => treeStatus.Text = $"Checked nodes: {keys.Count}";
-        tree.NodeSelected += node => NaiveMessage.Info(owner, $"Selected node: {node.Label}");
+        tree.CheckedKeysChanged += keys => treeStatus.Text = F("Checked nodes: {0}", keys.Count);
+        tree.NodeSelected += node => NaiveMessage.Info(owner, F("Selected node: {0}", node.Label));
 
         WrapPanel treeActions = GalleryHelpers.CreateWrapRow();
-        NaiveButton expandBtn = new NaiveButton("Expand All").Size(NaiveSize.Small).Secondary();
+        NaiveButton expandBtn = new NaiveButton(T("Expand All")).Size(NaiveSize.Small).Secondary();
         expandBtn.Click += () => tree.ExpandAll();
-        NaiveButton collapseBtn = new NaiveButton("Collapse All").Size(NaiveSize.Small);
+        NaiveButton collapseBtn = new NaiveButton(T("Collapse All")).Size(NaiveSize.Small);
         collapseBtn.Click += () => tree.CollapseAll();
         treeActions.Add(expandBtn);
         treeActions.Add(collapseBtn);
@@ -1647,7 +1753,7 @@ internal static class DataDisplayPages
         body.Add(treeActions);
         body.Add(tree);
         body.Add(treeStatus);
-        page.Add(new NaiveCard("Checkable Hierarchical Tree").Body(body));
+        page.Add(new NaiveCard(T("Checkable Hierarchical Tree")).Body(body));
 
         return page;
     }
@@ -1665,41 +1771,47 @@ internal static class DataDisplayPages
     internal static Element BuildWatermark(Window owner)
     {
         StackPanel page = GalleryHelpers.CreatePage(
-            "Watermark (NaiveWatermark)",
-            "Mirrors n-watermark with scoped and fullscreen click-through overlays, multi-line text, cross staggering, tile/global rotation, vector icons, and debug grids."
+            T("Watermark (NaiveWatermark)"),
+            T(
+                "Mirrors n-watermark with scoped and fullscreen click-through overlays, multi-line text, cross staggering, tile/global rotation, vector icons, and debug grids."
+            )
         );
 
         // 1. Basic scoped watermark wrapping interactive content
         StackPanel protectedDoc = GalleryHelpers.CreateVerticalStack(12.0);
         protectedDoc.Margin = new Thickness(12.0);
-        protectedDoc.Add(new NaiveHeading("Confidential Q4 Architecture Review", level: 4));
+        protectedDoc.Add(new NaiveHeading(T("Confidential Q4 Architecture Review"), level: 4));
         protectedDoc.Add(
             new NaiveText(
-                "All controls underneath a NaiveWatermark remain 100% interactive — try clicking the button below. The tiled pattern is clipped cleanly to this card's bounds."
+                T(
+                    "All controls underneath a NaiveWatermark remain 100% interactive — try clicking the button below. The tiled pattern is clipped cleanly to this card's bounds."
+                )
             ).SetDepth(NaiveTypographyDepth.Depth2)
         );
         protectedDoc.Add(
             new NaiveAlert(
-                "Click-Through Verified",
-                "Pointers pass directly through the tiled watermark to underlying inputs, tables, and buttons.",
+                T("Click-Through Verified"),
+                T(
+                    "Pointers pass directly through the tiled watermark to underlying inputs, tables, and buttons."
+                ),
                 NaiveStatus.Info
             )
         );
         protectedDoc.Add(
             GalleryHelpers.CreateActionButton(
-                "Click Beneath Watermark",
+                T("Click Beneath Watermark"),
                 NaiveButtonType.Primary,
                 secondary: true,
-                () => NaiveMessage.Success(owner, "Underlying button clicked cleanly!")
+                () => NaiveMessage.Success(owner, T("Underlying button clicked cleanly!"))
             )
         );
 
-        NaiveWatermark basicWatermark = new NaiveWatermark("NaiveUI Confidential", protectedDoc)
+        NaiveWatermark basicWatermark = new NaiveWatermark(T("NaiveUI Confidential"), protectedDoc)
             .SetCross(true)
             .SetRotate(-15.0)
             .SetTileSize(210.0, 110.0)
             .SetFont(fontSize: 15.0);
-        page.Add(new NaiveCard("Basic Scoped Watermark (Click-Through)").Body(basicWatermark));
+        page.Add(new NaiveCard(T("Basic Scoped Watermark (Click-Through)")).Body(basicWatermark));
 
         // 2. Multi-line text & text-align
         StackPanel multiLineHost = GalleryHelpers.CreateVerticalStack(10.0);
@@ -1708,12 +1820,12 @@ internal static class DataDisplayPages
         multiLineInner.Margin = new Thickness(12.0);
         multiLineInner.Add(
             new NaiveText(
-                "Multi-line watermark separated by '\\n' with configurable TextAlign."
+                T("Multi-line watermark separated by '\\n' with configurable TextAlign.")
             ).SetDepth(NaiveTypographyDepth.Depth3)
         );
 
         NaiveWatermark multiLineWatermark = new NaiveWatermark(
-            "MewUI.NaiveUI\nInternal Preview\n2026-12-13",
+            T("MewUI.NaiveUI\nInternal Preview\n2026-12-13"),
             multiLineInner
         )
             .SetCross(true)
@@ -1724,7 +1836,7 @@ internal static class DataDisplayPages
         WrapPanel alignRow = GalleryHelpers.CreateWrapRow();
         alignRow.Add(
             GalleryHelpers.CreateActionButton(
-                "Align: Left",
+                T("Align: Left"),
                 NaiveButtonType.Default,
                 secondary: false,
                 () => multiLineWatermark.TextAlign = TextAlignment.Left
@@ -1732,7 +1844,7 @@ internal static class DataDisplayPages
         );
         alignRow.Add(
             GalleryHelpers.CreateActionButton(
-                "Align: Center",
+                T("Align: Center"),
                 NaiveButtonType.Primary,
                 secondary: true,
                 () => multiLineWatermark.TextAlign = TextAlignment.Center
@@ -1740,7 +1852,7 @@ internal static class DataDisplayPages
         );
         alignRow.Add(
             GalleryHelpers.CreateActionButton(
-                "Align: Right",
+                T("Align: Right"),
                 NaiveButtonType.Default,
                 secondary: false,
                 () => multiLineWatermark.TextAlign = TextAlignment.Right
@@ -1749,7 +1861,7 @@ internal static class DataDisplayPages
 
         multiLineHost.Add(alignRow);
         multiLineHost.Add(multiLineWatermark);
-        page.Add(new NaiveCard("Multi-line Text & Alignment").Body(multiLineHost));
+        page.Add(new NaiveCard(T("Multi-line Text & Alignment")).Body(multiLineHost));
 
         // 3. Interactive playground (Text, Cross, Debug, Rotate, GlobalRotate, FontSize)
         StackPanel playHost = GalleryHelpers.CreateVerticalStack(12.0);
@@ -1758,19 +1870,21 @@ internal static class DataDisplayPages
         playCanvas.Margin = new Thickness(12.0);
         playCanvas.Add(
             new NaiveText(
-                "Adjust the controls above to live-update rotation, cross-stagger, font size, and debug tile borders."
+                T(
+                    "Adjust the controls above to live-update rotation, cross-stagger, font size, and debug tile borders."
+                )
             ).SetDepth(NaiveTypographyDepth.Depth3)
         );
 
-        NaiveWatermark liveWatermark = new NaiveWatermark("Top Secret · MewUI", playCanvas)
+        NaiveWatermark liveWatermark = new NaiveWatermark(T("Top Secret · MewUI"), playCanvas)
             .SetCross(true)
             .SetRotate(-18.0)
             .SetTileSize(210.0, 110.0)
             .SetFont(fontSize: 15.0);
 
-        NaiveInput wmTextInput = new NaiveInput("Watermark text")
+        NaiveInput wmTextInput = new NaiveInput(T("Watermark text"))
         {
-            Value = "Top Secret · MewUI",
+            Value = T("Top Secret · MewUI"),
             Width = 220.0,
         };
         wmTextInput.ValueChanged += txt => liveWatermark.Text = txt;
@@ -1782,12 +1896,14 @@ internal static class DataDisplayPages
 
         WrapPanel toggleRow = GalleryHelpers.CreateWrapRow(14.0);
         toggleRow.Add(wmTextInput);
-        toggleRow.Add(new NaiveText("Cross:"));
+        toggleRow.Add(new NaiveText(T("Cross:")));
         toggleRow.Add(crossSwitch);
-        toggleRow.Add(new NaiveText("Debug Grid:"));
+        toggleRow.Add(new NaiveText(T("Debug Grid:")));
         toggleRow.Add(debugSwitch);
 
-        NaiveText rotateLabel = new NaiveText("Rotate: -18°").SetDepth(NaiveTypographyDepth.Depth2);
+        NaiveText rotateLabel = new NaiveText(F("Rotate: {0:0}°", -18.0)).SetDepth(
+            NaiveTypographyDepth.Depth2
+        );
         NaiveSlider rotateSlider = new()
         {
             Minimum = -45.0,
@@ -1799,10 +1915,10 @@ internal static class DataDisplayPages
         rotateSlider.ValueChanged += v =>
         {
             liveWatermark.Rotate = v;
-            rotateLabel.Text = $"Rotate: {v:0}°";
+            rotateLabel.Text = F("Rotate: {0:0}°", v);
         };
 
-        NaiveText globalRotateLabel = new NaiveText("GlobalRotate: 0°").SetDepth(
+        NaiveText globalRotateLabel = new NaiveText(F("GlobalRotate: {0:0}°", 0.0)).SetDepth(
             NaiveTypographyDepth.Depth2
         );
         NaiveSlider globalRotateSlider = new()
@@ -1816,7 +1932,7 @@ internal static class DataDisplayPages
         globalRotateSlider.ValueChanged += v =>
         {
             liveWatermark.GlobalRotate = v;
-            globalRotateLabel.Text = $"GlobalRotate: {v:0}°";
+            globalRotateLabel.Text = F("GlobalRotate: {0:0}°", v);
         };
 
         WrapPanel sliderRow = GalleryHelpers.CreateWrapRow(14.0);
@@ -1829,14 +1945,14 @@ internal static class DataDisplayPages
         playHost.Add(sliderRow);
         playHost.Add(liveWatermark);
         page.Add(
-            new NaiveCard("Interactive Playground (Cross, Rotate, GlobalRotate & Debug)").Body(
+            new NaiveCard(T("Interactive Playground (Cross, Rotate, GlobalRotate & Debug)")).Body(
                 playHost
             )
         );
 
         // 4. Fullscreen overlay toggle
         StackPanel fullscreenBody = GalleryHelpers.CreateVerticalStack(10.0);
-        NaiveWatermark fullscreenWatermark = new NaiveWatermark("NaiveUI Fullscreen Watermark")
+        NaiveWatermark fullscreenWatermark = new NaiveWatermark(T("NaiveUI Fullscreen Watermark"))
             .SetCross(true)
             .SetRotate(-18.0)
             .SetTileSize(260.0, 150.0)
@@ -1850,21 +1966,23 @@ internal static class DataDisplayPages
             fullscreenWatermark.Show = enabled;
             NaiveMessage.Info(
                 owner,
-                enabled ? "Fullscreen watermark enabled" : "Fullscreen watermark disabled"
+                enabled ? T("Fullscreen watermark enabled") : T("Fullscreen watermark disabled")
             );
         };
 
         WrapPanel fsRow = GalleryHelpers.CreateWrapRow(12.0);
-        fsRow.Add(new NaiveText("Enable Fullscreen Watermark:"));
+        fsRow.Add(new NaiveText(T("Enable Fullscreen Watermark:")));
         fsRow.Add(fullscreenSwitch);
         fullscreenBody.Add(fsRow);
         fullscreenBody.Add(
             new NaiveText(
-                "Mounts a click-through overlay in Window.OverlayLayer and automatically cleans up when toggled off or when leaving this page."
+                T(
+                    "Mounts a click-through overlay in Window.OverlayLayer and automatically cleans up when toggled off or when leaving this page."
+                )
             ).SetDepth(NaiveTypographyDepth.Depth3)
         );
         fullscreenBody.Add(fullscreenWatermark);
-        page.Add(new NaiveCard("Fullscreen Watermark").Body(fullscreenBody));
+        page.Add(new NaiveCard(T("Fullscreen Watermark")).Body(fullscreenBody));
 
         // 5. Vector icon & branded custom color watermark
         StackPanel iconCanvas = GalleryHelpers.CreateVerticalStack(8.0);
@@ -1872,11 +1990,13 @@ internal static class DataDisplayPages
         iconCanvas.Margin = new Thickness(12.0);
         iconCanvas.Add(
             new NaiveText(
-                "Vector icons from NaiveIcons can be tiled standalone or paired with text at any DPI."
+                T(
+                    "Vector icons from NaiveIcons can be tiled standalone or paired with text at any DPI."
+                )
             ).SetDepth(NaiveTypographyDepth.Depth3)
         );
 
-        NaiveWatermark iconWatermark = new NaiveWatermark("NaiveUI Pro", iconCanvas)
+        NaiveWatermark iconWatermark = new NaiveWatermark(T("NaiveUI Pro"), iconCanvas)
             .SetIcon(NaiveIconKind.Star, size: 18.0, opacity: 0.9)
             .SetCross(true)
             .SetRotate(-15.0)
@@ -1887,7 +2007,7 @@ internal static class DataDisplayPages
                 fontStyle: FontStyle.Italic,
                 fontColor: Color.FromArgb(64, 24, 160, 88)
             );
-        page.Add(new NaiveCard("Vector Icon, Italic Style & Custom Tint").Body(iconWatermark));
+        page.Add(new NaiveCard(T("Vector Icon, Italic Style & Custom Tint")).Body(iconWatermark));
 
         return page;
     }
@@ -1904,8 +2024,10 @@ internal static class DataDisplayPages
     internal static Element BuildImage(Window owner)
     {
         StackPanel page = GalleryHelpers.CreatePage(
-            "Image (NaiveImage & NaiveImageGroup)",
-            "Mirrors n-image and n-image-group with object-fit modes, rounded corners, error fallbacks, and an interactive fullscreen lightbox preview (zoom, rotate, flip, pan, and gallery navigation)."
+            T("Image (NaiveImage & NaiveImageGroup)"),
+            T(
+                "Mirrors n-image and n-image-group with object-fit modes, rounded corners, error fallbacks, and an interactive fullscreen lightbox preview (zoom, rotate, flip, pan, and gallery navigation)."
+            )
         );
 
         ImageSource auroraArt = CreateProceduralArtwork(
@@ -1942,20 +2064,23 @@ internal static class DataDisplayPages
         NaiveImage basicImg = new NaiveImage(auroraArt, 180.0, 120.0)
             .SetFit(NaiveImageFit.Cover)
             .SetCornerRadius(6.0)
-            .SetAlt("Aurora Landscape (Click to Preview)")
+            .SetAlt(T("Aurora Landscape (Click to Preview)"))
             .SetShowToolbar(true, showTooltip: true);
         basicImg.PreviewOpened += () =>
-            NaiveMessage.Info(owner, "Opened lightbox — scroll to zoom, drag to pan, Esc to close");
+            NaiveMessage.Info(
+                owner,
+                T("Opened lightbox — scroll to zoom, drag to pan, Esc to close")
+            );
 
         NaiveImage noPreviewImg = new NaiveImage(sunsetArt, 180.0, 120.0)
             .SetFit(NaiveImageFit.Cover)
             .SetCornerRadius(6.0)
             .SetPreviewDisabled(true)
-            .SetAlt("Preview Disabled");
+            .SetAlt(T("Preview Disabled"));
 
         basicRow.Add(basicImg);
         basicRow.Add(noPreviewImg);
-        page.Add(new NaiveCard("Basic Click-to-Preview & Preview Disabled").Body(basicRow));
+        page.Add(new NaiveCard(T("Basic Click-to-Preview & Preview Disabled")).Body(basicRow));
 
         // 2. NaiveImageGroup Gallery
         NaiveImageGroup galleryGroup = new NaiveImageGroup()
@@ -1964,22 +2089,22 @@ internal static class DataDisplayPages
                 new NaiveImage(auroraArt, 150.0, 100.0)
                     .SetFit(NaiveImageFit.Cover)
                     .SetCornerRadius(4.0)
-                    .SetAlt("1 · Aurora Gradient")
+                    .SetAlt(T("1 · Aurora Gradient"))
             )
             .AddImage(
                 new NaiveImage(sunsetArt, 150.0, 100.0)
                     .SetFit(NaiveImageFit.Cover)
                     .SetCornerRadius(4.0)
-                    .SetAlt("2 · Sunset Horizon")
+                    .SetAlt(T("2 · Sunset Horizon"))
             )
             .AddImage(
                 new NaiveImage(twilightArt, 150.0, 100.0)
                     .SetFit(NaiveImageFit.Cover)
                     .SetCornerRadius(4.0)
-                    .SetAlt("3 · Twilight Prism")
+                    .SetAlt(T("3 · Twilight Prism"))
             );
         page.Add(
-            new NaiveCard("Image Group (Click Any Thumbnail for Prev/Next Lightbox)").Body(
+            new NaiveCard(T("Image Group (Click Any Thumbnail for Prev/Next Lightbox)")).Body(
                 galleryGroup
             )
         );
@@ -2008,23 +2133,23 @@ internal static class DataDisplayPages
         }
 
         page.Add(
-            new NaiveCard("ObjectFit Modes (Contain / Cover / Fill / ScaleDown)").Body(fitRow)
+            new NaiveCard(T("ObjectFit Modes (Contain / Cover / Fill / ScaleDown)")).Body(fitRow)
         );
 
         // 4. Error State & FallbackSource
         WrapPanel fallbackRow = GalleryHelpers.CreateWrapRow(16.0);
         NaiveImage brokenImg = new NaiveImage("__missing_asset__.png", 160.0, 110.0)
             .SetCornerRadius(6.0)
-            .SetAlt("Broken Image");
+            .SetAlt(T("Broken Image"));
         NaiveImage recoveredImg = new NaiveImage("__missing_asset__.png", 160.0, 110.0)
             .SetFallbackSource(fallbackArt)
             .SetFit(NaiveImageFit.Cover)
             .SetCornerRadius(6.0)
-            .SetAlt("Recovered via FallbackSource");
+            .SetAlt(T("Recovered via FallbackSource"));
 
         fallbackRow.Add(brokenImg);
         fallbackRow.Add(recoveredImg);
-        page.Add(new NaiveCard("Load Error Placeholder & FallbackSource").Body(fallbackRow));
+        page.Add(new NaiveCard(T("Load Error Placeholder & FallbackSource")).Body(fallbackRow));
 
         return page;
     }
@@ -2123,41 +2248,43 @@ internal static class DataDisplayPages
     internal static Element BuildList(Window owner)
     {
         StackPanel page = GalleryHelpers.CreatePage(
-            "List (NaiveList, NaiveListItem & NaiveThing)",
-            "Mirrors n-list and n-thing with bordered cards, header/footer slots, hoverable & clickable rows, prefix/suffix slots, and indented rich content."
+            T("List (NaiveList, NaiveListItem & NaiveThing)"),
+            T(
+                "Mirrors n-list and n-thing with bordered cards, header/footer slots, hoverable & clickable rows, prefix/suffix slots, and indented rich content."
+            )
         );
 
         // 1. Bordered list with Header, Footer, Prefix & Suffix
         NaiveList basicList = new NaiveList()
             .SetBordered(true)
-            .SetHeader("Release Checklist")
-            .SetFooter("3 items · Updated just now")
+            .SetHeader(T("Release Checklist"))
+            .SetFooter(T("3 items · Updated just now"))
             .AddItem(
                 new NaiveThing(
-                    "NativeAOT & Trimming",
-                    "Zero runtime reflection across net8.0 and net10.0"
+                    T("NativeAOT & Trimming"),
+                    T("Zero runtime reflection across net8.0 and net10.0")
                 ),
-                prefix: new NaiveTag("Core", NaiveStatus.Primary).SetSize(NaiveSize.Small),
-                suffix: new NaiveButton("Inspect").Size(NaiveSize.Small).Secondary()
+                prefix: new NaiveTag(T("Core"), NaiveStatus.Primary).SetSize(NaiveSize.Small),
+                suffix: new NaiveButton(T("Inspect")).Size(NaiveSize.Small).Secondary()
             )
             .AddItem(
                 new NaiveThing(
-                    "Direct2D & Skia Rendering",
-                    "Hardware-accelerated vector icons and VSync AnimationClock"
+                    T("Direct2D & Skia Rendering"),
+                    T("Hardware-accelerated vector icons and VSync AnimationClock")
                 ),
-                prefix: new NaiveTag("GFX", NaiveStatus.Info).SetSize(NaiveSize.Small),
-                suffix: new NaiveButton("Inspect").Size(NaiveSize.Small).Secondary()
+                prefix: new NaiveTag(T("GFX"), NaiveStatus.Info).SetSize(NaiveSize.Small),
+                suffix: new NaiveButton(T("Inspect")).Size(NaiveSize.Small).Secondary()
             )
             .AddItem(
                 new NaiveThing(
-                    "Light & Dark Palettes",
-                    "Dynamic ThemeOverrides and live accent switching"
+                    T("Light & Dark Palettes"),
+                    T("Dynamic ThemeOverrides and live accent switching")
                 ),
-                prefix: new NaiveTag("Theme", NaiveStatus.Success).SetSize(NaiveSize.Small),
-                suffix: new NaiveButton("Inspect").Size(NaiveSize.Small).Secondary()
+                prefix: new NaiveTag(T("Theme"), NaiveStatus.Success).SetSize(NaiveSize.Small),
+                suffix: new NaiveButton(T("Inspect")).Size(NaiveSize.Small).Secondary()
             );
         page.Add(
-            new NaiveCard("Bordered List with Header, Footer, Prefix & Suffix").Body(basicList)
+            new NaiveCard(T("Bordered List with Header, Footer, Prefix & Suffix")).Body(basicList)
         );
 
         // 2. Hoverable & Clickable list with NaiveThing (Avatar + ContentIndented + Tags + Footer)
@@ -2170,23 +2297,23 @@ internal static class DataDisplayPages
         [
             (
                 "Lin Wei",
-                "Design Systems",
-                "Maintains Sketch design token extraction and NaiveUI Light/Dark parity.",
-                "Maintainer",
+                T("Design Systems"),
+                T("Maintains Sketch design token extraction and NaiveUI Light/Dark parity."),
+                T("Maintainer"),
                 NaiveStatus.Success
             ),
             (
                 "Alex Rivera",
-                "Rendering & Motion",
-                "Owns VSync AnimationClock transitions and retained-surface repaint guards.",
-                "Core",
+                T("Rendering & Motion"),
+                T("Owns VSync AnimationClock transitions and retained-surface repaint guards."),
+                T("Core"),
                 NaiveStatus.Info
             ),
             (
                 "Hana Sato",
-                "Accessibility & QA",
-                "Verifies keyboard navigation, DPI scaling, and headless xUnit coverage.",
-                "QA",
+                T("Accessibility & QA"),
+                T("Verifies keyboard navigation, DPI scaling, and headless xUnit coverage."),
+                T("QA"),
                 NaiveStatus.Warning
             ),
         ];
@@ -2207,10 +2334,10 @@ internal static class DataDisplayPages
         }
 
         interactiveList.ItemClicked += (idx, _) =>
-            NaiveMessage.Info(owner, $"Clicked list row #{idx + 1}: {rows[idx].Name}");
+            NaiveMessage.Info(owner, F("Clicked list row #{0}: {1}", idx + 1, rows[idx].Name));
 
         page.Add(
-            new NaiveCard("Hoverable & Clickable List with Indented NaiveThing").Body(
+            new NaiveCard(T("Hoverable & Clickable List with Indented NaiveThing")).Body(
                 interactiveList
             )
         );
@@ -2230,8 +2357,10 @@ internal static class DataDisplayPages
     internal static Element BuildNumberAnimation(Window owner)
     {
         StackPanel page = GalleryHelpers.CreatePage(
-            "Number Animation (NaiveNumberAnimation)",
-            "Mirrors n-number-animation with VSync smooth numeric interpolation, decimal precision, thousands separators, affixes, and manual Play/Reset controls."
+            T("Number Animation (NaiveNumberAnimation)"),
+            T(
+                "Mirrors n-number-animation with VSync smooth numeric interpolation, decimal precision, thousands separators, affixes, and manual Play/Reset controls."
+            )
         );
 
         // 1. Basic animated counter with Play / Reset
@@ -2240,12 +2369,12 @@ internal static class DataDisplayPages
             .SetShowSeparator(true)
             .SetStatus(NaiveStatus.Primary);
         basicAnim.TextFontSize = 32.0;
-        basicAnim.Finished += () => NaiveMessage.Success(owner, "Number animation finished!");
+        basicAnim.Finished += () => NaiveMessage.Success(owner, T("Number animation finished!"));
 
         WrapPanel basicBtns = GalleryHelpers.CreateWrapRow();
         basicBtns.Add(
             GalleryHelpers.CreateActionButton(
-                "Play",
+                T("Play"),
                 NaiveButtonType.Primary,
                 secondary: true,
                 () => basicAnim.Play()
@@ -2253,18 +2382,18 @@ internal static class DataDisplayPages
         );
         basicBtns.Add(
             GalleryHelpers.CreateActionButton(
-                "Reset",
+                T("Reset"),
                 NaiveButtonType.Default,
                 secondary: false,
                 () => basicAnim.Reset()
             )
         );
         basicBody.Add(
-            new NaiveText("Monthly Active Desktop Users").SetDepth(NaiveTypographyDepth.Depth3)
+            new NaiveText(T("Monthly Active Desktop Users")).SetDepth(NaiveTypographyDepth.Depth3)
         );
         basicBody.Add(basicAnim);
         basicBody.Add(basicBtns);
-        page.Add(new NaiveCard("Basic & Manual Playback").Body(basicBody));
+        page.Add(new NaiveCard(T("Basic & Manual Playback")).Body(basicBody));
 
         // 2. Precision, Separator & Semantic Affixes
         WrapPanel metricRow = GalleryHelpers.CreateWrapRow(28.0);
@@ -2285,15 +2414,15 @@ internal static class DataDisplayPages
             .SetStatus(NaiveStatus.Warning);
 
         StackPanel m1 = GalleryHelpers.CreateVerticalStack(4.0);
-        m1.Add(new NaiveText("Quarterly Revenue").SetDepth(NaiveTypographyDepth.Depth3));
+        m1.Add(new NaiveText(T("Quarterly Revenue")).SetDepth(NaiveTypographyDepth.Depth3));
         m1.Add(revAnim);
 
         StackPanel m2 = GalleryHelpers.CreateVerticalStack(4.0);
-        m2.Add(new NaiveText("Service Uptime").SetDepth(NaiveTypographyDepth.Depth3));
+        m2.Add(new NaiveText(T("Service Uptime")).SetDepth(NaiveTypographyDepth.Depth3));
         m2.Add(uptimeAnim);
 
         StackPanel m3 = GalleryHelpers.CreateVerticalStack(4.0);
-        m3.Add(new NaiveText("P99 Frame Latency").SetDepth(NaiveTypographyDepth.Depth3));
+        m3.Add(new NaiveText(T("P99 Frame Latency")).SetDepth(NaiveTypographyDepth.Depth3));
         m3.Add(latencyAnim);
 
         metricRow.Add(m1);
@@ -2304,7 +2433,7 @@ internal static class DataDisplayPages
         precisionCardBody.Add(metricRow);
         precisionCardBody.Add(
             GalleryHelpers.CreateActionButton(
-                "Replay All Metrics",
+                T("Replay All Metrics"),
                 NaiveButtonType.Info,
                 secondary: true,
                 () =>
@@ -2315,7 +2444,7 @@ internal static class DataDisplayPages
                 }
             )
         );
-        page.Add(new NaiveCard("Precision, Separators & Affixes").Body(precisionCardBody));
+        page.Add(new NaiveCard(T("Precision, Separators & Affixes")).Body(precisionCardBody));
 
         return page;
     }
@@ -2329,29 +2458,35 @@ internal static class DataDisplayPages
     internal static Element BuildHighlight()
     {
         StackPanel page = GalleryHelpers.CreatePage(
-            "Highlight (NaiveHighlight)",
-            "Mirrors n-highlight with multi-pattern substring or regex matching, case-sensitivity toggle, and customizable highlight pill styles."
+            T("Highlight (NaiveHighlight)"),
+            T(
+                "Mirrors n-highlight with multi-pattern substring or regex matching, case-sensitivity toggle, and customizable highlight pill styles."
+            )
         );
 
         // 1. Basic multi-keyword highlight
         NaiveHighlight basicHighlight = new(
-            "MewUI.NaiveUI brings NaiveUI's clean Light and Dark design system to native .NET desktop apps with NativeAOT and zero reflection.",
-            "NaiveUI",
-            "NativeAOT",
-            "Light",
-            "Dark"
+            T(
+                "MewUI.NaiveUI brings NaiveUI's clean Light and Dark design system to native .NET desktop apps with NativeAOT and zero reflection."
+            ),
+            T("NaiveUI"),
+            T("NativeAOT"),
+            T("Light"),
+            T("Dark")
         );
-        page.Add(new NaiveCard("Basic Multi-Pattern Highlight").Body(basicHighlight));
+        page.Add(new NaiveCard(T("Basic Multi-Pattern Highlight")).Body(basicHighlight));
 
         // 2. Interactive live search & case-sensitivity toggle
         StackPanel liveBody = GalleryHelpers.CreateVerticalStack(10.0);
         NaiveHighlight liveHighlight = new(
-            "In NativeAOT desktop apps, NaiveHighlight wraps prose cleanly across lines and highlights every keyword match in real time (NaiveUI / naiveui).",
-            "Naive"
+            T(
+                "In NativeAOT desktop apps, NaiveHighlight wraps prose cleanly across lines and highlights every keyword match in real time (NaiveUI / naiveui)."
+            ),
+            T("Naive")
         );
-        NaiveInput queryInput = new NaiveInput("Type comma-separated keywords...")
+        NaiveInput queryInput = new NaiveInput(T("Type comma-separated keywords..."))
         {
-            Value = "Naive, desktop",
+            Value = T("Naive, desktop"),
             Width = 280.0,
         };
         NaiveSwitch caseSwitch = new() { IsChecked = false };
@@ -2372,20 +2507,20 @@ internal static class DataDisplayPages
 
         WrapPanel controls = GalleryHelpers.CreateWrapRow(12.0);
         controls.Add(queryInput);
-        controls.Add(new NaiveText("Case Sensitive:"));
+        controls.Add(new NaiveText(T("Case Sensitive:")));
         controls.Add(caseSwitch);
 
         liveBody.Add(controls);
         liveBody.Add(liveHighlight);
-        page.Add(new NaiveCard("Live Search & Case Sensitivity").Body(liveBody));
+        page.Add(new NaiveCard(T("Live Search & Case Sensitivity")).Body(liveBody));
 
         // 3. Custom highlight pill styling & Regex mode (AutoEscape = false)
         StackPanel styledBody = GalleryHelpers.CreateVerticalStack(12.0);
         NaiveHighlight customStyleHighlight = new NaiveHighlight(
-            "Build succeeded in 1.24s — 95 passed, 0 failed across net8.0 and net10.0.",
-            "1.24s",
-            "95 passed",
-            "net10.0"
+            T("Build succeeded in 1.24s — 95 passed, 0 failed across net8.0 and net10.0."),
+            T("1.24s"),
+            T("95 passed"),
+            T("net10.0")
         ).SetHighlightStyle(
             background: Color.FromHex("#18A058"),
             foreground: Color.FromRgb(255, 255, 255),
@@ -2394,7 +2529,9 @@ internal static class DataDisplayPages
         );
 
         NaiveHighlight regexHighlight = new NaiveHighlight(
-            "Release tags: v0.22.1, v1.4.0, and v2.0.0-preview (matched via regex AutoEscape = false).",
+            T(
+                "Release tags: v0.22.1, v1.4.0, and v2.0.0-preview (matched via regex AutoEscape = false)."
+            ),
             @"v\d+\.\d+\.\d+(?:-[a-z0-9]+)?"
         )
             .SetAutoEscape(false)
@@ -2407,7 +2544,7 @@ internal static class DataDisplayPages
         styledBody.Add(customStyleHighlight);
         styledBody.Add(regexHighlight);
         page.Add(
-            new NaiveCard("Custom Pill Style & Regex Mode (AutoEscape = false)").Body(styledBody)
+            new NaiveCard(T("Custom Pill Style & Regex Mode (AutoEscape = false)")).Body(styledBody)
         );
 
         return page;
@@ -2425,8 +2562,10 @@ internal static class DataDisplayPages
     internal static Element BuildHeatmap(Window owner)
     {
         StackPanel page = GalleryHelpers.CreatePage(
-            "Heatmap (NaiveHeatmap)",
-            "Mirrors n-heatmap with 5 built-in Light/Dark color themes, custom active color ramps, configurable first day of week, hover tooltips, loading skeleton, and click events."
+            T("Heatmap (NaiveHeatmap)"),
+            T(
+                "Mirrors n-heatmap with 5 built-in Light/Dark color themes, custom active color ramps, configurable first day of week, hover tooltips, loading skeleton, and click events."
+            )
         );
 
         DateOnly end = new(2026, 12, 13);
@@ -2446,9 +2585,10 @@ internal static class DataDisplayPages
             .SetDateRange(start, end)
             .SetData(sampleData)
             .SetColorTheme(NaiveHeatmapColorTheme.Green);
-        mainHeatmap.FormatTooltip = pt => $"{pt.Date:yyyy-MM-dd} · {(pt.Value ?? 0):0} commits";
+        mainHeatmap.FormatTooltip = pt =>
+            F("{0:yyyy-MM-dd} · {1:0} commits", pt.Date, pt.Value ?? 0);
         mainHeatmap.CellClicked += pt =>
-            NaiveMessage.Info(owner, $"{pt.Date:yyyy-MM-dd}: {(pt.Value ?? 0):0} commits");
+            NaiveMessage.Info(owner, F("{0:yyyy-MM-dd}: {1:0} commits", pt.Date, pt.Value ?? 0));
 
         WrapPanel themeBtns = GalleryHelpers.CreateWrapRow();
         foreach (
@@ -2465,7 +2605,7 @@ internal static class DataDisplayPages
             NaiveHeatmapColorTheme captured = theme;
             themeBtns.Add(
                 GalleryHelpers.CreateActionButton(
-                    captured.ToString(),
+                    T(captured.ToString()),
                     NaiveButtonType.Default,
                     secondary: false,
                     () =>
@@ -2479,7 +2619,7 @@ internal static class DataDisplayPages
 
         NaiveSwitch loadingSwitch = new() { IsChecked = false };
         loadingSwitch.CheckedChanged += v => mainHeatmap.Loading = v;
-        themeBtns.Add(new NaiveText("Loading:"));
+        themeBtns.Add(new NaiveText(T("Loading:")));
         themeBtns.Add(loadingSwitch);
 
         ScrollViewer mainScroll = new()
@@ -2491,7 +2631,7 @@ internal static class DataDisplayPages
         mainBody.Add(themeBtns);
         mainBody.Add(mainScroll);
         page.Add(
-            new NaiveCard("Activity Calendar, Color Themes & Loading Skeleton").Body(mainBody)
+            new NaiveCard(T("Activity Calendar, Color Themes & Loading Skeleton")).Body(mainBody)
         );
 
         // 2. Sizes, Sunday-First & Custom ActiveColors
@@ -2516,11 +2656,13 @@ internal static class DataDisplayPages
         };
         customBody.Add(
             new NaiveText(
-                "Large 15px cells · FirstDayOfWeek = Sunday · Custom Cyan ActiveColors"
+                T("Large 15px cells · FirstDayOfWeek = Sunday · Custom Cyan ActiveColors")
             ).SetDepth(NaiveTypographyDepth.Depth3)
         );
         customBody.Add(customScroll);
-        page.Add(new NaiveCard("Custom ActiveColors, Large Size & Sunday Start").Body(customBody));
+        page.Add(
+            new NaiveCard(T("Custom ActiveColors, Large Size & Sunday Start")).Body(customBody)
+        );
 
         return page;
     }
@@ -2534,8 +2676,10 @@ internal static class DataDisplayPages
     internal static Element BuildCarousel()
     {
         StackPanel page = GalleryHelpers.CreatePage(
-            "Carousel (NaiveCarousel)",
-            "Mirrors n-carousel with Slide / Fade / Card effects, horizontal & vertical directions, multi-slide viewports, autoplay, drag/wheel/keyboard navigation, built-in arrows & dots, and custom #arrow/#dots slots."
+            T("Carousel (NaiveCarousel)"),
+            T(
+                "Mirrors n-carousel with Slide / Fade / Card effects, horizontal & vertical directions, multi-slide viewports, autoplay, drag/wheel/keyboard navigation, built-in arrows & dots, and custom #arrow/#dots slots."
+            )
         );
 
         static Element MakeBannerSlide(string title, string subtitle, Color bg, NaiveIconKind icon)
@@ -2585,26 +2729,26 @@ internal static class DataDisplayPages
         static Element[] BuildSampleSlides() =>
             [
                 MakeBannerSlide(
-                    "01 · Alpine Forest",
-                    "Hardware-accelerated Direct2D VSync transitions",
+                    T("01 · Alpine Forest"),
+                    T("Hardware-accelerated Direct2D VSync transitions"),
                     Color.FromHex("#18A058"),
                     NaiveIconKind.Star
                 ),
                 MakeBannerSlide(
-                    "02 · Pacific Horizon",
-                    "Drag, scroll wheel, keyboard arrows, or autoplay",
+                    T("02 · Pacific Horizon"),
+                    T("Drag, scroll wheel, keyboard arrows, or autoplay"),
                     Color.FromHex("#2080F0"),
                     NaiveIconKind.Sun
                 ),
                 MakeBannerSlide(
-                    "03 · Midnight Violet",
-                    "Zero layout mutations during 60/120Hz animation",
+                    T("03 · Midnight Violet"),
+                    T("Zero layout mutations during 60/120Hz animation"),
                     Color.FromHex("#722ED1"),
                     NaiveIconKind.Moon
                 ),
                 MakeBannerSlide(
-                    "04 · Sunset Amber",
-                    "Seamless circular loop wrap-around across all effects",
+                    T("04 · Sunset Amber"),
+                    T("Seamless circular loop wrap-around across all effects"),
                     Color.FromHex("#D97706"),
                     NaiveIconKind.Calendar
                 ),
@@ -2618,17 +2762,19 @@ internal static class DataDisplayPages
             .SetBorderRadius(6.0);
         playground.Height = 220.0;
 
-        NaiveText indexLabel = new NaiveText("Active slide: 1 / 4").SetDepth(
-            NaiveTypographyDepth.Depth3
-        );
+        NaiveText indexLabel = new NaiveText(
+            F("Active slide: {0} / {1}", 1, playground.Slides.Count)
+        ).SetDepth(NaiveTypographyDepth.Depth3);
         playground.CurrentIndexChanged += (cur, _) =>
-            indexLabel.Text = $"Active slide: {cur + 1} / {playground.Slides.Count}";
+            indexLabel.Text = F("Active slide: {0} / {1}", cur + 1, playground.Slides.Count);
 
         WrapPanel effectRow = GalleryHelpers.CreateWrapRow(8.0);
         foreach (NaiveCarouselEffect eff in Enum.GetValues<NaiveCarouselEffect>())
         {
             NaiveCarouselEffect captured = eff;
-            NaiveButton btn = new NaiveButton($"Effect: {captured}").Size(NaiveSize.Small);
+            NaiveButton btn = new NaiveButton(F("Effect: {0}", T(captured.ToString()))).Size(
+                NaiveSize.Small
+            );
             btn.Click += () => playground.Effect = captured;
             effectRow.Add(btn);
         }
@@ -2636,15 +2782,17 @@ internal static class DataDisplayPages
         foreach (NaiveCarouselDotType dt in Enum.GetValues<NaiveCarouselDotType>())
         {
             NaiveCarouselDotType captured = dt;
-            NaiveButton btn = new NaiveButton($"Dot: {captured}").Size(NaiveSize.Small).Secondary();
+            NaiveButton btn = new NaiveButton(F("Dot: {0}", T(captured.ToString())))
+                .Size(NaiveSize.Small)
+                .Secondary();
             btn.Click += () => playground.DotType = captured;
             effectRow.Add(btn);
         }
 
         NaiveSwitch autoplaySwitch = new(false)
         {
-            CheckedText = "Autoplay",
-            UncheckedText = "Manual",
+            CheckedText = T("Autoplay"),
+            UncheckedText = T("Manual"),
         };
         autoplaySwitch.CheckedChanged += on => playground.SetAutoplay(on, 2400);
         effectRow.Add(autoplaySwitch);
@@ -2654,7 +2802,7 @@ internal static class DataDisplayPages
         playgroundBody.Add(playground);
         playgroundBody.Add(indexLabel);
         page.Add(
-            new NaiveCard("Interactive Carousel (Slide / Fade / Card, Drag & Autoplay)").Body(
+            new NaiveCard(T("Interactive Carousel (Slide / Fade / Card, Drag & Autoplay)")).Body(
                 playgroundBody
             )
         );
@@ -2667,7 +2815,7 @@ internal static class DataDisplayPages
             .SetDotType(NaiveCarouselDotType.Line)
             .SetBorderRadius(6.0);
         cardCarousel.Height = 220.0;
-        page.Add(new NaiveCard("Card Effect (Click Side Cards or Drag)").Body(cardCarousel));
+        page.Add(new NaiveCard(T("Card Effect (Click Side Cards or Drag)")).Body(cardCarousel));
 
         // 3. Multi-Slide Viewport (SlidesPerView = 3, SpaceBetween = 16)
         NaiveCarousel multiCarousel = new NaiveCarousel(BuildSampleSlides())
@@ -2677,9 +2825,9 @@ internal static class DataDisplayPages
             .SetBorderRadius(6.0);
         multiCarousel.Height = 180.0;
         page.Add(
-            new NaiveCard("Multiple Slides Per View (SlidesPerView = 3, SpaceBetween = 16)").Body(
-                multiCarousel
-            )
+            new NaiveCard(
+                T("Multiple Slides Per View (SlidesPerView = 3, SpaceBetween = 16)")
+            ).Body(multiCarousel)
         );
 
         // 4. Vertical Direction with Mousewheel & Right Line Dots
@@ -2692,7 +2840,9 @@ internal static class DataDisplayPages
             .SetBorderRadius(6.0);
         verticalCarousel.Height = 200.0;
         page.Add(
-            new NaiveCard("Vertical Carousel (Mousewheel + Right Line Dots)").Body(verticalCarousel)
+            new NaiveCard(T("Vertical Carousel (Mousewheel + Right Line Dots)")).Body(
+                verticalCarousel
+            )
         );
 
         return page;

@@ -1,6 +1,7 @@
 using Aprillz.MewUI;
 using Aprillz.MewUI.Controls;
 using MewUI.NaiveUI.Controls;
+using static MewUI.NaiveUI.Gallery.Localization.GalleryI18n;
 
 namespace MewUI.NaiveUI.Gallery.Pages;
 
@@ -25,14 +26,16 @@ internal static class NavigationPages
     internal static Element BuildBackTop(Window owner, ScrollViewer contentScroll)
     {
         StackPanel page = GalleryHelpers.CreatePage(
-            "BackTop (NaiveBackTop)",
-            "Elevated 44×44 circular jump-to-top button bound directly to a ScrollViewer."
+            T("BackTop (NaiveBackTop)"),
+            T("Elevated 44×44 circular jump-to-top button bound directly to a ScrollViewer.")
         );
 
         page.Add(
             new NaiveAlert(
-                "Scroll Down to Test",
-                "Scroll to the bottom of this page and click the NaiveBackTop button to smoothly jump back to the top.",
+                T("Scroll Down to Test"),
+                T(
+                    "Scroll to the bottom of this page and click the NaiveBackTop button to smoothly jump back to the top."
+                ),
                 NaiveStatus.Info
             )
         );
@@ -40,9 +43,12 @@ internal static class NavigationPages
         for (int i = 1; i <= 5; i++)
         {
             page.Add(
-                new NaiveCard($"Scrollable Section #{i}").Body(
+                new NaiveCard(F("Scrollable Section #{0}", i)).Body(
                     new NaiveText(
-                        $"Sample content block #{i} providing vertical scroll distance so you can verify NaiveBackTop scrolling behavior and sidebar switch scroll-reset."
+                        F(
+                            "Sample content block #{0} providing vertical scroll distance so you can verify NaiveBackTop scrolling behavior and sidebar switch scroll-reset.",
+                            i
+                        )
                     ).SetDepth(NaiveTypographyDepth.Depth2)
                 )
             );
@@ -51,16 +57,16 @@ internal static class NavigationPages
         StackPanel triggerStack = GalleryHelpers.CreateVerticalStack();
         triggerStack.Add(
             new NaiveText(
-                "Click the 44×44 NaiveBackTop trigger below to jump back to top:"
+                T("Click the 44×44 NaiveBackTop trigger below to jump back to top:")
             ).SetDepth(NaiveTypographyDepth.Depth3)
         );
         NaiveBackTop backTop = new(contentScroll)
         {
             HorizontalAlignment = HorizontalAlignment.Left,
         };
-        backTop.Clicked += () => NaiveMessage.Success(owner, "Scrolled back to top!");
+        backTop.Clicked += () => NaiveMessage.Success(owner, T("Scrolled back to top!"));
         triggerStack.Add(backTop);
-        page.Add(new NaiveCard("NaiveBackTop Trigger").Body(triggerStack));
+        page.Add(new NaiveCard(T("NaiveBackTop Trigger")).Body(triggerStack));
 
         return page;
     }
@@ -77,27 +83,29 @@ internal static class NavigationPages
     internal static Element BuildBreadcrumb(Window owner)
     {
         StackPanel page = GalleryHelpers.CreatePage(
-            "Breadcrumb (NaiveBreadcrumb)",
-            "Displays the current location within a navigation hierarchy with clickable segments and custom separators."
+            T("Breadcrumb (NaiveBreadcrumb)"),
+            T(
+                "Displays the current location within a navigation hierarchy with clickable segments and custom separators."
+            )
         );
 
         NaiveBreadcrumb basic = new NaiveBreadcrumb()
-            .AddItem("Home", NaiveIconKind.User)
-            .AddItem("Components")
-            .AddItem("Navigation")
-            .AddItem("Breadcrumb");
+            .AddItem(T("Home"), NaiveIconKind.User)
+            .AddItem(T("Components"))
+            .AddItem(T("Navigation"))
+            .AddItem(T("Breadcrumb"));
         basic.ItemClicked += (item, _) =>
-            NaiveMessage.Info(owner, $"Breadcrumb navigated to: {item.Label}");
-        page.Add(new NaiveCard("Basic & Leading Icon").Body(basic));
+            NaiveMessage.Info(owner, F("Breadcrumb navigated to: {0}", item.Label));
+        page.Add(new NaiveCard(T("Basic & Leading Icon")).Body(basic));
 
         NaiveBreadcrumb customSep = new NaiveBreadcrumb()
             .SetSeparator(">")
-            .AddItem("Workspace")
+            .AddItem(T("Workspace"))
             .AddItem("MewUI.NaiveUI")
-            .AddItem("Gallery");
+            .AddItem(T("Gallery"));
         customSep.ItemClicked += (item, _) =>
-            NaiveMessage.Info(owner, $"Breadcrumb clicked: {item.Label}");
-        page.Add(new NaiveCard("Custom Separator (\">\")").Body(customSep));
+            NaiveMessage.Info(owner, F("Breadcrumb clicked: {0}", item.Label));
+        page.Add(new NaiveCard(T("Custom Separator (\">\")")).Body(customSep));
 
         return page;
     }
@@ -114,63 +122,65 @@ internal static class NavigationPages
     internal static Element BuildMenu(Window owner)
     {
         StackPanel page = GalleryHelpers.CreatePage(
-            "Menu (NaiveMenu)",
-            "Mirrors n-menu with Vertical & Horizontal modes, Inverted dark navy chrome, Accordion submenus, item groups & dividers, collapsed rail floating submenus, and ShowOption."
+            T("Menu (NaiveMenu)"),
+            T(
+                "Mirrors n-menu with Vertical & Horizontal modes, Inverted dark navy chrome, Accordion submenus, item groups & dividers, collapsed rail floating submenus, and ShowOption."
+            )
         );
 
         // 1. Horizontal Top Navigation Bar with Dropdown Submenus & Inverted Toggle
         StackPanel horizBody = GalleryHelpers.CreateVerticalStack(10.0);
-        NaiveText horizReadout = new NaiveText("Selected: overview").SetDepth(
+        NaiveText horizReadout = new NaiveText(F("Selected: {0}", "overview")).SetDepth(
             NaiveTypographyDepth.Depth3
         );
         NaiveMenu horizMenu = new NaiveMenu()
             .SetMode(NaiveMenuMode.Horizontal)
             .SetOptions([
-                new NaiveMenuOption("overview", "Overview", NaiveIconKind.Info),
+                new NaiveMenuOption("overview", T("Overview"), NaiveIconKind.Info),
                 new NaiveMenuOption(
                     "products",
-                    "Products",
+                    T("Products"),
                     NaiveIconKind.Star,
                     children:
                     [
-                        new NaiveMenuOption("desktop", "Desktop UI", extra: "New"),
-                        new NaiveMenuOption("themes", "Theme Studio"),
+                        new NaiveMenuOption("desktop", T("Desktop UI"), extra: T("New")),
+                        new NaiveMenuOption("themes", T("Theme Studio")),
                         NaiveMenuOption.Divider("d1"),
-                        new NaiveMenuOption("cli", "CLI Tools"),
+                        new NaiveMenuOption("cli", T("CLI Tools")),
                     ]
                 ),
                 new NaiveMenuOption(
                     "resources",
-                    "Resources",
+                    T("Resources"),
                     NaiveIconKind.File,
                     children:
                     [
-                        new NaiveMenuOption("docs", "Documentation"),
-                        new NaiveMenuOption("changelog", "Changelog"),
+                        new NaiveMenuOption("docs", T("Documentation")),
+                        new NaiveMenuOption("changelog", T("Changelog")),
                     ]
                 ),
-                new NaiveMenuOption("disabled", "Disabled", disabled: true),
+                new NaiveMenuOption("disabled", T("Disabled"), disabled: true),
             ]);
         horizMenu.SelectedKey = "overview";
         horizMenu.Selected += opt =>
         {
-            horizReadout.Text = $"Selected: {opt.Key} ({opt.Label})";
-            NaiveMessage.Info(owner, $"Horizontal menu: {opt.Label}");
+            horizReadout.Text = F("Selected: {0} ({1})", opt.Key, opt.Label);
+            NaiveMessage.Info(owner, F("Horizontal menu: {0}", opt.Label));
         };
 
         NaiveSwitch horizInvertedSwitch = new(false);
         horizInvertedSwitch.CheckedChanged += inv => horizMenu.Inverted = inv;
         WrapPanel horizControls = GalleryHelpers.CreateWrapRow(10.0);
-        horizControls.Add(new NaiveText("Inverted (#001428):"));
+        horizControls.Add(new NaiveText(T("Inverted (#001428):")));
         horizControls.Add(horizInvertedSwitch);
 
         horizBody.Add(horizControls);
         horizBody.Add(horizMenu);
         horizBody.Add(horizReadout);
-        page.Add(new NaiveCard("Horizontal Top Menu & Dropdown Submenus").Body(horizBody));
+        page.Add(new NaiveCard(T("Horizontal Top Menu & Dropdown Submenus")).Body(horizBody));
 
         // 2. Vertical Accordion Menu with Groups, Dividers, Extra Badges, Inverted & Collapsed Rail
-        NaiveText readout = new NaiveText("Selected Key: dashboard").SetDepth(
+        NaiveText readout = new NaiveText(F("Selected Key: {0}", "dashboard")).SetDepth(
             NaiveTypographyDepth.Depth3
         );
 
@@ -179,29 +189,36 @@ internal static class NavigationPages
             .SetOptions([
                 NaiveMenuOption.Group(
                     "sec-main",
-                    "CORE",
-                    [new NaiveMenuOption("dashboard", "Dashboard", NaiveIconKind.Info, extra: "⌘1")]
+                    T("CORE"),
+                    [
+                        new NaiveMenuOption(
+                            "dashboard",
+                            T("Dashboard"),
+                            NaiveIconKind.Info,
+                            extra: "⌘1"
+                        ),
+                    ]
                 ),
                 NaiveMenuOption.Divider("div-1"),
                 new NaiveMenuOption(
                     "grp-workspace",
-                    "Workspace",
+                    T("Workspace"),
                     NaiveIconKind.File,
                     children:
                     [
-                        new NaiveMenuOption("projects", "Projects", extra: "12"),
-                        new NaiveMenuOption("releases", "Releases"),
-                        new NaiveMenuOption("deployments", "Deployments"),
+                        new NaiveMenuOption("projects", T("Projects"), extra: "12"),
+                        new NaiveMenuOption("releases", T("Releases")),
+                        new NaiveMenuOption("deployments", T("Deployments")),
                     ]
                 ),
                 new NaiveMenuOption(
                     "grp-settings",
-                    "Settings",
+                    T("Settings"),
                     NaiveIconKind.User,
                     children:
                     [
-                        new NaiveMenuOption("profile", "Profile"),
-                        new NaiveMenuOption("security", "Security"),
+                        new NaiveMenuOption("profile", T("Profile")),
+                        new NaiveMenuOption("security", T("Security")),
                     ]
                 ),
             ])
@@ -210,8 +227,8 @@ internal static class NavigationPages
         demoMenu.SelectedKey = "dashboard";
         demoMenu.Selected += opt =>
         {
-            readout.Text = $"Selected Key: {opt.Key} ({opt.Label})";
-            NaiveMessage.Info(owner, $"Menu selected: {opt.Label}");
+            readout.Text = F("Selected Key: {0} ({1})", opt.Key, opt.Label);
+            NaiveMessage.Info(owner, F("Menu selected: {0}", opt.Label));
         };
 
         NaiveSwitch collapseSwitch = new(false);
@@ -226,22 +243,22 @@ internal static class NavigationPages
         accordionSwitch.CheckedChanged += acc => demoMenu.Accordion = acc;
 
         WrapPanel controls = GalleryHelpers.CreateWrapRow(12.0);
-        controls.Add(new NaiveText("Collapsed Rail:"));
+        controls.Add(new NaiveText(T("Collapsed Rail:")));
         controls.Add(collapseSwitch);
-        controls.Add(new NaiveText("Inverted:"));
+        controls.Add(new NaiveText(T("Inverted:")));
         controls.Add(invertedSwitch);
-        controls.Add(new NaiveText("Accordion:"));
+        controls.Add(new NaiveText(T("Accordion:")));
         controls.Add(accordionSwitch);
         controls.Add(
             GalleryHelpers.CreateActionButton(
-                "ShowOption(security)",
+                T("ShowOption(security)"),
                 NaiveButtonType.Primary,
                 secondary: true,
                 () =>
                 {
                     demoMenu.ShowOption("security");
                     demoMenu.SelectedKey = "security";
-                    readout.Text = "Revealed & selected: security";
+                    readout.Text = F("Revealed & selected: {0}", "security");
                 }
             )
         );
@@ -251,9 +268,9 @@ internal static class NavigationPages
         body.Add(demoMenu);
         body.Add(readout);
         page.Add(
-            new NaiveCard("Vertical Accordion, Groups, Dividers, Inverted & Collapsed Rail").Body(
-                body
-            )
+            new NaiveCard(
+                T("Vertical Accordion, Groups, Dividers, Inverted & Collapsed Rail")
+            ).Body(body)
         );
 
         return page;
@@ -271,40 +288,48 @@ internal static class NavigationPages
     internal static Element BuildPageHeader(Window owner)
     {
         StackPanel page = GalleryHelpers.CreatePage(
-            "PageHeader (NaivePageHeader)",
-            "Combines breadcrumb navigation, back action, avatar, title/subtitle, extra action buttons, and summary content."
+            T("PageHeader (NaivePageHeader)"),
+            T(
+                "Combines breadcrumb navigation, back action, avatar, title/subtitle, extra action buttons, and summary content."
+            )
         );
 
         NaiveBreadcrumb bc = new NaiveBreadcrumb()
-            .AddItem("Workspace")
+            .AddItem(T("Workspace"))
             .AddItem("MewUI.NaiveUI")
-            .AddItem("Components")
-            .AddItem("PageHeader");
-        bc.ItemClicked += (item, _) => NaiveMessage.Info(owner, $"Breadcrumb: {item.Label}");
+            .AddItem(T("Components"))
+            .AddItem(T("PageHeader"));
+        bc.ItemClicked += (item, _) => NaiveMessage.Info(owner, F("Breadcrumb: {0}", item.Label));
 
         WrapPanel headerExtras = GalleryHelpers.CreateWrapRow();
         headerExtras.Add(
-            GalleryHelpers.CreateActionButton("Refresh", NaiveButtonType.Default, false, () =>
-                NaiveMessage.Info(owner, "Page data refreshed.")
+            GalleryHelpers.CreateActionButton(T("Refresh"), NaiveButtonType.Default, false, () =>
+                NaiveMessage.Info(owner, T("Page data refreshed."))
             )
         );
         headerExtras.Add(
-            GalleryHelpers.CreateActionButton("Publish", NaiveButtonType.Primary, false, () =>
-                NaiveMessage.Success(owner, "Release published!")
+            GalleryHelpers.CreateActionButton(T("Publish"), NaiveButtonType.Primary, false, () =>
+                NaiveMessage.Success(owner, T("Release published!"))
             )
         );
 
         WrapPanel summaryStats = new() { Orientation = Orientation.Horizontal, Spacing = 36.0 };
-        summaryStats.Add(new NaiveStatistic("Controls", "45+").SetSuffix("components"));
-        summaryStats.Add(new NaiveStatistic("Unit Tests", "85").SetStatus(NaiveStatus.Success));
-        summaryStats.Add(new NaiveStatistic("Targets", "net8 / net10").SetStatus(NaiveStatus.Info));
+        summaryStats.Add(new NaiveStatistic(T("Controls"), "45+").SetSuffix(T("components")));
+        summaryStats.Add(new NaiveStatistic(T("Unit Tests"), "85").SetStatus(NaiveStatus.Success));
+        summaryStats.Add(
+            new NaiveStatistic(T("Targets"), "net8 / net10").SetStatus(NaiveStatus.Info)
+        );
 
-        NaivePageHeader pageHeader = new NaivePageHeader("MewUI.NaiveUI", "Design System Overview")
+        NaivePageHeader pageHeader = new NaivePageHeader(
+            "MewUI.NaiveUI",
+            T("Design System Overview")
+        )
             .SetHeader(bc)
             .SetAvatar(new NaiveAvatar("NU").Round().Colors(Color.FromHex("#18A058")))
             .SetExtra(headerExtras)
             .SetContent(summaryStats);
-        pageHeader.BackClicked += () => NaiveMessage.Info(owner, "PageHeader back button clicked.");
+        pageHeader.BackClicked += () =>
+            NaiveMessage.Info(owner, T("PageHeader back button clicked."));
 
         page.Add(new NaiveCard().Body(pageHeader));
         return page;
@@ -319,24 +344,26 @@ internal static class NavigationPages
     internal static Element BuildPagination()
     {
         StackPanel page = GalleryHelpers.CreatePage(
-            "Pagination (NaivePagination)",
-            "Navigates multi-page datasets with previous/next controls and ellipsis page compression."
+            T("Pagination (NaivePagination)"),
+            T(
+                "Navigates multi-page datasets with previous/next controls and ellipsis page compression."
+            )
         );
 
-        NaiveText pageReadout = new NaiveText("Current Page: 1 / 20").SetDepth(
+        NaiveText pageReadout = new NaiveText(F("Current Page: {0} / {1}", 1, 20)).SetDepth(
             NaiveTypographyDepth.Depth3
         );
         NaivePagination pagination = new(1, 20);
         pagination.PageChanged += p =>
-            pageReadout.Text = $"Current Page: {p} / {pagination.PageCount}";
+            pageReadout.Text = F("Current Page: {0} / {1}", p, pagination.PageCount);
 
         StackPanel body1 = GalleryHelpers.CreateVerticalStack();
         body1.Add(pagination);
         body1.Add(pageReadout);
-        page.Add(new NaiveCard("20-Page Navigation").Body(body1));
+        page.Add(new NaiveCard(T("20-Page Navigation")).Body(body1));
 
         NaivePagination compact = new(3, 6);
-        page.Add(new NaiveCard("Compact 6-Page Navigation").Body(compact));
+        page.Add(new NaiveCard(T("Compact 6-Page Navigation")).Body(compact));
 
         return page;
     }
@@ -350,22 +377,24 @@ internal static class NavigationPages
     internal static Element BuildSteps()
     {
         StackPanel page = GalleryHelpers.CreatePage(
-            "Steps (NaiveSteps)",
-            "Guides users through multi-stage workflows with Wait, Process, Finish, and Error statuses."
+            T("Steps (NaiveSteps)"),
+            T(
+                "Guides users through multi-stage workflows with Wait, Process, Finish, and Error statuses."
+            )
         );
 
         NaiveSteps steps = new NaiveSteps()
-            .AddStep("Design Tokens", "Extract Sketch specs")
-            .AddStep("Theme Engine", "Wire MewUI StyleSheet")
-            .AddStep("Components", "Build NaiveUI controls")
-            .AddStep("Publish", "Ship NativeAOT package")
+            .AddStep(T("Design Tokens"), T("Extract Sketch specs"))
+            .AddStep(T("Theme Engine"), T("Wire MewUI StyleSheet"))
+            .AddStep(T("Components"), T("Build NaiveUI controls"))
+            .AddStep(T("Publish"), T("Ship NativeAOT package"))
             .SetCurrent(2, NaiveStepStatus.Process);
 
         WrapPanel controls = GalleryHelpers.CreateWrapRow();
-        NaiveButton prevBtn = new NaiveButton("Prev").Size(NaiveSize.Small);
+        NaiveButton prevBtn = new NaiveButton(T("Prev")).Size(NaiveSize.Small);
         prevBtn.Click += () =>
             steps.SetCurrent(Math.Max(1, steps.Current - 1), NaiveStepStatus.Process);
-        NaiveButton nextBtn = new NaiveButton("Next")
+        NaiveButton nextBtn = new NaiveButton(T("Next"))
             .Type(NaiveButtonType.Primary)
             .Size(NaiveSize.Small);
         nextBtn.Click += () =>
@@ -373,7 +402,7 @@ internal static class NavigationPages
                 Math.Min(steps.Items.Count + 1, steps.Current + 1),
                 NaiveStepStatus.Process
             );
-        NaiveButton errBtn = new NaiveButton("Mark Error")
+        NaiveButton errBtn = new NaiveButton(T("Mark Error"))
             .Type(NaiveButtonType.Error)
             .Secondary()
             .Size(NaiveSize.Small);
@@ -385,7 +414,7 @@ internal static class NavigationPages
         StackPanel body = GalleryHelpers.CreateVerticalStack(14.0);
         body.Add(steps);
         body.Add(controls);
-        page.Add(new NaiveCard("Interactive Workflow Steps").Body(body));
+        page.Add(new NaiveCard(T("Interactive Workflow Steps")).Body(body));
 
         return page;
     }
@@ -402,8 +431,10 @@ internal static class NavigationPages
     internal static Element BuildTabs(Window owner)
     {
         StackPanel page = GalleryHelpers.CreatePage(
-            "Tabs (NaiveTabs)",
-            "Mirrors n-tabs with VSync sliding active indicators across Line, Bar, Segment, and Card styles, Top/Bottom/Left/Right placements, Prefix/Suffix slots, Addable/Closable cards, and BeforeLeave guards."
+            T("Tabs (NaiveTabs)"),
+            T(
+                "Mirrors n-tabs with VSync sliding active indicators across Line, Bar, Segment, and Card styles, Top/Bottom/Left/Right placements, Prefix/Suffix slots, Addable/Closable cards, and BeforeLeave guards."
+            )
         );
 
         // 1. Line Tabs with Sliding Indicator, Icons, Prefix/Suffix & JustifyContent
@@ -412,36 +443,36 @@ internal static class NavigationPages
             .SetSlots(
                 prefix: new NaiveTag("v2", NaiveStatus.Primary).SetSize(NaiveSize.Small),
                 suffix: GalleryHelpers.CreateActionButton(
-                    "Sync",
+                    T("Sync"),
                     NaiveButtonType.Default,
                     secondary: false,
-                    () => NaiveMessage.Info(owner, "Clicked #suffix slot action!")
+                    () => NaiveMessage.Info(owner, T("Clicked #suffix slot action!"))
                 )
             )
             .AddTab(
                 "oasis",
-                "Oasis",
+                T("Oasis"),
                 new NaiveText(
-                    "Wonderwall — Smooth VSync 2px emerald indicator slides between tabs."
+                    T("Wonderwall — Smooth VSync 2px emerald indicator slides between tabs.")
                 ),
                 icon: NaiveIconKind.Star
             )
             .AddTab(
                 "beatles",
-                "The Beatles",
+                T("The Beatles"),
                 new NaiveText(
-                    "Hey Jude — Supports leading icons, Prefix/Suffix slots, and disabled panes."
+                    T("Hey Jude — Supports leading icons, Prefix/Suffix slots, and disabled panes.")
                 ),
                 icon: NaiveIconKind.Info
             )
             .AddTab(
                 "jay",
-                "Jay Chou",
-                new NaiveText("Fantasy — Matches NaiveUI design system tab typography.")
+                T("Jay Chou"),
+                new NaiveText(T("Fantasy — Matches NaiveUI design system tab typography."))
             )
-            .AddTab("locked", "Disabled", null, disabled: true);
+            .AddTab("locked", T("Disabled"), null, disabled: true);
         page.Add(
-            new NaiveCard("Line Tabs (Sliding Indicator, Icons & Prefix/Suffix)").Body(lineTabs)
+            new NaiveCard(T("Line Tabs (Sliding Indicator, Icons & Prefix/Suffix)")).Body(lineTabs)
         );
 
         // 2. Bar Tabs with Space-Evenly Justify & Segment Pill Tabs
@@ -450,27 +481,27 @@ internal static class NavigationPages
             .SetJustifyContent(NaiveTabJustify.SpaceEvenly)
             .AddTab(
                 "b1",
-                "Overview",
-                new NaiveText("Bar style omits the full-width bottom divider track.")
+                T("Overview"),
+                new NaiveText(T("Bar style omits the full-width bottom divider track."))
             )
             .AddTab(
                 "b2",
-                "Metrics",
-                new NaiveText("Tabs distribute evenly via JustifyContent.SpaceEvenly.")
+                T("Metrics"),
+                new NaiveText(T("Tabs distribute evenly via JustifyContent.SpaceEvenly."))
             )
-            .AddTab("b3", "Logs", new NaiveText("Smooth animated bar follows selection."));
-        page.Add(new NaiveCard("Bar Tabs (SpaceEvenly)").Body(barTabs));
+            .AddTab("b3", T("Logs"), new NaiveText(T("Smooth animated bar follows selection.")));
+        page.Add(new NaiveCard(T("Bar Tabs (SpaceEvenly)")).Body(barTabs));
 
         NaiveTabs segmentTabs = new NaiveTabs()
             .SetType(NaiveTabType.Segment)
             .AddTab(
                 "daily",
-                "Daily",
-                new NaiveText("Daily metrics summary with sliding pill indicator.")
+                T("Daily"),
+                new NaiveText(T("Daily metrics summary with sliding pill indicator."))
             )
-            .AddTab("weekly", "Weekly", new NaiveText("Weekly aggregate report."))
-            .AddTab("monthly", "Monthly", new NaiveText("Monthly overview dashboard."));
-        page.Add(new NaiveCard("Animated Segment Tabs").Body(segmentTabs));
+            .AddTab("weekly", T("Weekly"), new NaiveText(T("Weekly aggregate report.")))
+            .AddTab("monthly", T("Monthly"), new NaiveText(T("Monthly overview dashboard.")));
+        page.Add(new NaiveCard(T("Animated Segment Tabs")).Body(segmentTabs));
 
         // 3. Dynamic Addable & Closable Card Tabs
         int nextTabNumber = 4;
@@ -478,22 +509,28 @@ internal static class NavigationPages
             .SetType(NaiveTabType.Card)
             .Closable()
             .Addable()
-            .AddTab("tab1", "Document 1", new NaiveText("Closable card tab #1."))
-            .AddTab("tab2", "Document 2", new NaiveText("Closable card tab #2."))
-            .AddTab("tab3", "Pinned", new NaiveText("Non-closable pinned tab."), closable: false);
-        cardTabs.TabClosed += (pane, _) => NaiveMessage.Warning(owner, $"Closed tab: {pane.Title}");
+            .AddTab("tab1", F("Document {0}", 1), new NaiveText(F("Closable card tab #{0}.", 1)))
+            .AddTab("tab2", F("Document {0}", 2), new NaiveText(F("Closable card tab #{0}.", 2)))
+            .AddTab(
+                "tab3",
+                T("Pinned"),
+                new NaiveText(T("Non-closable pinned tab.")),
+                closable: false
+            );
+        cardTabs.TabClosed += (pane, _) =>
+            NaiveMessage.Warning(owner, F("Closed tab: {0}", pane.Title));
         cardTabs.TabAdded += () =>
         {
             int num = nextTabNumber++;
             string key = $"tab{num}";
             cardTabs.AddTab(
                 key,
-                $"Document {num}",
-                new NaiveText($"Dynamically created tab #{num}.")
+                F("Document {0}", num),
+                new NaiveText(F("Dynamically created tab #{0}.", num))
             );
             cardTabs.SelectKey(key);
         };
-        page.Add(new NaiveCard("Addable & Closable Card Tabs").Body(cardTabs));
+        page.Add(new NaiveCard(T("Addable & Closable Card Tabs")).Body(cardTabs));
 
         // 4. Placement (Top / Bottom / Left / Right) & BeforeLeave Guard
         StackPanel placementBody = GalleryHelpers.CreateVerticalStack(12.0);
@@ -502,14 +539,18 @@ internal static class NavigationPages
             .SetPlacement(NaiveTabPlacement.Left)
             .AddTab(
                 "p1",
-                "General",
-                new NaiveText("General configuration panel (switch placement buttons above).")
+                T("General"),
+                new NaiveText(T("General configuration panel (switch placement buttons above)."))
             )
-            .AddTab("p2", "Appearance", new NaiveText("Appearance and theme customization panel."))
+            .AddTab(
+                "p2",
+                T("Appearance"),
+                new NaiveText(T("Appearance and theme customization panel."))
+            )
             .AddTab(
                 "p3",
-                "Protected",
-                new NaiveText("Protected tab — guarded when BeforeLeave is enabled.")
+                T("Protected"),
+                new NaiveText(T("Protected tab — guarded when BeforeLeave is enabled."))
             );
 
         NaiveSwitch guardSwitch = new(false);
@@ -517,7 +558,7 @@ internal static class NavigationPages
         {
             if (guardSwitch.IsChecked && nextKey == "p3")
             {
-                NaiveMessage.Warning(owner, "BeforeLeave blocked switching to Protected tab!");
+                NaiveMessage.Warning(owner, T("BeforeLeave blocked switching to Protected tab!"));
                 return false;
             }
 
@@ -536,9 +577,17 @@ internal static class NavigationPages
         )
         {
             NaiveTabPlacement captured = pl;
+            string placementLabel = captured switch
+            {
+                NaiveTabPlacement.Top => T("Top"),
+                NaiveTabPlacement.Bottom => T("Bottom"),
+                NaiveTabPlacement.Left => T("Left"),
+                NaiveTabPlacement.Right => T("Right"),
+                _ => captured.ToString(),
+            };
             placeBtns.Add(
                 GalleryHelpers.CreateActionButton(
-                    captured.ToString(),
+                    placementLabel,
                     NaiveButtonType.Default,
                     secondary: false,
                     () => placedTabs.Placement = captured
@@ -546,13 +595,13 @@ internal static class NavigationPages
             );
         }
 
-        placeBtns.Add(new NaiveText("Block 'Protected' (BeforeLeave):"));
+        placeBtns.Add(new NaiveText(T("Block 'Protected' (BeforeLeave):")));
         placeBtns.Add(guardSwitch);
 
         placementBody.Add(placeBtns);
         placementBody.Add(placedTabs);
         page.Add(
-            new NaiveCard("Placements (Top / Bottom / Left / Right) & BeforeLeave").Body(
+            new NaiveCard(T("Placements (Top / Bottom / Left / Right) & BeforeLeave")).Body(
                 placementBody
             )
         );

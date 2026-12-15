@@ -10,4 +10,11 @@
     <PackageReference Include="Aprillz.MewUI" />
     <ProjectReference Include="..\..\src\MewUI.NaiveUI\MewUI.NaiveUI.csproj" />
   </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource
+      Include="Localization\*.json"
+      LogicalName="MewUI.NaiveUI.Gallery.Localization.%(Filename)%(Extension)"
+    />
+  </ItemGroup>
 </Project>

@@ -1,6 +1,7 @@
 using Aprillz.MewUI;
 using Aprillz.MewUI.Controls;
 using MewUI.NaiveUI.Controls;
+using static MewUI.NaiveUI.Gallery.Localization.GalleryI18n;
 
 namespace MewUI.NaiveUI.Gallery.Pages;
 
@@ -22,69 +23,73 @@ internal static class FeedbackPages
     internal static Element BuildAlert(Window owner)
     {
         StackPanel page = GalleryHelpers.CreatePage(
-            "Alert (NaiveAlert)",
-            "Inline feedback banners supporting semantic types, smooth VSync dismiss transitions, BeforeClose guards, borderless style, and #header / #icon slots."
+            T("Alert (NaiveAlert)"),
+            T(
+                "Inline feedback banners supporting semantic types, smooth VSync dismiss transitions, BeforeClose guards, borderless style, and #header / #icon slots."
+            )
         );
 
         // 1. Semantic alerts
         StackPanel alertStack = GalleryHelpers.CreateVerticalStack(10.0);
         alertStack.Add(
             new NaiveAlert(
-                "Default Alert",
-                "Neutral container surface for general notices.",
+                T("Default Alert"),
+                T("Neutral container surface for general notices."),
                 NaiveStatus.Default
             )
         );
         alertStack.Add(
             new NaiveAlert(
-                "Info Alert",
-                "Informational banner styled from Sketch light/dark tokens.",
+                T("Info Alert"),
+                T("Informational banner styled from Sketch light/dark tokens."),
                 NaiveStatus.Info
             )
         );
         alertStack.Add(
             new NaiveAlert(
-                "Success Alert",
-                "Your changes have been synchronized.",
+                T("Success Alert"),
+                T("Your changes have been synchronized."),
                 NaiveStatus.Success
             )
         );
         alertStack.Add(
             new NaiveAlert(
-                "Warning Alert",
-                "Review pending breaking changes before publishing.",
+                T("Warning Alert"),
+                T("Review pending breaking changes before publishing."),
                 NaiveStatus.Warning
             )
         );
         alertStack.Add(
             new NaiveAlert(
-                "Error Alert",
-                "Connection timed out. Please retry shortly.",
+                T("Error Alert"),
+                T("Connection timed out. Please retry shortly."),
                 NaiveStatus.Error
             )
         );
-        page.Add(new NaiveCard("Semantic Types").Body(alertStack));
+        page.Add(new NaiveCard(T("Semantic Types")).Body(alertStack));
 
         // 2. Closable with VSync dismiss animation, Restore, and BeforeClose guard
         NaiveAlert animAlert = new NaiveAlert(
-            "Animated Closable Alert",
-            "Clicking the close button smoothly fades and collapses this banner via MewUI's VSync AnimationClock.",
+            T("Animated Closable Alert"),
+            T(
+                "Clicking the close button smoothly fades and collapses this banner via MewUI's VSync AnimationClock."
+            ),
             NaiveStatus.Success
         ).Closable();
         animAlert.AfterLeave += () =>
-            NaiveMessage.Info(owner, "NaiveAlert finished AfterLeave animation.");
+            NaiveMessage.Info(owner, T("NaiveAlert finished AfterLeave animation."));
 
         bool allowClose = false;
         NaiveAlert guardedAlert = new NaiveAlert(
-            "Guarded Alert (BeforeClose)",
-            "Dismissal is blocked until the checkbox below allows closing.",
+            T("Guarded Alert (BeforeClose)"),
+            T("Dismissal is blocked until the checkbox below allows closing."),
             NaiveStatus.Warning
         ).Closable();
         guardedAlert.BeforeClose = () =>
         {
             if (!allowClose)
             {
-                NaiveMessage.Warning(owner, "BeforeClose returned false — close cancelled!");
+                NaiveMessage.Warning(owner, T("BeforeClose returned false — close cancelled!"));
                 return false;
             }
 
@@ -93,12 +98,12 @@ internal static class FeedbackPages
 
         CheckBox allowCheck = new()
         {
-            Content = new TextBlock { Text = "Allow closing guarded alert" },
+            Content = new TextBlock { Text = T("Allow closing guarded alert") },
             IsChecked = false,
         };
         allowCheck.CheckedChanged += checkedVal => allowClose = checkedVal == true;
 
-        NaiveButton restoreBtn = new NaiveButton("Restore Alerts")
+        NaiveButton restoreBtn = new NaiveButton(T("Restore Alerts"))
             .Type(NaiveButtonType.Primary)
             .Secondary()
             .Size(NaiveSize.Small);
@@ -117,29 +122,35 @@ internal static class FeedbackPages
         closableStack.Add(animAlert);
         closableStack.Add(guardedAlert);
         page.Add(
-            new NaiveCard("Closable Animation, AfterLeave & BeforeClose Guard").Body(closableStack)
+            new NaiveCard(T("Closable Animation, AfterLeave & BeforeClose Guard")).Body(
+                closableStack
+            )
         );
 
         // 3. Borderless, No-Icon, Single-Line, and Custom #header / #icon Slots
         StackPanel customStack = GalleryHelpers.CreateVerticalStack(10.0);
         customStack.Add(
             new NaiveAlert(
-                "Borderless Info Alert",
-                "Bordered(false) removes the outer outline while preserving subtle semantic tint.",
+                T("Borderless Info Alert"),
+                T(
+                    "Bordered(false) removes the outer outline while preserving subtle semantic tint."
+                ),
                 NaiveStatus.Info
             ).Bordered(false)
         );
         customStack.Add(
             new NaiveAlert(
                 string.Empty,
-                "Single-line alert without a title automatically vertically centers its leading icon.",
+                T(
+                    "Single-line alert without a title automatically vertically centers its leading icon."
+                ),
                 NaiveStatus.Success
             )
         );
         customStack.Add(
             new NaiveAlert(
-                "No-Icon Banner",
-                "ShowIcon = false hides the leading icon completely for compact notices.",
+                T("No-Icon Banner"),
+                T("ShowIcon = false hides the leading icon completely for compact notices."),
                 NaiveStatus.Warning
             )
             {
@@ -153,7 +164,7 @@ internal static class FeedbackPages
             Spacing = 8.0,
             VerticalAlignment = VerticalAlignment.Center,
         };
-        customHeader.Add(new NaiveText("Custom #header Slot").Strong());
+        customHeader.Add(new NaiveText(T("Custom #header Slot")).Strong());
         customHeader.Add(new NaiveTag("v2.0", NaiveStatus.Info).SetSize(NaiveSize.Small).Round());
 
         customStack.Add(
@@ -163,12 +174,14 @@ internal static class FeedbackPages
                 .SetHeader(customHeader)
                 .SetContent(
                     new NaiveText(
-                        "Both the leading #icon slot and #header slot accept arbitrary MewUI controls."
+                        T(
+                            "Both the leading #icon slot and #header slot accept arbitrary MewUI controls."
+                        )
                     )
                 )
         );
         page.Add(
-            new NaiveCard("Borderless, Single-Line, No Icon & Custom Slots").Body(customStack)
+            new NaiveCard(T("Borderless, Single-Line, No Icon & Custom Slots")).Body(customStack)
         );
 
         return page;
@@ -186,8 +199,10 @@ internal static class FeedbackPages
     internal static Element BuildDrawer(Window owner)
     {
         StackPanel page = GalleryHelpers.CreatePage(
-            "Drawer (NaiveDrawer)",
-            "Edge-docked sliding overlay panels with smooth VSync enter/leave transitions across all four edges."
+            T("Drawer (NaiveDrawer)"),
+            T(
+                "Edge-docked sliding overlay panels with smooth VSync enter/leave transitions across all four edges."
+            )
         );
 
         WrapPanel drawerRow = GalleryHelpers.CreateWrapRow();
@@ -196,7 +211,7 @@ internal static class FeedbackPages
             NaiveDrawerPlacement edge = placement;
             drawerRow.Add(
                 GalleryHelpers.CreateActionButton(
-                    $"Open {edge} Drawer",
+                    F("Open {0} Drawer", T(edge.ToString())),
                     NaiveButtonType.Primary,
                     secondary: edge != NaiveDrawerPlacement.Right,
                     () => OpenSampleDrawer(owner, edge)
@@ -204,7 +219,7 @@ internal static class FeedbackPages
             );
         }
 
-        page.Add(new NaiveCard("Placement (Right / Left / Top / Bottom)").Body(drawerRow));
+        page.Add(new NaiveCard(T("Placement (Right / Left / Top / Bottom)")).Body(drawerRow));
         return page;
     }
 
@@ -220,52 +235,56 @@ internal static class FeedbackPages
     internal static Element BuildMessage(Window owner)
     {
         StackPanel page = GalleryHelpers.CreatePage(
-            "Message (NaiveMessage)",
-            "Lightweight top-stacked OverlayLayer toasts with zero-jitter VSync slide animations and auto-dismiss."
+            T("Message (NaiveMessage)"),
+            T(
+                "Lightweight top-stacked OverlayLayer toasts with zero-jitter VSync slide animations and auto-dismiss."
+            )
         );
 
         WrapPanel msgRow = GalleryHelpers.CreateWrapRow();
         msgRow.Add(
-            new NaiveButton("Info")
+            new NaiveButton(T("Info"))
                 .Type(NaiveButtonType.Info)
                 .Secondary()
                 .Also(b =>
-                    b.Click += () => NaiveMessage.Info(owner, "This is a NaiveUI info message.")
+                    b.Click += () => NaiveMessage.Info(owner, T("This is a NaiveUI info message."))
                 )
         );
         msgRow.Add(
-            new NaiveButton("Success")
+            new NaiveButton(T("Success"))
                 .Type(NaiveButtonType.Success)
                 .Secondary()
                 .Also(b =>
                     b.Click += () =>
                         NaiveMessage.Success(
                             owner,
-                            "Operation completed successfully!",
+                            T("Operation completed successfully!"),
                             closable: true
                         )
                 )
         );
         msgRow.Add(
-            new NaiveButton("Warning")
+            new NaiveButton(T("Warning"))
                 .Type(NaiveButtonType.Warning)
                 .Secondary()
                 .Also(b =>
-                    b.Click += () => NaiveMessage.Warning(owner, "Disk quota is almost full.")
+                    b.Click += () => NaiveMessage.Warning(owner, T("Disk quota is almost full."))
                 )
         );
         msgRow.Add(
-            new NaiveButton("Error")
+            new NaiveButton(T("Error"))
                 .Type(NaiveButtonType.Error)
                 .Secondary()
-                .Also(b => b.Click += () => NaiveMessage.Error(owner, "Failed to reach server."))
+                .Also(b => b.Click += () => NaiveMessage.Error(owner, T("Failed to reach server.")))
         );
         msgRow.Add(
-            new NaiveButton("Loading")
+            new NaiveButton(T("Loading"))
                 .Dashed()
-                .Also(b => b.Click += () => NaiveMessage.Loading(owner, "Syncing design tokens..."))
+                .Also(b =>
+                    b.Click += () => NaiveMessage.Loading(owner, T("Syncing design tokens..."))
+                )
         );
-        page.Add(new NaiveCard("Toast Types").Body(msgRow));
+        page.Add(new NaiveCard(T("Toast Types")).Body(msgRow));
 
         return page;
     }
@@ -282,13 +301,15 @@ internal static class FeedbackPages
     internal static Element BuildModal(Window owner)
     {
         StackPanel page = GalleryHelpers.CreatePage(
-            "Modal (NaiveModal)",
-            "Supports both in-window OverlayLayer modals and native OS Window.ShowDialogAsync modal dialogs."
+            T("Modal (NaiveModal)"),
+            T(
+                "Supports both in-window OverlayLayer modals and native OS Window.ShowDialogAsync modal dialogs."
+            )
         );
 
         WrapPanel modalRow = GalleryHelpers.CreateWrapRow();
 
-        NaiveButton overlayModalBtn = new NaiveButton("Overlay Modal").Type(
+        NaiveButton overlayModalBtn = new NaiveButton(T("Overlay Modal")).Type(
             NaiveButtonType.Primary
         );
         overlayModalBtn.Click += async () =>
@@ -297,58 +318,67 @@ internal static class FeedbackPages
                 owner,
                 new NaiveModalOptions
                 {
-                    Title = "NaiveUI Overlay Modal",
-                    Message =
-                        "Mounted directly into Window.OverlayLayer with a translucent mask scrim, click-outside dismissal, and Escape key handling.",
-                    PositiveText = "Accept",
-                    NegativeText = "Cancel",
+                    Title = T("NaiveUI Overlay Modal"),
+                    Message = T(
+                        "Mounted directly into Window.OverlayLayer with a translucent mask scrim, click-outside dismissal, and Escape key handling."
+                    ),
+                    PositiveText = T("Accept"),
+                    NegativeText = T("Cancel"),
                 }
             );
-            NaiveMessage.Info(owner, ok ? "Overlay modal accepted." : "Overlay modal cancelled.");
+            NaiveMessage.Info(
+                owner,
+                ok ? T("Overlay modal accepted.") : T("Overlay modal cancelled.")
+            );
         };
 
-        NaiveButton dangerDialogBtn = new NaiveButton("Danger Confirm")
+        NaiveButton dangerDialogBtn = new NaiveButton(T("Danger Confirm"))
             .Type(NaiveButtonType.Error)
             .Secondary();
         dangerDialogBtn.Click += async () =>
         {
             bool ok = await NaiveModal.ConfirmAsync(
                 owner,
-                "Delete Workspace?",
-                "This action cannot be undone. All local snapshots will be cleared.",
+                T("Delete Workspace?"),
+                T("This action cannot be undone. All local snapshots will be cleared."),
                 NaiveStatus.Error,
-                "Delete",
-                "Keep"
+                T("Delete"),
+                T("Keep")
             );
             if (ok)
             {
-                NaiveMessage.Error(owner, "Confirmed destructive action.");
+                NaiveMessage.Error(owner, T("Confirmed destructive action."));
             }
             else
             {
-                NaiveMessage.Success(owner, "Action safely cancelled.");
+                NaiveMessage.Success(owner, T("Action safely cancelled."));
             }
         };
 
-        NaiveButton nativeDialogBtn = new NaiveButton("Native OS Dialog Window").Dashed();
+        NaiveButton nativeDialogBtn = new NaiveButton(T("Native OS Dialog Window")).Dashed();
         nativeDialogBtn.Click += async () =>
         {
             bool ok = await NaiveModal.ConfirmAsync(
                 owner,
-                "Native ShowDialogAsync Mode",
-                "This modal uses MewUI's native OS Window.ShowDialogAsync with NaiveUI styling applied.",
+                T("Native ShowDialogAsync Mode"),
+                T(
+                    "This modal uses MewUI's native OS Window.ShowDialogAsync with NaiveUI styling applied."
+                ),
                 NaiveStatus.Info,
-                "OK",
-                "Cancel",
+                T("OK"),
+                T("Cancel"),
                 NaiveModalMode.DialogWindow
             );
-            NaiveMessage.Info(owner, ok ? "Native dialog confirmed." : "Native dialog cancelled.");
+            NaiveMessage.Info(
+                owner,
+                ok ? T("Native dialog confirmed.") : T("Native dialog cancelled.")
+            );
         };
 
         modalRow.Add(overlayModalBtn);
         modalRow.Add(dangerDialogBtn);
         modalRow.Add(nativeDialogBtn);
-        page.Add(new NaiveCard("Overlay Modal, Danger Confirm & Native Dialog").Body(modalRow));
+        page.Add(new NaiveCard(T("Overlay Modal, Danger Confirm & Native Dialog")).Body(modalRow));
 
         return page;
     }
@@ -365,21 +395,25 @@ internal static class FeedbackPages
     internal static Element BuildNotification(Window owner)
     {
         StackPanel page = GalleryHelpers.CreatePage(
-            "Notification (NaiveNotification)",
-            "Rich corner-stacked notifications with semantic icons, metadata timestamps, and auto or manual dismissal."
+            T("Notification (NaiveNotification)"),
+            T(
+                "Rich corner-stacked notifications with semantic icons, metadata timestamps, and auto or manual dismissal."
+            )
         );
 
         WrapPanel notifRow = GalleryHelpers.CreateWrapRow();
         notifRow.Add(
             GalleryHelpers.CreateActionButton(
-                "Top-Right Success",
+                T("Top-Right Success"),
                 NaiveButtonType.Success,
                 true,
                 () =>
                     NaiveNotification.Create(
                         owner,
-                        "Deployment Complete",
-                        "MewUI.NaiveUI packages built with zero warnings across net8.0 and net10.0.",
+                        T("Deployment Complete"),
+                        T(
+                            "MewUI.NaiveUI packages built with zero warnings across net8.0 and net10.0."
+                        ),
                         NaiveStatus.Success,
                         meta: "2026-12-13 12:00",
                         placement: NaiveNotificationPlacement.TopRight
@@ -387,27 +421,27 @@ internal static class FeedbackPages
             )
         );
         notifRow.Add(
-            GalleryHelpers.CreateActionButton("Top-Left Info", NaiveButtonType.Info, true, () =>
+            GalleryHelpers.CreateActionButton(T("Top-Left Info"), NaiveButtonType.Info, true, () =>
                 NaiveNotification.Create(
                     owner,
-                    "Theme Synchronized",
-                    "Palette tokens automatically adapt between Light and Dark modes.",
+                    T("Theme Synchronized"),
+                    T("Palette tokens automatically adapt between Light and Dark modes."),
                     NaiveStatus.Info,
-                    meta: "Just now",
+                    meta: T("Just now"),
                     placement: NaiveNotificationPlacement.TopLeft
                 )
             )
         );
         notifRow.Add(
             GalleryHelpers.CreateActionButton(
-                "Bottom-Right Warning",
+                T("Bottom-Right Warning"),
                 NaiveButtonType.Warning,
                 true,
                 () =>
                     NaiveNotification.Create(
                         owner,
-                        "Quota Warning",
-                        "Cache utilization has reached 85% of the configured budget.",
+                        T("Quota Warning"),
+                        T("Cache utilization has reached 85% of the configured budget."),
                         NaiveStatus.Warning,
                         placement: NaiveNotificationPlacement.BottomRight
                     )
@@ -415,21 +449,21 @@ internal static class FeedbackPages
         );
         notifRow.Add(
             GalleryHelpers.CreateActionButton(
-                "Bottom-Left Persistent Error",
+                T("Bottom-Left Persistent Error"),
                 NaiveButtonType.Error,
                 true,
                 () =>
                     NaiveNotification.Create(
                         owner,
-                        "Sync Interrupted",
-                        "Unable to connect to remote endpoint. Click close to dismiss.",
+                        T("Sync Interrupted"),
+                        T("Unable to connect to remote endpoint. Click close to dismiss."),
                         NaiveStatus.Error,
                         placement: NaiveNotificationPlacement.BottomLeft,
                         durationMs: 0
                     )
             )
         );
-        page.Add(new NaiveCard("Four-Corner Notification Stacks").Body(notifRow));
+        page.Add(new NaiveCard(T("Four-Corner Notification Stacks")).Body(notifRow));
 
         return page;
     }
@@ -446,36 +480,38 @@ internal static class FeedbackPages
     internal static Element BuildPopconfirm(Window owner)
     {
         StackPanel page = GalleryHelpers.CreatePage(
-            "Popconfirm (NaivePopconfirm)",
-            "Anchored inline confirmation bubble with exact post-layout placement, semantic icons, custom #icon/#action slots, nullable buttons, and BeforeConfirm guards."
+            T("Popconfirm (NaivePopconfirm)"),
+            T(
+                "Anchored inline confirmation bubble with exact post-layout placement, semantic icons, custom #icon/#action slots, nullable buttons, and BeforeConfirm guards."
+            )
         );
 
         // 1. Basic semantic triggers
         NaivePopconfirm deleteConfirm = new NaivePopconfirm(
-            new NaiveButton("Delete Record").Type(NaiveButtonType.Error).Secondary(),
-            "Are you sure you want to permanently delete this item?"
+            new NaiveButton(T("Delete Record")).Type(NaiveButtonType.Error).Secondary(),
+            T("Are you sure you want to permanently delete this item?")
         )
             .SetStatus(NaiveStatus.Error)
-            .SetPositiveText("Delete")
-            .SetNegativeText("Keep");
+            .SetPositiveText(T("Delete"))
+            .SetNegativeText(T("Keep"));
         deleteConfirm.Confirmed += () =>
-            NaiveMessage.Error(owner, "Record deleted via Popconfirm.");
-        deleteConfirm.Cancelled += () => NaiveMessage.Info(owner, "Deletion cancelled.");
+            NaiveMessage.Error(owner, T("Record deleted via Popconfirm."));
+        deleteConfirm.Cancelled += () => NaiveMessage.Info(owner, T("Deletion cancelled."));
 
         NaivePopconfirm publishConfirm = new NaivePopconfirm(
-            new NaiveButton("Publish Build").Type(NaiveButtonType.Primary).Secondary(),
-            "Publish this release to production channels?"
+            new NaiveButton(T("Publish Build")).Type(NaiveButtonType.Primary).Secondary(),
+            T("Publish this release to production channels?")
         )
             .SetStatus(NaiveStatus.Warning)
-            .SetPositiveText("Publish")
-            .SetNegativeText("Not Yet");
-        publishConfirm.Confirmed += () => NaiveMessage.Success(owner, "Release published!");
-        publishConfirm.Cancelled += () => NaiveMessage.Info(owner, "Publish aborted.");
+            .SetPositiveText(T("Publish"))
+            .SetNegativeText(T("Not Yet"));
+        publishConfirm.Confirmed += () => NaiveMessage.Success(owner, T("Release published!"));
+        publishConfirm.Cancelled += () => NaiveMessage.Info(owner, T("Publish aborted."));
 
         WrapPanel basicRow = GalleryHelpers.CreateWrapRow(14.0);
         basicRow.Add(deleteConfirm);
         basicRow.Add(publishConfirm);
-        page.Add(new NaiveCard("Basic Semantic Popconfirm").Body(basicRow));
+        page.Add(new NaiveCard(T("Basic Semantic Popconfirm")).Body(basicRow));
 
         // 2. Placements (Top / Bottom / Left / Right)
         WrapPanel placementRow = GalleryHelpers.CreateWrapRow(14.0);
@@ -483,46 +519,50 @@ internal static class FeedbackPages
         {
             NaivePopconfirmPlacement dir = placement;
             NaivePopconfirm pc = new NaivePopconfirm(
-                new NaiveButton($"Placement: {dir}").Size(NaiveSize.Small),
-                $"Anchored to the {dir} edge of the trigger (auto-flips near viewport bounds)."
+                new NaiveButton(F("Placement: {0}", T(dir.ToString()))).Size(NaiveSize.Small),
+                F(
+                    "Anchored to the {0} edge of the trigger (auto-flips near viewport bounds).",
+                    T(dir.ToString())
+                )
             ).SetPlacement(dir);
-            pc.Confirmed += () => NaiveMessage.Success(owner, $"Confirmed ({dir}).");
+            pc.Confirmed += () =>
+                NaiveMessage.Success(owner, F("Confirmed ({0}).", T(dir.ToString())));
             placementRow.Add(pc);
         }
 
         NaivePopconfirm noArrowConfirm = new NaivePopconfirm(
-            new NaiveButton("No Arrow").Size(NaiveSize.Small).Quaternary(),
-            "ShowArrow = false renders a clean shadow card without a directional pointer."
+            new NaiveButton(T("No Arrow")).Size(NaiveSize.Small).Quaternary(),
+            T("ShowArrow = false renders a clean shadow card without a directional pointer.")
         )
             .SetShowArrow(false)
             .SetPlacement(NaivePopconfirmPlacement.Top);
-        noArrowConfirm.Confirmed += () => NaiveMessage.Success(owner, "Confirmed (No Arrow).");
+        noArrowConfirm.Confirmed += () => NaiveMessage.Success(owner, T("Confirmed (No Arrow)."));
         placementRow.Add(noArrowConfirm);
 
         page.Add(
-            new NaiveCard("Placements & Directional Arrow (Top / Bottom / Left / Right)").Body(
+            new NaiveCard(T("Placements & Directional Arrow (Top / Bottom / Left / Right)")).Body(
                 placementRow
             )
         );
 
         // 3. Custom Icon, No Icon, Single Button (NegativeText = null), and Custom #action Slot
         NaivePopconfirm customIconConfirm = new NaivePopconfirm(
-            new NaiveButton("Custom Icon").Type(NaiveButtonType.Info).Secondary(),
-            "Promote this branch to featured release?"
+            new NaiveButton(T("Custom Icon")).Type(NaiveButtonType.Info).Secondary(),
+            T("Promote this branch to featured release?")
         )
             .SetIcon(new NaiveIcon(NaiveIconKind.Star, 18.0).SetColor(Color.FromHex("#722ED1")))
-            .SetPositiveText("Promote")
-            .SetNegativeText("Later");
-        customIconConfirm.Confirmed += () => NaiveMessage.Success(owner, "Branch promoted!");
+            .SetPositiveText(T("Promote"))
+            .SetNegativeText(T("Later"));
+        customIconConfirm.Confirmed += () => NaiveMessage.Success(owner, T("Branch promoted!"));
 
         NaivePopconfirm noIconConfirm = new NaivePopconfirm(
-            new NaiveButton("No Icon & Confirm Only").Dashed(),
-            "Acknowledge this notice? NegativeText is null so only Confirm appears."
+            new NaiveButton(T("No Icon & Confirm Only")).Dashed(),
+            T("Acknowledge this notice? NegativeText is null so only Confirm appears.")
         )
             .SetShowIcon(false)
-            .SetPositiveText("Got It")
+            .SetPositiveText(T("Got It"))
             .SetNegativeText(null);
-        noIconConfirm.Confirmed += () => NaiveMessage.Info(owner, "Notice acknowledged.");
+        noIconConfirm.Confirmed += () => NaiveMessage.Info(owner, T("Notice acknowledged."));
 
         NaivePopconfirm customActionConfirm = null!;
         StackPanel customFooter = new()
@@ -531,26 +571,26 @@ internal static class FeedbackPages
             Spacing = 6.0,
             HorizontalAlignment = HorizontalAlignment.Right,
         };
-        NaiveButton customSkipBtn = new NaiveButton("Skip").Size(NaiveSize.Tiny).Quaternary();
+        NaiveButton customSkipBtn = new NaiveButton(T("Skip")).Size(NaiveSize.Tiny).Quaternary();
         customSkipBtn.Click += () =>
         {
             customActionConfirm.Close();
-            NaiveMessage.Info(owner, "Skipped via custom #action slot.");
+            NaiveMessage.Info(owner, T("Skipped via custom #action slot."));
         };
-        NaiveButton customApplyBtn = new NaiveButton("Apply Now")
+        NaiveButton customApplyBtn = new NaiveButton(T("Apply Now"))
             .Type(NaiveButtonType.Success)
             .Size(NaiveSize.Tiny);
         customApplyBtn.Click += () =>
         {
             customActionConfirm.Close();
-            NaiveMessage.Success(owner, "Applied via custom #action slot!");
+            NaiveMessage.Success(owner, T("Applied via custom #action slot!"));
         };
         customFooter.Add(customSkipBtn);
         customFooter.Add(customApplyBtn);
 
         customActionConfirm = new NaivePopconfirm(
-            new NaiveButton("Custom #action Slot").Type(NaiveButtonType.Success).Secondary(),
-            "Choose a custom footer action:"
+            new NaiveButton(T("Custom #action Slot")).Type(NaiveButtonType.Success).Secondary(),
+            T("Choose a custom footer action:")
         )
             .SetStatus(NaiveStatus.Info)
             .SetAction(customFooter);
@@ -560,7 +600,7 @@ internal static class FeedbackPages
         advancedRow.Add(noIconConfirm);
         advancedRow.Add(customActionConfirm);
         page.Add(
-            new NaiveCard("Custom #icon, No Icon, Nullable Button & Custom #action").Body(
+            new NaiveCard(T("Custom #icon, No Icon, Nullable Button & Custom #action")).Body(
                 advancedRow
             )
         );
@@ -577,35 +617,37 @@ internal static class FeedbackPages
     internal static Element BuildPopover()
     {
         StackPanel page = GalleryHelpers.CreatePage(
-            "Popover (NaivePopover)",
-            "Floating anchored overlay card with directional pointer arrows, 12-way placements, Click / Hover / Focus / Manual triggers, and rich custom content."
+            T("Popover (NaivePopover)"),
+            T(
+                "Floating anchored overlay card with directional pointer arrows, 12-way placements, Click / Hover / Focus / Manual triggers, and rich custom content."
+            )
         );
 
         // 1. Triggers (Hover, Click, Focus, Manual)
         NaivePopover hoverPopover = new NaivePopover(
-            new NaiveButton("Hover").Secondary(),
-            "Triggered on hover with a directional arrow and KeepAliveOnHover enabled.",
+            new NaiveButton(T("Hover")).Secondary(),
+            T("Triggered on hover with a directional arrow and KeepAliveOnHover enabled."),
             NaivePopoverTrigger.Hover
         );
 
         NaivePopover clickPopover = new NaivePopover(
-            new NaiveButton("Click").Type(NaiveButtonType.Info).Secondary(),
-            "Click outside or press Escape to dismiss this floating NaivePopover.",
+            new NaiveButton(T("Click")).Type(NaiveButtonType.Info).Secondary(),
+            T("Click outside or press Escape to dismiss this floating NaivePopover."),
             NaivePopoverTrigger.Click
         );
 
         NaivePopover focusPopover = new NaivePopover(
-            new NaiveInput("Focus me to open popover...") { Width = 210.0 },
-            "Opened automatically while the input holds keyboard focus.",
+            new NaiveInput(T("Focus me to open popover...")) { Width = 210.0 },
+            T("Opened automatically while the input holds keyboard focus."),
             NaivePopoverTrigger.Focus
         );
 
         NaivePopover manualPopover = new NaivePopover(
-            new NaiveButton("Manual Target").Dashed(),
-            "Controlled programmatically via Open() / Close() / Toggle().",
+            new NaiveButton(T("Manual Target")).Dashed(),
+            T("Controlled programmatically via Open() / Close() / Toggle()."),
             NaivePopoverTrigger.Manual
         );
-        NaiveButton manualToggleBtn = new NaiveButton("Toggle Manual").Size(NaiveSize.Small);
+        NaiveButton manualToggleBtn = new NaiveButton(T("Toggle Manual")).Size(NaiveSize.Small);
         manualToggleBtn.Click += () => manualPopover.Toggle();
 
         WrapPanel triggerRow = GalleryHelpers.CreateWrapRow(12.0);
@@ -614,7 +656,7 @@ internal static class FeedbackPages
         triggerRow.Add(focusPopover);
         triggerRow.Add(manualPopover);
         triggerRow.Add(manualToggleBtn);
-        page.Add(new NaiveCard("Triggers (Hover / Click / Focus / Manual)").Body(triggerRow));
+        page.Add(new NaiveCard(T("Triggers (Hover / Click / Focus / Manual)")).Body(triggerRow));
 
         // 2. Placements & Arrow Toggle
         WrapPanel placementRow = GalleryHelpers.CreateWrapRow(10.0);
@@ -635,7 +677,7 @@ internal static class FeedbackPages
             placementRow.Add(
                 new NaivePopover(
                     new NaiveButton(p.ToString()).Size(NaiveSize.Small),
-                    $"Popover anchored at {p} with a directional pointer arrow.",
+                    F("Popover anchored at {0} with a directional pointer arrow.", p),
                     NaivePopoverTrigger.Click
                 ).SetPlacement(p)
             );
@@ -643,12 +685,12 @@ internal static class FeedbackPages
 
         placementRow.Add(
             new NaivePopover(
-                new NaiveButton("No Arrow").Size(NaiveSize.Small).Quaternary(),
-                "ShowArrow = false omits the directional pointer triangle.",
+                new NaiveButton(T("No Arrow")).Size(NaiveSize.Small).Quaternary(),
+                T("ShowArrow = false omits the directional pointer triangle."),
                 NaivePopoverTrigger.Click
             ).SetShowArrow(false)
         );
-        page.Add(new NaiveCard("12-Way Placements & Arrow Toggle").Body(placementRow));
+        page.Add(new NaiveCard(T("12-Way Placements & Arrow Toggle")).Body(placementRow));
 
         // 3. Rich Custom Content
         StackPanel richCard = new() { Orientation = Orientation.Vertical, Spacing = 8.0 };
@@ -665,8 +707,9 @@ internal static class FeedbackPages
         richCard.Add(
             new TextBlock
             {
-                Text =
-                    "Reusable PopoverContent elements detach cleanly on close and can be reopened repeatedly.",
+                Text = T(
+                    "Reusable PopoverContent elements detach cleanly on close and can be reopened repeatedly."
+                ),
                 FontSize = 13.0,
                 MaxWidth = 260.0,
                 TextWrapping = TextWrapping.Wrap,
@@ -674,7 +717,7 @@ internal static class FeedbackPages
         );
 
         NaivePopover richPopover = new NaivePopover(
-            new NaiveButton("Rich Custom Content").Type(NaiveButtonType.Primary).Secondary(),
+            new NaiveButton(T("Rich Custom Content")).Type(NaiveButtonType.Primary).Secondary(),
             string.Empty,
             NaivePopoverTrigger.Click
         )
@@ -685,7 +728,7 @@ internal static class FeedbackPages
 
         WrapPanel richRow = GalleryHelpers.CreateWrapRow(12.0);
         richRow.Add(richPopover);
-        page.Add(new NaiveCard("Custom Popover Content").Body(richRow));
+        page.Add(new NaiveCard(T("Custom Popover Content")).Body(richRow));
 
         return page;
     }
@@ -702,37 +745,39 @@ internal static class FeedbackPages
     internal static Element BuildTooltip(Window owner)
     {
         StackPanel page = GalleryHelpers.CreatePage(
-            "Tooltip (NaiveTooltip)",
-            "Mirrors n-tooltip with compact dark inverted surfaces, directional pointer arrows, 12-way placements, hover delay/keep-alive, Focus/Click/Manual triggers, and rich custom content."
+            T("Tooltip (NaiveTooltip)"),
+            T(
+                "Mirrors n-tooltip with compact dark inverted surfaces, directional pointer arrows, 12-way placements, hover delay/keep-alive, Focus/Click/Manual triggers, and rich custom content."
+            )
         );
 
         // 1. Basic & Triggers
         NaiveTooltip hoverTip = new(
-            new NaiveButton("Hover Me").Type(NaiveButtonType.Primary).Secondary(),
-            "If it's already like this, you might as well enjoy the moment."
+            new NaiveButton(T("Hover Me")).Type(NaiveButtonType.Primary).Secondary(),
+            T("If it's already like this, you might as well enjoy the moment.")
         );
 
         NaiveTooltip clickTip = new NaiveTooltip(
-            new NaiveButton("Click Trigger").Type(NaiveButtonType.Info).Secondary(),
-            "Click outside or press Escape to close this tooltip.",
+            new NaiveButton(T("Click Trigger")).Type(NaiveButtonType.Info).Secondary(),
+            T("Click outside or press Escape to close this tooltip."),
             NaivePopoverPlacement.Top,
             NaivePopoverTrigger.Click
         );
 
         NaiveTooltip focusTip = new NaiveTooltip(
-            new NaiveInput("Focus me for hint...") { Width = 200.0 },
-            "Enter at least 8 characters including a symbol.",
+            new NaiveInput(T("Focus me for hint...")) { Width = 200.0 },
+            T("Enter at least 8 characters including a symbol."),
             NaivePopoverPlacement.TopStart,
             NaivePopoverTrigger.Focus
         );
 
         NaiveTooltip manualTip = new NaiveTooltip(
-            new NaiveButton("Manual Anchor").Dashed(),
-            "Toggled manually via Open() / Close() / Toggle().",
+            new NaiveButton(T("Manual Anchor")).Dashed(),
+            T("Toggled manually via Open() / Close() / Toggle()."),
             NaivePopoverPlacement.Top,
             NaivePopoverTrigger.Manual
         );
-        NaiveButton toggleManualBtn = new NaiveButton("Toggle Tooltip").Size(NaiveSize.Small);
+        NaiveButton toggleManualBtn = new NaiveButton(T("Toggle Tooltip")).Size(NaiveSize.Small);
         toggleManualBtn.Click += () => manualTip.Toggle();
 
         WrapPanel basicRow = GalleryHelpers.CreateWrapRow(12.0);
@@ -741,7 +786,7 @@ internal static class FeedbackPages
         basicRow.Add(focusTip);
         basicRow.Add(manualTip);
         basicRow.Add(toggleManualBtn);
-        page.Add(new NaiveCard("Triggers (Hover / Click / Focus / Manual)").Body(basicRow));
+        page.Add(new NaiveCard(T("Triggers (Hover / Click / Focus / Manual)")).Body(basicRow));
 
         // 2. All 12 Placements with Directional Arrows
         WrapPanel placementRow = GalleryHelpers.CreateWrapRow(10.0);
@@ -751,31 +796,31 @@ internal static class FeedbackPages
             placementRow.Add(
                 new NaiveTooltip(
                     new NaiveButton(dir.ToString()).Size(NaiveSize.Small),
-                    $"Tooltip placement: {dir}",
+                    F("Tooltip placement: {0}", dir),
                     dir,
                     NaivePopoverTrigger.Hover
                 )
             );
         }
 
-        page.Add(new NaiveCard("12-Way Placements with Directional Arrow").Body(placementRow));
+        page.Add(new NaiveCard(T("12-Way Placements with Directional Arrow")).Body(placementRow));
 
         // 3. Arrow Toggle, Delay, Disabled & Rich Custom Content
         NaiveTooltip noArrowTip = new NaiveTooltip(
-            new NaiveButton("No Arrow").Quaternary(),
-            "ShowArrow = false renders a clean dark bubble without a pointer.",
+            new NaiveButton(T("No Arrow")).Quaternary(),
+            T("ShowArrow = false renders a clean dark bubble without a pointer."),
             NaivePopoverPlacement.Top
         ).SetShowArrow(false);
 
         NaiveTooltip slowTip = new NaiveTooltip(
-            new NaiveButton("Delayed (400ms)").Secondary(),
-            "Appears after 400ms hover delay and stays 250ms on leave.",
+            new NaiveButton(T("Delayed (400ms)")).Secondary(),
+            T("Appears after 400ms hover delay and stays 250ms on leave."),
             NaivePopoverPlacement.Top
         ).SetHoverTiming(delayMs: 400, durationMs: 250);
 
         NaiveTooltip disabledTip = new NaiveTooltip(
-            new NaiveButton("Disabled Tooltip").Dashed(),
-            "You will not see this while Disabled = true."
+            new NaiveButton(T("Disabled Tooltip")).Dashed(),
+            T("You will not see this while Disabled = true.")
         ).SetDisabled(true);
 
         StackPanel richTooltipBody = new()
@@ -793,20 +838,20 @@ internal static class FeedbackPages
         richTooltipBody.Add(
             new TextBlock
             {
-                Text = "Custom rich TooltipContent with icon & action",
+                Text = T("Custom rich TooltipContent with icon & action"),
                 FontSize = 13.0,
                 Foreground = Color.FromHex("#FFFFFF"),
                 VerticalAlignment = VerticalAlignment.Center,
             }
         );
-        NaiveButton copyBtn = new NaiveButton("Ping")
+        NaiveButton copyBtn = new NaiveButton(T("Ping"))
             .Size(NaiveSize.Tiny)
             .Type(NaiveButtonType.Primary);
-        copyBtn.Click += () => NaiveMessage.Success(owner, "Clicked inside rich NaiveTooltip!");
+        copyBtn.Click += () => NaiveMessage.Success(owner, T("Clicked inside rich NaiveTooltip!"));
         richTooltipBody.Add(copyBtn);
 
         NaiveTooltip richTip = new NaiveTooltip(
-            new NaiveButton("Rich Content (Hover)").Type(NaiveButtonType.Success).Secondary(),
+            new NaiveButton(T("Rich Content (Hover)")).Type(NaiveButtonType.Success).Secondary(),
             string.Empty,
             NaivePopoverPlacement.Bottom
         ).SetContent(richTooltipBody);
@@ -817,7 +862,7 @@ internal static class FeedbackPages
         extraRow.Add(disabledTip);
         extraRow.Add(richTip);
         page.Add(
-            new NaiveCard("Arrow Toggle, Hover Delay, Disabled & Rich Content").Body(extraRow)
+            new NaiveCard(T("Arrow Toggle, Hover Delay, Disabled & Rich Content")).Body(extraRow)
         );
 
         return page;
@@ -832,8 +877,10 @@ internal static class FeedbackPages
     internal static Element BuildProgress()
     {
         StackPanel page = GalleryHelpers.CreatePage(
-            "Progress (NaiveProgress)",
-            "Linear bars (with processing shimmer), circular rings, open-bottom dashboard gauges, and concentric multiple-circle rings."
+            T("Progress (NaiveProgress)"),
+            T(
+                "Linear bars (with processing shimmer), circular rings, open-bottom dashboard gauges, and concentric multiple-circle rings."
+            )
         );
 
         // 1. Interactive Linear Progress synced with Processing, Circle, and Dashboard
@@ -891,7 +938,7 @@ internal static class FeedbackPages
             )
             .SetCircleMetrics(148.0, 7.0)
             .SetCircleGap(5.0)
-            .SetFormatIndicator(_ => "4 Rings");
+            .SetFormatIndicator(_ => T("4 Rings"));
 
         NaiveButton decBtn = new NaiveButton("-10%").Size(NaiveSize.Small);
         decBtn.Click += () =>
@@ -927,7 +974,7 @@ internal static class FeedbackPages
         lineStack.Add(customLine);
         page.Add(
             new NaiveCard(
-                "Linear Progress (Processing Shimmer, Inside, Custom Radius & Formatter)"
+                T("Linear Progress (Processing Shimmer, Inside, Custom Radius & Formatter)")
             ).Body(lineStack)
         );
 
@@ -936,14 +983,14 @@ internal static class FeedbackPages
         circlesRow.Add(successCircle);
         circlesRow.Add(warningCircle);
         circlesRow.Add(errorCircle);
-        page.Add(new NaiveCard("Circular Progress (Semantic & OffsetDegree)").Body(circlesRow));
+        page.Add(new NaiveCard(T("Circular Progress (Semantic & OffsetDegree)")).Body(circlesRow));
 
         WrapPanel dashboardRow = GalleryHelpers.CreateWrapRow(24.0);
         dashboardRow.Add(liveDashboard);
         dashboardRow.Add(wideGapDashboard);
         dashboardRow.Add(customDashboard);
         dashboardRow.Add(multiCircle);
-        page.Add(new NaiveCard("Dashboard Gauge & Multiple Circle Rings").Body(dashboardRow));
+        page.Add(new NaiveCard(T("Dashboard Gauge & Multiple Circle Rings")).Body(dashboardRow));
 
         return page;
     }
@@ -960,17 +1007,21 @@ internal static class FeedbackPages
     internal static Element BuildResult(Window owner)
     {
         StackPanel page = GalleryHelpers.CreatePage(
-            "Result (NaiveResult)",
-            "Full-page feedback states covering semantic statuses and HTTP 403 / 404 / 500 presets."
+            T("Result (NaiveResult)"),
+            T(
+                "Full-page feedback states covering semantic statuses and HTTP 403 / 404 / 500 presets."
+            )
         );
 
-        NaiveButton actionBtn = new NaiveButton("Back to Overview").Type(NaiveButtonType.Primary);
-        actionBtn.Click += () => NaiveMessage.Success(owner, "Result footer action clicked.");
+        NaiveButton actionBtn = new NaiveButton(T("Back to Overview")).Type(
+            NaiveButtonType.Primary
+        );
+        actionBtn.Click += () => NaiveMessage.Success(owner, T("Result footer action clicked."));
 
         NaiveResult result = new NaiveResult(
             NaiveResultStatus.Http404,
-            "404 Resource Not Found",
-            "Switch status presets above to preview every NaiveResult semantic and HTTP state."
+            T("404 Resource Not Found"),
+            T("Switch status presets above to preview every NaiveResult semantic and HTTP state.")
         ).SetFooter(actionBtn);
 
         WrapPanel presetRow = GalleryHelpers.CreateWrapRow();
@@ -979,44 +1030,44 @@ internal static class FeedbackPages
             (
                 "404",
                 NaiveResultStatus.Http404,
-                "404 Not Found",
-                "The requested resource could not be located."
+                T("404 Not Found"),
+                T("The requested resource could not be located.")
             ),
             (
                 "403",
                 NaiveResultStatus.Http403,
-                "403 Forbidden",
-                "Some doors are always closed to you."
+                T("403 Forbidden"),
+                T("Some doors are always closed to you.")
             ),
             (
                 "500",
                 NaiveResultStatus.Http500,
-                "500 Server Error",
-                "Server error may prove that you need more coffee."
+                T("500 Server Error"),
+                T("Server error may prove that you need more coffee.")
             ),
             (
-                "Success",
+                T("Success"),
                 NaiveResultStatus.Success,
-                "Deployment Succeeded",
-                "All NaiveUI components passed verification cleanly."
+                T("Deployment Succeeded"),
+                T("All NaiveUI components passed verification cleanly.")
             ),
             (
-                "Info",
+                T("Info"),
                 NaiveResultStatus.Info,
-                "System Information",
-                "Theme overrides update dynamically without restarting."
+                T("System Information"),
+                T("Theme overrides update dynamically without restarting.")
             ),
             (
-                "Warning",
+                T("Warning"),
                 NaiveResultStatus.Warning,
-                "Pending Review",
-                "Double-check migration settings before continuing."
+                T("Pending Review"),
+                T("Double-check migration settings before continuing.")
             ),
             (
-                "Error",
+                T("Error"),
                 NaiveResultStatus.Error,
-                "Submission Failed",
-                "Please check the highlighted fields and try again."
+                T("Submission Failed"),
+                T("Please check the highlighted fields and try again.")
             ),
         ];
 
@@ -1036,7 +1087,7 @@ internal static class FeedbackPages
         cardBody.Add(presetRow);
         cardBody.Add(new NaiveDivider());
         cardBody.Add(result);
-        page.Add(new NaiveCard("Interactive Result Presets").Body(cardBody));
+        page.Add(new NaiveCard(T("Interactive Result Presets")).Body(cardBody));
 
         return page;
     }
@@ -1050,8 +1101,10 @@ internal static class FeedbackPages
     internal static Element BuildSkeleton()
     {
         StackPanel page = GalleryHelpers.CreatePage(
-            "Skeleton (NaiveSkeleton)",
-            "Smooth VSync breathing placeholders for text blocks, pill bars, sharp squares, avatars, and loading cards."
+            T("Skeleton (NaiveSkeleton)"),
+            T(
+                "Smooth VSync breathing placeholders for text blocks, pill bars, sharp squares, avatars, and loading cards."
+            )
         );
 
         // 1. Text lines, Round, Sharp, and Circle variants
@@ -1067,7 +1120,7 @@ internal static class FeedbackPages
         shapeRow.Add(new NaiveSkeleton().SetAnimated(false).SetSize(140.0, 34.0));
         basicStack.Add(shapeRow);
         page.Add(
-            new NaiveCard("Text Lines (60% Last Line), Pill, Sharp, Circle & Static").Body(
+            new NaiveCard(T("Text Lines (60% Last Line), Pill, Sharp, Circle & Static")).Body(
                 basicStack
             )
         );
@@ -1106,10 +1159,12 @@ internal static class FeedbackPages
             );
 
             StackPanel lines = GalleryHelpers.CreateVerticalStack(6.0);
-            lines.Add(new NaiveHeading("MewUI.NaiveUI Architecture", 4));
+            lines.Add(new NaiveHeading(T("MewUI.NaiveUI Architecture"), 4));
             lines.Add(
                 new NaiveText(
-                    "Platform-agnostic NaiveUI design system components rendered directly on Aprillz.MewUI's hardware-accelerated pipeline with VSync motion and NativeAOT support."
+                    T(
+                        "Platform-agnostic NaiveUI design system components rendered directly on Aprillz.MewUI's hardware-accelerated pipeline with VSync motion and NativeAOT support."
+                    )
                 ).SetDepth(NaiveTypographyDepth.Depth2)
             );
             cardRow.Add(lines);
@@ -1118,7 +1173,11 @@ internal static class FeedbackPages
 
         previewHost.Content = BuildSkeletonArticle();
 
-        NaiveSwitch loadingSwitch = new(true) { CheckedText = "Loading", UncheckedText = "Loaded" };
+        NaiveSwitch loadingSwitch = new(true)
+        {
+            CheckedText = T("Loading"),
+            UncheckedText = T("Loaded"),
+        };
         loadingSwitch.CheckedChanged += active =>
         {
             isLoading = active;
@@ -1128,7 +1187,7 @@ internal static class FeedbackPages
         StackPanel toggleStack = GalleryHelpers.CreateVerticalStack(14.0);
         toggleStack.Add(loadingSwitch);
         toggleStack.Add(previewHost);
-        page.Add(new NaiveCard("Interactive Loading Composition").Body(toggleStack));
+        page.Add(new NaiveCard(T("Interactive Loading Composition")).Body(toggleStack));
 
         return page;
     }
@@ -1142,8 +1201,10 @@ internal static class FeedbackPages
     internal static Element BuildSpin()
     {
         StackPanel page = GalleryHelpers.CreatePage(
-            "Spin (NaiveSpin)",
-            "VSync breathing-arc spinner supporting standalone sizes, descriptions, custom stroke colors, and content overlay masks."
+            T("Spin (NaiveSpin)"),
+            T(
+                "VSync breathing-arc spinner supporting standalone sizes, descriptions, custom stroke colors, and content overlay masks."
+            )
         );
 
         WrapPanel spinSizesRow = GalleryHelpers.CreateWrapRow(24.0);
@@ -1154,21 +1215,23 @@ internal static class FeedbackPages
             new NaiveSpin()
                 .SetSize(NaiveSize.Medium)
                 .SetStroke(Color.FromHex("#2080F0"))
-                .SetDescription("Loading...")
+                .SetDescription(T("Loading..."))
         );
-        page.Add(new NaiveCard("Standalone Sizes & Description").Body(spinSizesRow));
+        page.Add(new NaiveCard(T("Standalone Sizes & Description")).Body(spinSizesRow));
 
         NaiveSpin wrappedSpin = new(
-            new NaiveCard("Wrapped Content Area").Body(
+            new NaiveCard(T("Wrapped Content Area")).Body(
                 new NaiveText(
-                    "When NaiveSpin.Show is true, this entire card is covered by a translucent mask and clicks underneath are blocked."
+                    T(
+                        "When NaiveSpin.Show is true, this entire card is covered by a translucent mask and clicks underneath are blocked."
+                    )
                 )
             ),
             show: true,
-            description: "Syncing workspace..."
+            description: T("Syncing workspace...")
         );
 
-        NaiveButton toggleSpinBtn = new NaiveButton("Toggle Spin Overlay")
+        NaiveButton toggleSpinBtn = new NaiveButton(T("Toggle Spin Overlay"))
             .Type(NaiveButtonType.Primary)
             .Size(NaiveSize.Small);
         toggleSpinBtn.Click += () => wrappedSpin.Show = !wrappedSpin.Show;
@@ -1176,7 +1239,7 @@ internal static class FeedbackPages
         StackPanel overlayBody = GalleryHelpers.CreateVerticalStack(14.0);
         overlayBody.Add(toggleSpinBtn);
         overlayBody.Add(wrappedSpin);
-        page.Add(new NaiveCard("Content Overlay Mask").Body(overlayBody));
+        page.Add(new NaiveCard(T("Content Overlay Mask")).Body(overlayBody));
 
         return page;
     }
@@ -1195,15 +1258,15 @@ internal static class FeedbackPages
         NaiveDrawerHandle? handle = null;
         StackPanel body = GalleryHelpers.CreateVerticalStack();
         body.Add(
-            new NaiveText($"Docked to {placement} edge inside Window.OverlayLayer.").SetDepth(
-                NaiveTypographyDepth.Depth2
-            )
+            new NaiveText(
+                F("Docked to {0} edge inside Window.OverlayLayer.", T(placement.ToString()))
+            ).SetDepth(NaiveTypographyDepth.Depth2)
         );
-        body.Add(new TextBox { Placeholder = "Drawer input field..." });
+        body.Add(new TextBox { Placeholder = T("Drawer input field...") });
         body.Add(
             new NaiveAlert(
-                "Overlay Composition",
-                "Click the translucent backdrop, press Escape, or click Close to dismiss.",
+                T("Overlay Composition"),
+                T("Click the translucent backdrop, press Escape, or click Close to dismiss."),
                 NaiveStatus.Info
             )
         );
@@ -1214,15 +1277,15 @@ internal static class FeedbackPages
             Spacing = 10.0,
             HorizontalAlignment = HorizontalAlignment.Right,
         };
-        NaiveButton closeBtn = new NaiveButton("Close").Size(NaiveSize.Small);
+        NaiveButton closeBtn = new NaiveButton(T("Close")).Size(NaiveSize.Small);
         closeBtn.Click += () => handle?.Close();
-        NaiveButton saveBtn = new NaiveButton("Save")
+        NaiveButton saveBtn = new NaiveButton(T("Save"))
             .Type(NaiveButtonType.Primary)
             .Size(NaiveSize.Small);
         saveBtn.Click += () =>
         {
             handle?.Close();
-            NaiveMessage.Success(owner, $"{placement} drawer saved!");
+            NaiveMessage.Success(owner, F("{0} drawer saved!", T(placement.ToString())));
         };
         footer.Add(closeBtn);
         footer.Add(saveBtn);
@@ -1234,7 +1297,7 @@ internal static class FeedbackPages
             owner,
             new NaiveDrawerOptions
             {
-                Title = $"{placement} Drawer",
+                Title = F("{0} Drawer", T(placement.ToString())),
                 Placement = placement,
                 Size = size,
                 Content = body,

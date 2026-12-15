@@ -6,6 +6,7 @@ using Aprillz.MewUI.Rendering;
 using Aprillz.MewUI.Text;
 using MewUI.NaiveUI.Controls;
 using MewUI.NaiveUI.Gallery.Pages;
+using static MewUI.NaiveUI.Gallery.Localization.GalleryI18n;
 
 namespace MewUI.NaiveUI.Gallery;
 
@@ -40,7 +41,7 @@ internal static class Program
 
         Window window = new Window
         {
-            Title = "MewUI.NaiveUI Gallery — NaiveUI Design System for Aprillz.MewUI",
+            Title = T("MewUI.NaiveUI Gallery — NaiveUI Design System for Aprillz.MewUI"),
             StartupLocation = WindowStartupLocation.CenterScreen,
         }.Resizable(1200, 800);
 
@@ -181,113 +182,7 @@ internal static class Program
 
         // Sidebar navigation powered by NaiveMenu, grouped by NaiveUI's 5 component categories.
         NaiveMenu sidebarMenu = new NaiveMenu()
-            .SetOptions([
-                new NaiveMenuOption("overview", "Overview", NaiveIconKind.Info),
-                new NaiveMenuOption(
-                    "grp-general",
-                    "General",
-                    NaiveIconKind.Check,
-                    children:
-                    [
-                        new NaiveMenuOption("avatar", "Avatar"),
-                        new NaiveMenuOption("button", "Button"),
-                        new NaiveMenuOption("card", "Card"),
-                        new NaiveMenuOption("divider", "Divider"),
-                        new NaiveMenuOption("dropdown", "Dropdown"),
-                        new NaiveMenuOption("icon", "Icon"),
-                        new NaiveMenuOption("split", "Split"),
-                        new NaiveMenuOption("tag", "Tag"),
-                        new NaiveMenuOption("typography", "Typography"),
-                    ]
-                ),
-                new NaiveMenuOption(
-                    "grp-data-entry",
-                    "Data Entry",
-                    NaiveIconKind.Plus,
-                    children:
-                    [
-                        new NaiveMenuOption("auto-complete", "AutoComplete"),
-                        new NaiveMenuOption("cascader", "Cascader"),
-                        new NaiveMenuOption("color-picker", "ColorPicker"),
-                        new NaiveMenuOption("date-picker", "DatePicker"),
-                        new NaiveMenuOption("dynamic-input", "DynamicInput"),
-                        new NaiveMenuOption("dynamic-tags", "DynamicTags"),
-                        new NaiveMenuOption("form", "Form"),
-                        new NaiveMenuOption("input", "Input"),
-                        new NaiveMenuOption("input-number", "InputNumber"),
-                        new NaiveMenuOption("popselect", "Popselect"),
-                        new NaiveMenuOption("rate", "Rate"),
-                        new NaiveMenuOption("select", "Select"),
-                        new NaiveMenuOption("slider", "Slider"),
-                        new NaiveMenuOption("switch", "Switch"),
-                        new NaiveMenuOption("time-picker", "TimePicker"),
-                        new NaiveMenuOption("transfer", "Transfer"),
-                        new NaiveMenuOption("tree-select", "TreeSelect"),
-                        new NaiveMenuOption("upload", "Upload"),
-                        new NaiveMenuOption("builtin-inputs", "Built-in Inputs"),
-                    ]
-                ),
-                new NaiveMenuOption(
-                    "grp-data-display",
-                    "Data Display",
-                    NaiveIconKind.Calendar,
-                    children:
-                    [
-                        new NaiveMenuOption("badge", "Badge"),
-                        new NaiveMenuOption("carousel", "Carousel"),
-                        new NaiveMenuOption("collapse", "Collapse"),
-                        new NaiveMenuOption("countdown", "Countdown"),
-                        new NaiveMenuOption("data-table", "DataTable"),
-                        new NaiveMenuOption("empty", "Empty"),
-                        new NaiveMenuOption("heatmap", "Heatmap"),
-                        new NaiveMenuOption("highlight", "Highlight"),
-                        new NaiveMenuOption("image", "Image"),
-                        new NaiveMenuOption("list", "List"),
-                        new NaiveMenuOption("marquee", "Marquee"),
-                        new NaiveMenuOption("number-animation", "NumberAnimation"),
-                        new NaiveMenuOption("qr-code", "QRCode"),
-                        new NaiveMenuOption("statistic", "Statistic"),
-                        new NaiveMenuOption("timeline", "Timeline"),
-                        new NaiveMenuOption("tree", "Tree"),
-                        new NaiveMenuOption("watermark", "Watermark"),
-                    ]
-                ),
-                new NaiveMenuOption(
-                    "grp-navigation",
-                    "Navigation",
-                    NaiveIconKind.Search,
-                    children:
-                    [
-                        new NaiveMenuOption("back-top", "BackTop"),
-                        new NaiveMenuOption("breadcrumb", "Breadcrumb"),
-                        new NaiveMenuOption("menu", "Menu"),
-                        new NaiveMenuOption("page-header", "PageHeader"),
-                        new NaiveMenuOption("pagination", "Pagination"),
-                        new NaiveMenuOption("steps", "Steps"),
-                        new NaiveMenuOption("tabs", "Tabs"),
-                    ]
-                ),
-                new NaiveMenuOption(
-                    "grp-feedback",
-                    "Feedback",
-                    NaiveIconKind.Warning,
-                    children:
-                    [
-                        new NaiveMenuOption("alert", "Alert"),
-                        new NaiveMenuOption("drawer", "Drawer"),
-                        new NaiveMenuOption("message", "Message"),
-                        new NaiveMenuOption("modal", "Modal"),
-                        new NaiveMenuOption("notification", "Notification"),
-                        new NaiveMenuOption("popconfirm", "Popconfirm"),
-                        new NaiveMenuOption("popover", "Popover"),
-                        new NaiveMenuOption("progress", "Progress"),
-                        new NaiveMenuOption("result", "Result"),
-                        new NaiveMenuOption("skeleton", "Skeleton"),
-                        new NaiveMenuOption("spin", "Spin"),
-                        new NaiveMenuOption("tooltip", "Tooltip"),
-                    ]
-                ),
-            ])
+            .SetOptions(CreateSidebarOptions())
             .Expand("grp-general")
             .Expand("grp-data-entry")
             .Expand("grp-data-display")
@@ -376,7 +271,7 @@ internal static class Program
                     showingIdle = true;
                     framesInWindow = 0;
                     fpsWindow.Restart();
-                    fpsBadge.Update("Idle", NaiveStatus.Default);
+                    fpsBadge.Update(T("Idle"), NaiveStatus.Default);
                 }
             };
             idleTimer.Start();
@@ -395,17 +290,19 @@ internal static class Program
             VerticalAlignment = VerticalAlignment.Center,
         };
 
+        List<(NaiveButton Button, string LabelKey)> accentButtons = [];
         foreach ((string label, Color? primaryColor) in AccentPresets)
         {
-            NaiveButton presetBtn = new NaiveButton(label).Size(NaiveSize.Small).Quaternary();
+            NaiveButton presetBtn = new NaiveButton(T(label)).Size(NaiveSize.Small).Quaternary();
             presetBtn.Click += () =>
             {
                 NaiveThemeOverrides? nextOverrides = primaryColor.HasValue
                     ? new NaiveThemeOverrides { PrimaryColor = primaryColor.Value }
                     : null;
                 NaiveTheme.UpdateOverrides(nextOverrides);
-                NaiveMessage.Info(window, $"Theme accent: {label}");
+                NaiveMessage.Info(window, F("Theme accent: {0}", T(label)));
             };
+            accentButtons.Add((presetBtn, label));
             themeControls.Add(presetBtn);
         }
 
@@ -423,22 +320,25 @@ internal static class Program
                 NaiveI18n.SetLocale(val);
                 NaiveMessage.Info(
                     window,
-                    $"Locale: {NaiveI18n.Current.NativeName} ({NaiveI18n.Current.Name})"
+                    F("Locale: {0} ({1})", NaiveI18n.Current.NativeName, NaiveI18n.Current.Name)
                 );
             }
         };
         themeControls.Add(localeSelect);
 
-        NaiveButton darkModeBtn = new NaiveButton("Dark Mode")
+        NaiveButton darkModeBtn = new NaiveButton(T("Dark Mode"))
             .Size(NaiveSize.Small)
             .SetIcon(NaiveIconKind.Moon);
         darkModeBtn.Click += () =>
         {
             NaiveTheme.ToggleDarkMode();
             bool dark = NaiveTheme.IsDark;
-            darkModeBtn.Text = dark ? "Light Mode" : "Dark Mode";
+            darkModeBtn.Text = dark ? T("Light Mode") : T("Dark Mode");
             darkModeBtn.Icon = dark ? NaiveIconKind.Sun : NaiveIconKind.Moon;
-            NaiveMessage.Success(window, dark ? "Switched to Dark Mode" : "Switched to Light Mode");
+            NaiveMessage.Success(
+                window,
+                dark ? T("Switched to Dark Mode") : T("Switched to Light Mode")
+            );
         };
         themeControls.Add(darkModeBtn);
 
@@ -476,11 +376,145 @@ internal static class Program
         // Rebuild current showcase on runtime theme changes while keeping the user's current scroll position.
         NaiveTheme.Changed += (_, _) => SelectPage(activeKey, resetScroll: false);
 
+        // Refresh window chrome, sidebar labels, and active showcase page on runtime locale switches.
+        NaiveI18n.Changed += _ =>
+        {
+            window.Title = T("MewUI.NaiveUI Gallery — NaiveUI Design System for Aprillz.MewUI");
+            sidebarMenu.SetOptions(CreateSidebarOptions());
+            foreach ((NaiveButton btn, string labelKey) in accentButtons)
+            {
+                btn.Text = T(labelKey);
+            }
+
+            darkModeBtn.Text = NaiveTheme.IsDark ? T("Light Mode") : T("Dark Mode");
+            if (showingIdle)
+            {
+                fpsBadge.Update(T("Idle"), NaiveStatus.Default);
+            }
+
+            SelectPage(activeKey, resetScroll: false);
+        };
+
         SelectPage(activeKey, resetScroll: true);
         window.Content = rootLayout;
 
         Application.Run(window);
     }
+
+    /// <summary>
+    /// Builds the localized sidebar navigation hierarchy grouped by NaiveUI's five component categories.
+    /// </summary>
+    /// <returns>
+    /// Root <see cref="NaiveMenuOption"/> array reflecting the active <see cref="NaiveI18n.Current"/> locale.
+    /// </returns>
+    private static NaiveMenuOption[] CreateSidebarOptions() =>
+        [
+            new NaiveMenuOption("overview", T("Overview"), NaiveIconKind.Info),
+            new NaiveMenuOption(
+                "grp-general",
+                T("General"),
+                NaiveIconKind.Check,
+                children:
+                [
+                    new NaiveMenuOption("avatar", T("Avatar")),
+                    new NaiveMenuOption("button", T("Button")),
+                    new NaiveMenuOption("card", T("Card")),
+                    new NaiveMenuOption("divider", T("Divider")),
+                    new NaiveMenuOption("dropdown", T("Dropdown")),
+                    new NaiveMenuOption("icon", T("Icon")),
+                    new NaiveMenuOption("split", T("Split")),
+                    new NaiveMenuOption("tag", T("Tag")),
+                    new NaiveMenuOption("typography", T("Typography")),
+                ]
+            ),
+            new NaiveMenuOption(
+                "grp-data-entry",
+                T("Data Entry"),
+                NaiveIconKind.Plus,
+                children:
+                [
+                    new NaiveMenuOption("auto-complete", T("AutoComplete")),
+                    new NaiveMenuOption("cascader", T("Cascader")),
+                    new NaiveMenuOption("color-picker", T("ColorPicker")),
+                    new NaiveMenuOption("date-picker", T("DatePicker")),
+                    new NaiveMenuOption("dynamic-input", T("DynamicInput")),
+                    new NaiveMenuOption("dynamic-tags", T("DynamicTags")),
+                    new NaiveMenuOption("form", T("Form")),
+                    new NaiveMenuOption("input", T("Input")),
+                    new NaiveMenuOption("input-number", T("InputNumber")),
+                    new NaiveMenuOption("popselect", T("Popselect")),
+                    new NaiveMenuOption("rate", T("Rate")),
+                    new NaiveMenuOption("select", T("Select")),
+                    new NaiveMenuOption("slider", T("Slider")),
+                    new NaiveMenuOption("switch", T("Switch")),
+                    new NaiveMenuOption("time-picker", T("TimePicker")),
+                    new NaiveMenuOption("transfer", T("Transfer")),
+                    new NaiveMenuOption("tree-select", T("TreeSelect")),
+                    new NaiveMenuOption("upload", T("Upload")),
+                    new NaiveMenuOption("builtin-inputs", T("Built-in Inputs")),
+                ]
+            ),
+            new NaiveMenuOption(
+                "grp-data-display",
+                T("Data Display"),
+                NaiveIconKind.Calendar,
+                children:
+                [
+                    new NaiveMenuOption("badge", T("Badge")),
+                    new NaiveMenuOption("carousel", T("Carousel")),
+                    new NaiveMenuOption("collapse", T("Collapse")),
+                    new NaiveMenuOption("countdown", T("Countdown")),
+                    new NaiveMenuOption("data-table", T("DataTable")),
+                    new NaiveMenuOption("empty", T("Empty")),
+                    new NaiveMenuOption("heatmap", T("Heatmap")),
+                    new NaiveMenuOption("highlight", T("Highlight")),
+                    new NaiveMenuOption("image", T("Image")),
+                    new NaiveMenuOption("list", T("List")),
+                    new NaiveMenuOption("marquee", T("Marquee")),
+                    new NaiveMenuOption("number-animation", T("NumberAnimation")),
+                    new NaiveMenuOption("qr-code", T("QRCode")),
+                    new NaiveMenuOption("statistic", T("Statistic")),
+                    new NaiveMenuOption("timeline", T("Timeline")),
+                    new NaiveMenuOption("tree", T("Tree")),
+                    new NaiveMenuOption("watermark", T("Watermark")),
+                ]
+            ),
+            new NaiveMenuOption(
+                "grp-navigation",
+                T("Navigation"),
+                NaiveIconKind.Search,
+                children:
+                [
+                    new NaiveMenuOption("back-top", T("BackTop")),
+                    new NaiveMenuOption("breadcrumb", T("Breadcrumb")),
+                    new NaiveMenuOption("menu", T("Menu")),
+                    new NaiveMenuOption("page-header", T("PageHeader")),
+                    new NaiveMenuOption("pagination", T("Pagination")),
+                    new NaiveMenuOption("steps", T("Steps")),
+                    new NaiveMenuOption("tabs", T("Tabs")),
+                ]
+            ),
+            new NaiveMenuOption(
+                "grp-feedback",
+                T("Feedback"),
+                NaiveIconKind.Warning,
+                children:
+                [
+                    new NaiveMenuOption("alert", T("Alert")),
+                    new NaiveMenuOption("drawer", T("Drawer")),
+                    new NaiveMenuOption("message", T("Message")),
+                    new NaiveMenuOption("modal", T("Modal")),
+                    new NaiveMenuOption("notification", T("Notification")),
+                    new NaiveMenuOption("popconfirm", T("Popconfirm")),
+                    new NaiveMenuOption("popover", T("Popover")),
+                    new NaiveMenuOption("progress", T("Progress")),
+                    new NaiveMenuOption("result", T("Result")),
+                    new NaiveMenuOption("skeleton", T("Skeleton")),
+                    new NaiveMenuOption("spin", T("Spin")),
+                    new NaiveMenuOption("tooltip", T("Tooltip")),
+                ]
+            ),
+        ];
 
     /// <summary>
     /// Registers the active operating system's MewUI platform host and default hardware-accelerated graphics backend.
@@ -516,7 +550,7 @@ internal static class Program
         /// <summary>
         /// Current telemetry readout string.
         /// </summary>
-        private string _text = "Idle";
+        private string _text = T("Idle");
 
         /// <summary>
         /// Current semantic status color tier.
