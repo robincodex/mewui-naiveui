@@ -1,0 +1,134 @@
+name: Publish to NuGet
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'src/MewUI.NaiveUI/MewUI.NaiveUI.csproj'
+  workflow_dispatch:
+
+concurrency:
+  group: publish-nuget
+  cancel-in-progress: false
+
+jobs:
+  check-version:
+    name: Check Package Version Change
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      should_publish: ${{ steps.version_check.outputs.should_publish }}
+      version: ${{ steps.version_check.outputs.version }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Detect <Version> change in MewUI.NaiveUI.csproj
+        id: version_check
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BEFORE_SHA: ${{ github.event.before }}
+          CSPROJ_PATH: src/MewUI.NaiveUI/MewUI.NaiveUI.csproj
+        run: |
+          python3 - <<'PY'
+          import os
+          import subprocess
+          import sys
+          import xml.etree.ElementTree as ET
+
+          csproj_path = os.environ["CSPROJ_PATH"]
+          event_name = os.environ["EVENT_NAME"]
+          before_sha = os.environ.get("BEFORE_SHA", "").strip()
+          github_output = os.environ["GITHUB_OUTPUT"]
+
+          def extract_version(xml_text: str) -> str:
+              root = ET.fromstring(xml_text)
+              for elem in root.iter():
+                  if elem.tag.split("}")[-1] == "Version" and elem.text:
+                      return elem.text.strip()
+              return ""
+
+          with open(csproj_path, "r", encoding="utf-8") as f:
+              current_version = extract_version(f.read())
+
+          if not current_version:
+              print(f"::error::No <Version> element found in {csproj_path}")
+              sys.exit(1)
+
+          if event_name == "workflow_dispatch":
+              should_publish = True
+              reason = f"Manual workflow_dispatch for version {current_version}."
+          else:
+              zero_sha = "0" * 40
+              previous_version = ""
+              if before_sha and before_sha != zero_sha:
+                  res = subprocess.run(
+                      ["git", "show", f"{before_sha}:{csproj_path}"],
+                      capture_output=True,
+                      text=True,
+                      check=False,
+                  )
+                  if res.returncode == 0 and res.stdout.strip():
+                      previous_version = extract_version(res.stdout)
+
+              should_publish = current_version != previous_version
+              if should_publish:
+                  prev_display = previous_version or "(none)"
+                  reason = f"Version changed: {prev_display} -> {current_version}."
+              else:
+                  reason = f"Version unchanged ({current_version}); skipping NuGet publish."
+
+          print(reason)
+          with open(github_output, "a", encoding="utf-8") as out:
+              out.write(f"version={current_version}\n")
+              out.write(f"should_publish={'true' if should_publish else 'false'}\n")
+          PY
+
+  publish:
+    name: Pack & Publish MewUI.NaiveUI
+    needs: check-version
+    if: needs.check-version.outputs.should_publish == 'true'
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      id-token: write
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+
+      - name: Restore dependencies
+        run: dotnet restore MewUI.NaiveUI.slnx
+
+      - name: Run unit tests
+        run: dotnet test tests/MewUI.NaiveUI.Tests/MewUI.NaiveUI.Tests.csproj -c Release --no-restore
+
+      - name: Pack NuGet package
+        run: dotnet pack src/MewUI.NaiveUI/MewUI.NaiveUI.csproj -c Release -o ./artifacts/nupkg
+
+      - name: NuGet login (OIDC)
+        id: login
+        uses: NuGet/login@v1
+        with:
+          user: ${{ secrets.NUGET_USER }}
+
+      - name: Push to NuGet
+        run: |
+          dotnet nuget push ./artifacts/nupkg/*.nupkg \
+            --api-key ${{ steps.login.outputs.NUGET_API_KEY }} \
+            --source https://api.nuget.org/v3/index.json \
+            --skip-duplicate
