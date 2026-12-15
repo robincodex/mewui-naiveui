@@ -49,11 +49,21 @@ dotnet run --project samples/MewUI.NaiveUI.Gallery
 
 ## Quick Start
 
-Install the NuGet package:
+### 1. Using an AI Agent? Install the Skill First
+
+If you develop with an AI coding agent (Claude Code, Cursor, GitHub Copilot, Antigravity, etc.), install the official `mewui-naiveui` Skill so the agent has the complete API reference, theming rules, and component usage patterns out of the box:
+
+```bash
+npx skills add robincodex/mewui-naiveui
+```
+
+### 2. Install the NuGet Package
 
 ```powershell
 dotnet add package MewUI.NaiveUI
 ```
+
+### 3. Minimal Example
 
 ```csharp
 using Aprillz.MewUI;
@@ -99,17 +109,6 @@ window.Content = new StackPanel
 
 Application.Run(window);
 ```
-
-## Components
-
-| Category | Components |
-| --- | --- |
-| **Theme & i18n** | `NaiveTheme`, `NaivePalette`, `NaiveThemeOverrides`, `NaiveI18n`, `NaiveLocale`, plus fluent styles for built-in MewUI controls |
-| **General** | `NaiveAvatar`, `NaiveButton`, `NaiveButtonGroup`, `NaiveCard`, `NaiveDivider`, `NaiveDropdown`, `NaiveIcon`, `NaiveSplit`, `NaiveTag`, `NaiveText`, `NaiveHeading`, `NaiveGradientText` |
-| **Data Entry** | `NaiveAutoComplete`, `NaiveCascader`, `NaiveColorPicker`, `NaiveDatePicker`, `NaiveDynamicInput`, `NaiveDynamicTags`, `NaiveForm` / `NaiveFormItem`, `NaiveInput` / `NaiveInputGroup`, `NaiveInputNumber`, `NaivePopselect`, `NaiveRate`, `NaiveSelect`, `NaiveSlider`, `NaiveSwitch`, `NaiveTimePicker`, `NaiveTransfer`, `NaiveTreeSelect`, `NaiveUpload` |
-| **Data Display** | `NaiveBadge`, `NaiveCarousel`, `NaiveCollapse`, `NaiveCountdown`, `NaiveDataTable<TItem>`, `NaiveEmpty`, `NaiveHeatmap`, `NaiveHighlight`, `NaiveImage` / `NaiveImageGroup`, `NaiveList` / `NaiveThing`, `NaiveMarquee`, `NaiveNumberAnimation`, `NaiveQrCode`, `NaiveStatistic`, `NaiveTimeline`, `NaiveTree`, `NaiveWatermark` |
-| **Navigation** | `NaiveBackTop`, `NaiveBreadcrumb`, `NaiveMenu`, `NaivePageHeader`, `NaivePagination`, `NaiveSteps`, `NaiveTabs` |
-| **Feedback** | `NaiveAlert`, `NaiveDrawer`, `NaiveMessage`, `NaiveModal`, `NaiveNotification`, `NaivePopconfirm`, `NaivePopover`, `NaiveProgress`, `NaiveResult`, `NaiveSkeleton`, `NaiveSpin`, `NaiveTooltip` |
 
 ## Development Workflow
 

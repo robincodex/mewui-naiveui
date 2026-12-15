@@ -49,11 +49,21 @@ dotnet run --project samples/MewUI.NaiveUI.Gallery
 
 ## 快速开始
 
-安装 NuGet 包：
+### 1. 使用 AI Agent 开发？先安装 Skill
+
+如果你使用 AI 编程助手（Claude Code、Cursor、GitHub Copilot、Antigravity 等）进行开发，推荐先安装官方 `mewui-naiveui` Skill，让 Agent 直接掌握完整的组件 API、主题切换、国际化与最佳实践：
+
+```bash
+npx skills add robincodex/mewui-naiveui
+```
+
+### 2. 安装 NuGet 包
 
 ```powershell
 dotnet add package MewUI.NaiveUI
 ```
+
+### 3. 最小示例
 
 ```csharp
 using Aprillz.MewUI;
@@ -99,17 +109,6 @@ window.Content = new StackPanel
 
 Application.Run(window);
 ```
-
-## 组件一览
-
-| 分类 | 包含组件 |
-| --- | --- |
-| **主题与国际化** | `NaiveTheme`、`NaivePalette`、`NaiveThemeOverrides`、`NaiveI18n`、`NaiveLocale`，以及 MewUI 内置控件样式扩展 |
-| **通用组件** | `NaiveAvatar`、`NaiveButton`、`NaiveButtonGroup`、`NaiveCard`、`NaiveDivider`、`NaiveDropdown`、`NaiveIcon`、`NaiveSplit`、`NaiveTag`、`NaiveText`、`NaiveHeading`、`NaiveGradientText` |
-| **数据录入** | `NaiveAutoComplete`、`NaiveCascader`、`NaiveColorPicker`、`NaiveDatePicker`、`NaiveDynamicInput`、`NaiveDynamicTags`、`NaiveForm` / `NaiveFormItem`、`NaiveInput` / `NaiveInputGroup`、`NaiveInputNumber`、`NaivePopselect`、`NaiveRate`、`NaiveSelect`、`NaiveSlider`、`NaiveSwitch`、`NaiveTimePicker`、`NaiveTransfer`、`NaiveTreeSelect`、`NaiveUpload` |
-| **数据展示** | `NaiveBadge`、`NaiveCarousel`、`NaiveCollapse`、`NaiveCountdown`、`NaiveDataTable<TItem>`、`NaiveEmpty`、`NaiveHeatmap`、`NaiveHighlight`、`NaiveImage` / `NaiveImageGroup`、`NaiveList` / `NaiveThing`、`NaiveMarquee`、`NaiveNumberAnimation`、`NaiveQrCode`、`NaiveStatistic`、`NaiveTimeline`、`NaiveTree`、`NaiveWatermark` |
-| **导航组件** | `NaiveBackTop`、`NaiveBreadcrumb`、`NaiveMenu`、`NaivePageHeader`、`NaivePagination`、`NaiveSteps`、`NaiveTabs` |
-| **反馈组件** | `NaiveAlert`、`NaiveDrawer`、`NaiveMessage`、`NaiveModal`、`NaiveNotification`、`NaivePopconfirm`、`NaivePopover`、`NaiveProgress`、`NaiveResult`、`NaiveSkeleton`、`NaiveSpin`、`NaiveTooltip` |
 
 ## 开发流程
 

@@ -1,6 +1,8 @@
 ---
 name: mewui-naiveui-dev
 description: Engineering playbook and hard-won lessons for developing, styling, animating, debugging, and visually verifying controls and themes inside the MewUI.NaiveUI repository on Aprillz.MewUI 0.22+. Read before adding, modifying, or troubleshooting any Naive* control, stylesheet, theme hook, or Gallery showcase.
+metadata:
+  internal: true
 ---
 
 # MewUI.NaiveUI Contributor & Component Development Playbook
